@@ -55,6 +55,9 @@ from optimizer_progress import (
 from excel_charts import add_report_chart
 from optimize_overview import OVERVIEW_COLUMNS, comparison_rows, write_overview, print_leaders
 from optimizer_evidence import apply_profit_learning, chronological_probe_indices
+from surrogate_diagnostics import probe_diagnostics, rolling_probe_splits, conservative_trust, selection_metrics
+from surrogate_history import balanced_history, SAMPLE_METHOD, cycle_number
+from surrogate_reporting import bind_selection_provenance, selection_outcomes
 from optimizer_candidates import (
     build_ma_strategy_config, grid_size, iter_grid_candidates, _nearest_value, is_valid_candidate, SmartCandidateGenerator
 )
@@ -1868,7 +1871,7 @@ def _write_surrogate_history_cache(path, history, keys, latest_cycle):
         "latest_cycle": int(latest_cycle),
         "parameter_keys": list(keys),
         "sample_count": len(selected),
-        "sample_method": "deterministic_learning_quantiles",
+        "sample_method": SAMPLE_METHOD,
         "rows": [
             [
                 record.get("candidate_id"),
@@ -1923,17 +1926,7 @@ def _surrogate_feature_row(params, keys, grid):
 
 
 def _representative_surrogate_history(history, limit):
-    """Select deterministic score quantiles while retaining the complete history on disk."""
-    history = list(history)
-    limit = max(2, int(limit))
-    if len(history) <= limit:
-        return history
-    ranked = sorted(history, key=lambda record: float(_surrogate_target(record)))
-    indices = {
-        round(position * (len(ranked) - 1) / (limit - 1))
-        for position in range(limit)
-    }
-    return [ranked[index] for index in sorted(indices)]
+    return balanced_history(history, limit)
 
 
 def _diversity_fingerprint(params, keys, grid, bins=8):
@@ -2011,23 +2004,61 @@ def _select_surrogate_candidates(
     validation_count = max(1, min(len(probe_indices)-3, max(8, len(probe_indices) // 5)))
     validation_indices, fit_indices = probe_indices[:validation_count], probe_indices[validation_count:]
     probe_scope = 'held-back search configurations, never reporting OOS'
-    if features.get('learning_target') == 'profit-evidence':
-        chronological = chronological_probe_indices(training_history)
-        if chronological:
-            validation_indices, fit_indices = chronological
-            validation_count = len(validation_indices)
-            probe_scope = 'latest complete search cycles, never market OOS or holdout'
+    rolling_splits = rolling_probe_splits(training_history)
+    if rolling_splits:
+        validation_indices, fit_indices = rolling_splits[-1]
+        validation_count = len(validation_indices)
+        probe_scope = 'expanding training on earlier search cycles; disjoint recent validation blocks; never market OOS or holdout'
+    def probe_shape(sample_count):
+        return dict(
+            max_depth=max(6, min(12, round(math.log2(sample_count + 1)) + 1)),
+            min_leaf=max(3, min(12, sample_count // 40)),
+        )
     probe = ExtraTreesSurrogate(n_trees=min(16, features['surrogate_trees']),
-                                max_depth=8, min_leaf=3, seed=seed + 17).fit(
+                                **probe_shape(len(fit_indices)), seed=seed + 17).fit(
         [training_features[i] for i in fit_indices], [targets[i] for i in fit_indices])
     probe_predictions = [v[0] for v in probe.predict_mean_std([training_features[i] for i in validation_indices])]
+    diagnostics = probe_diagnostics(
+        [training_features[i] for i in fit_indices], [targets[i] for i in fit_indices],
+        [training_features[i] for i in validation_indices], [targets[i] for i in validation_indices],
+        probe_predictions, count / len(candidates), min(16, features['surrogate_trees']), seed + 17,
+        shape=probe_shape(len(fit_indices)),
+    )
+    fold_reports = []
+    for valid, fit in rolling_splits[:-1]:
+        fold_model = ExtraTreesSurrogate(
+            n_trees=min(16, features['surrogate_trees']),
+            **probe_shape(len(fit)), seed=seed + 17,
+        ).fit([training_features[i] for i in fit], [targets[i] for i in fit])
+        fold_predictions = [v[0] for v in fold_model.predict_mean_std([training_features[i] for i in valid])]
+        fold_reports.append({
+            'training_samples': len(fit), 'validation_samples': len(valid),
+            'training_max_cycle': max(cycle_number(training_history[i]) for i in fit),
+            'validation_min_cycle': min(cycle_number(training_history[i]) for i in valid),
+            'validation_max_cycle': max(cycle_number(training_history[i]) for i in valid),
+            **selection_metrics([targets[i] for i in valid], fold_predictions, count / len(candidates)),
+        })
+    fold_reports.append({
+        'training_samples': len(fit_indices), 'validation_samples': validation_count,
+        'training_max_cycle': max(cycle_number(training_history[i]) for i in fit_indices) if rolling_splits else None,
+        'validation_min_cycle': min(cycle_number(training_history[i]) for i in validation_indices) if rolling_splits else None,
+        'validation_max_cycle': max(cycle_number(training_history[i]) for i in validation_indices) if rolling_splits else None,
+        **diagnostics['single_stage'],
+    })
+    diagnostics['rolling_validation'] = {
+        'fold_count': len(fold_reports), 'chronological': bool(rolling_splits),
+        'fallback_reason': None if rolling_splits else 'insufficient identifiable search cycles; single shuffled split',
+        'folds': fold_reports, **conservative_trust(fold_reports),
+        'probe_trees': min(16, features['surrogate_trees']),
+        'probe_shape': 'same depth and leaf rules as production, scaled to fold training size',
+    }
     predicted_ranks = _rank_fractions(probe_predictions)
     actual_ranks = _rank_fractions([targets[i] for i in validation_indices])
     pred_mean, actual_mean = statistics.fmean(predicted_ranks), statistics.fmean(actual_ranks)
     covariance = sum((p-pred_mean)*(a-actual_mean) for p,a in zip(predicted_ranks, actual_ranks))
     variance = math.sqrt(sum((p-pred_mean)**2 for p in predicted_ranks) * sum((a-actual_mean)**2 for a in actual_ranks))
     rank_correlation = covariance / variance if variance else 0.0
-    model_trust = min(1.0, max(0.0, rank_correlation))
+    model_trust = diagnostics['rolling_validation']['model_trust']
     quality_fraction = 0.25 + 0.25 * model_trust
     model = ExtraTreesSurrogate(
         n_trees=features["surrogate_trees"],
@@ -2083,9 +2114,10 @@ def _select_surrogate_candidates(
     selected_indices = []
     selected_set = set()
     selected_buckets = {}
+    selection_sources = {}
     bucket_limit = max(2, math.ceil(count * 0.01))
 
-    def add(indices, limit, enforce_bucket_limit=True):
+    def add(indices, limit, source, enforce_bucket_limit=True):
         for index in indices:
             if len(selected_indices) >= limit:
                 break
@@ -2098,19 +2130,20 @@ def _select_surrogate_candidates(
                     continue
                 selected_set.add(index)
                 selected_indices.append(index)
+                selection_sources[index] = source
                 selected_buckets[fingerprint] = selected_buckets.get(fingerprint, 0) + 1
 
     quality_target = max(1, round(count * quality_fraction))
     uncertainty_target = min(count, quality_target + round(count * 0.20))
     diversity_target = min(count, uncertainty_target + round(count * 0.20))
-    add(ranked_quality, quality_target)
-    add(ranked_uncertainty, uncertainty_target)
-    add(ranked_diverse, diversity_target)
+    add(ranked_quality, quality_target, 'quality_acquisition')
+    add(ranked_uncertainty, uncertainty_target, 'uncertainty')
+    add(ranked_diverse, diversity_target, 'diversity_novelty')
     remaining = [index for index in range(len(candidates)) if index not in selected_set]
     random.Random(seed + 7919).shuffle(remaining)
-    add(remaining, count)
+    add(remaining, count, 'random')
     if len(selected_indices) < count:
-        add(ranked_quality, count, enforce_bucket_limit=False)
+        add(ranked_quality, count, 'fallback_quality', enforce_bucket_limit=False)
     selected = [candidates[index] for index in selected_indices[:count]]
     selected_predictions = [predictions[index] for index in selected_indices[:count]]
     return selected, {
@@ -2119,13 +2152,27 @@ def _select_surrogate_candidates(
         "validation_rank_correlation": rank_correlation,
         "validation_samples": validation_count,
         "validation_scope": probe_scope,
+        "validation_diagnostics": diagnostics,
         "history_samples": len(usable_history),
         "training_samples": len(training_history),
         "training_target": ("profit_evidence_v1" if features.get('learning_target') == 'profit-evidence'
                             else "normalized_and_robust_funnel_rank"),
-        "training_sample_method": "deterministic_learning_quantiles",
+        "training_sample_method": SAMPLE_METHOD,
         "candidate_pool": len(candidates),
         "selected_candidates": len(selected),
+        "selection_provenance": [
+            {'pool_index': index, 'source': selection_sources[index],
+             'predicted_mean': predictions[index][0], 'predicted_std': predictions[index][1]}
+            for index in selected_indices[:count]
+        ],
+        "actual_selection_counts": {
+            source: sum(selection_sources[i] == source for i in selected_indices[:count])
+            for source in ('quality_acquisition', 'uncertainty', 'diversity_novelty', 'random', 'fallback_quality')
+        },
+        "actual_selection_mix": {
+            source: sum(selection_sources[i] == source for i in selected_indices[:count]) / len(selected)
+            for source in ('quality_acquisition', 'uncertainty', 'diversity_novelty', 'random', 'fallback_quality')
+        },
         "trees": features["surrogate_trees"],
         "predicted_score_min": min(item[0] for item in selected_predictions),
         "predicted_score_max": max(item[0] for item in selected_predictions),
@@ -4319,6 +4366,8 @@ def run_auto_optimization(args, grid=None):
                     args.seed + cycle - 1,
                     parameter_importance=importance,
                 )
+                selected_before_transfer = list(generated)
+                imported = []
                 if transfer:
                     imported = [params for params in transfer.get('proposals', [])
                                 if _candidate_signature(params, keys) not in seen_cache][:max(1, args.auto_tests // 2)]
@@ -4336,6 +4385,7 @@ def run_auto_optimization(args, grid=None):
                     }
                     for index, params in enumerate(generated, start=1)
                 ]
+                bind_selection_provenance(surrogate_metadata, selected_before_transfer, discovery_pool, keys, imported)
                 _write_candidate_plan(
                     source_plan_path,
                     cycle,
@@ -4350,14 +4400,15 @@ def run_auto_optimization(args, grid=None):
                     })
                     _write_json(cycle_dir / "surrogate_search.json", surrogate_metadata)
                     if surrogate_metadata.get("enabled"):
-                        mix = surrogate_metadata["selection_mix"]
+                        mix = surrogate_metadata["actual_selection_mix"]
                         print(
-                            "Candidate selection: "
+                            "Actual candidate selection: "
                             f"quality {mix['quality_acquisition']:.0%} | "
                             f"uncertainty {mix['uncertainty']:.0%} | "
                             f"diversity {mix['diversity_novelty']:.0%} | "
                             f"random {mix['random']:.0%} | "
-                            f"{surrogate_metadata['diversity_buckets']:,} diversity buckets"
+                            f"fallback {mix['fallback_quality']:.0%} | "
+                            f"transfer {mix['transfer']:.0%}"
                         )
             if not discovery_pool:
                 state.update({"status": "exhausted", "updated_at": _timestamp_now()})
@@ -4613,7 +4664,17 @@ def run_auto_optimization(args, grid=None):
                     return hall[0] if hall else None
 
             finalists = _combine_auto_stage_records(stage_results)
+            provenance_path = cycle_dir / 'surrogate_search.json'
+            if provenance_path.is_file():
+                with provenance_path.open(encoding='utf-8') as provenance_file:
+                    saved_selection = json.load(provenance_file)
+                if saved_selection.get('selection_provenance'):
+                    saved_selection['selection_outcomes'] = selection_outcomes(saved_selection, stage_results)
+                    _write_json(provenance_path, saved_selection)
             if history_cache is not None:
+                # Restore this cycle's complete Discovery rows before applying
+                # final labels: interim cache compaction must not hide finalists.
+                history_cache = _merge_surrogate_history(history_cache, stage_results.get('discovery', []))
                 _apply_funnel_learning_scores(history_cache, stage_results)
                 if optimizer_features.get('learning_target') == 'profit-evidence':
                     apply_profit_learning(history_cache, stage_results, AUTO_STAGE_WEIGHTS)

@@ -35,6 +35,9 @@ class AutoIntelligenceTests(unittest.TestCase):
         self.assertEqual(metadata['validation_rank_correlation'], 0)
         self.assertAlmostEqual(metadata['selection_mix']['random'], .35)
         self.assertAlmostEqual(sum(metadata['selection_mix'].values()), 1)
+        diagnostics = metadata['validation_diagnostics']
+        self.assertEqual(diagnostics['single_stage']['mean_label_gain_over_random'], 0)
+        self.assertFalse(diagnostics['two_stage']['enabled'])
 
     def test_snapshot_workbook_reuses_evaluated_windows(self):
         args = optimize.build_parser().parse_args(['--random-audit-tests', '2', '--random-audit-top', '1', '-w', '1'])

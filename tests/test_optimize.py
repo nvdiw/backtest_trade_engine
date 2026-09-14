@@ -788,6 +788,10 @@ class OptimizerSearchTests(unittest.TestCase):
                 output / "cycles" / "cycle_000001" / "walk_forward_summary.json"
             ).is_file())
             self.assertTrue(second_surrogate["enabled"])
+            self.assertEqual(sum(second_surrogate['actual_selection_counts'].values()),
+                             second_surrogate['selected_candidates'])
+            self.assertTrue(second_surrogate['selection_outcomes']['by_source'])
+            self.assertTrue(all(row.get('candidate_id') for row in second_surrogate['selection_provenance']))
             self.assertGreaterEqual(second_surrogate["history_samples"], 8)
             self.assertEqual(state["version"], 2)
             self.assertEqual(state["cycles_completed"], 2)
