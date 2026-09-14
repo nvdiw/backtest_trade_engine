@@ -81,6 +81,59 @@ class PulseEnhancementTests(unittest.TestCase):
         result['High'], result['Low'] = 200 - frame.Low, 200 - frame.High
         return result
 
+    def test_new_entry_filters_are_directional(self):
+        for frame, side in ((candles(), 'long'), (self.mirrored(candles()), 'short')):
+            opposite = 'short' if side == 'long' else 'long'
+            for key, value, reason in (
+                ('min_close_location', .9, 'close_location_filter'),
+                ('min_body_ratio', .9, 'candle_body_filter'),
+                ('max_breakout_distance_atr', .1, 'breakout_extension_filter'),
+            ):
+                blocked = self.run_frame(frame, tune={f'{side}_{key}': value})
+                self.assertTrue(any(e['bar'] == 21 and e['reason'] == reason for e in self.events(blocked, 'entry_rejected')))
+                unchanged = self.run_frame(frame, tune={f'{opposite}_{key}': value})
+                self.assertTrue(any(e['bar'] == 22 for e in self.events(unchanged, 'entry')))
+
+    def test_profit_exits_confirm_close_fill_next_open_and_obey_stops(self):
+        frame = candles()
+        frame.loc[23, ['Open','High','Low','Close']] = [110.,116.,109.,115.]
+        frame.loc[24:, ['Open','High','Low','Close']] = [113.,114.,112.,113.]
+        for sample, side in ((frame, 'long'), (self.mirrored(frame), 'short')):
+            base = {'max_hold_bars':50, f'{side}_take_profit_r':1.}
+            result = self.run_frame(sample, tune=base)
+            exit_ = self.events(result, 'exit')[0]
+            self.assertEqual((exit_['bar'], exit_['reason']), (24, 'take_profit_exit'))
+            self.assertEqual(exit_['price'], sample.loc[24,'Open'])
+            protect = {'max_hold_bars':50, f'{side}_profit_giveback_r':.4,
+                       f'{side}_profit_protect_activation_r':1.}
+            result = self.run_frame(sample, tune=protect)
+            self.assertEqual((self.events(result,'exit')[0]['bar'], self.events(result,'exit')[0]['reason']),
+                             (25,'profit_giveback_exit'))
+            gapped = sample.copy()
+            gapped.loc[24,['Open','High','Low','Close']] = [90.,91.,89.,90.] if side == 'long' else [110.,111.,109.,110.]
+            result = self.run_frame(gapped,tune=base)
+            self.assertEqual(self.events(result,'exit')[0]['reason'], 'stop_exit')
+
+    def test_profit_target_ignores_intrabar_high_and_future_changes(self):
+        frame = candles()
+        frame.loc[23,'High'] = 150.
+        tune = {'max_hold_bars':50, 'take_profit_r':1., 'profit_giveback_r':.5}
+        before = self.run_frame(frame, tune=tune)
+        self.assertFalse(self.events(before,'take_profit_signal'))
+        frame.loc[40:,['Open','High','Low','Close']] = [160.,161.,159.,160.]
+        after = self.run_frame(frame,tune=tune)
+        self.assertEqual([e for e in before['events'] if e['bar'] < 40],
+                         [e for e in after['events'] if e['bar'] < 40])
+
+    def test_full_profile_exposes_every_directional_decision(self):
+        for side in ('long','short'):
+            for key in (*pulse.SIGNAL_KEYS, *pulse.ENHANCEMENT_KEYS, *pulse.SIZING_KEYS):
+                self.assertIn(f'{side}_{key}', pulse.FULL_PARAM_GRID)
+            self.assertGreater(len(pulse.FULL_PARAM_GRID[f'{side}_leverage']), 5)
+        for key in ('min_close_location', 'short_min_body_ratio'):
+            self.assertFalse(pulse.is_valid_candidate({key:1.01}))
+        self.assertFalse(pulse.is_valid_candidate({'long_take_profit_r':-1}))
+
     def test_failed_breakout_uses_entry_boundary_and_exits_next_open(self):
         frame = candles()
         frame.loc[22:, ['Open', 'High', 'Low', 'Close']] = [102., 103., 100., 102.]
@@ -166,7 +219,7 @@ class PulseEnhancementTests(unittest.TestCase):
 
     def test_new_grid_values_validate_and_high_leverage_is_real(self):
         pulse.validate_parameter_grid(pulse.FULL_PARAM_GRID)
-        self.assertIn(10.,pulse.FULL_PARAM_GRID['leverage'])
+        self.assertIn(10.,pulse.FULL_PARAM_GRID['long_leverage'])
         result = self.run_frame(tune={'leverage':10.,'max_gross_exposure':5.})
         self.assertEqual(self.events(result,'entry')[0]['leverage'],10.)
 

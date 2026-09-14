@@ -23,6 +23,9 @@ class PulseConfig:
     short_stop_atr_mult: float | None = None
     long_max_hold_bars: int | None = None
     short_max_hold_bars: int | None = None
+    breakout_channel_wick_weight: float = 1.0
+    long_breakout_channel_wick_weight: float | None = None
+    short_breakout_channel_wick_weight: float | None = None
     breakout_buffer_atr: float = 0.0
     trend_ma_bars: int = 0
     min_efficiency_ratio: float = 0.0
@@ -71,6 +74,24 @@ class PulseConfig:
     short_trailing_activation_r: float | None = None
     short_cooldown_bars: int | None = None
     short_max_entry_gap_atr: float | None = None
+    min_close_location: float = 0.0
+    long_min_close_location: float | None = None
+    short_min_close_location: float | None = None
+    min_body_ratio: float = 0.0
+    long_min_body_ratio: float | None = None
+    short_min_body_ratio: float | None = None
+    max_breakout_distance_atr: float = 0.0
+    long_max_breakout_distance_atr: float | None = None
+    short_max_breakout_distance_atr: float | None = None
+    take_profit_r: float = 0.0
+    long_take_profit_r: float | None = None
+    short_take_profit_r: float | None = None
+    profit_protect_activation_r: float = 1.5
+    long_profit_protect_activation_r: float | None = None
+    short_profit_protect_activation_r: float | None = None
+    profit_giveback_r: float = 0.0
+    long_profit_giveback_r: float | None = None
+    short_profit_giveback_r: float | None = None
     atr_period: int = 20
     enable_long: bool = True
     enable_short: bool = True
@@ -100,10 +121,18 @@ class PulseConfig:
 
 SIGNAL_KEYS = ('breakout_lookback_bars', 'stop_atr_mult', 'max_hold_bars')
 ENHANCEMENT_KEYS = ('breakout_buffer_atr', 'trend_ma_bars', 'min_efficiency_ratio', 'min_volume_ratio', 'min_atr_cost_ratio', 'max_signal_range_atr', 'trailing_stop_atr_mult', 'trailing_activation_r', 'cooldown_bars', 'max_entry_gap_atr', 'entry_score_min', 'failed_breakout_bars', 'breakeven_activation_r')
-ENHANCEMENT_KEYS += ('max_atr_expansion', 'stagnation_exit_bars', 'stagnation_min_progress_r')
+ENHANCEMENT_KEYS += ('breakout_channel_wick_weight', 'max_atr_expansion', 'stagnation_exit_bars', 'stagnation_min_progress_r')
+ENHANCEMENT_KEYS += ('min_close_location', 'min_body_ratio', 'max_breakout_distance_atr', 'take_profit_r', 'profit_protect_activation_r', 'profit_giveback_r')
 # Search only trading decisions. Capital, costs and exchange constraints live above.
-FULL_PARAM_GRID = {
-    'breakout_lookback_bars': [15, 20, 30, 45, 60, 90, 120],
+SHARED_PARAM_GRID = {
+    'min_close_location': [0.0, 0.5, 0.65, 0.8],
+    'min_body_ratio': [0.0, 0.2, 0.4, 0.6],
+    'max_breakout_distance_atr': [0.0, 0.5, 1.0, 2.0],
+    'take_profit_r': [0.0, 0.75, 1.5, 2.0, 3.0, 5.0],
+    'profit_protect_activation_r': [0.5, 1.0, 1.5, 2.0, 3.0],
+    'profit_giveback_r': [0.0, 0.25, 0.5, 1.0, 1.5],
+    'breakout_channel_wick_weight': [0.0, 0.5, 1.0],
+    'breakout_lookback_bars': [3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120],
     'stop_atr_mult': [1.25, 1.5, 1.75, 2., 2.25, 2.5, 3.],
     'max_hold_bars': [10, 15, 20, 30, 45, 60, 90, 120],
     'breakout_buffer_atr': [0.0, 0.1, 0.25, 0.5],
@@ -132,18 +161,22 @@ SIZING_KEYS = ('risk_per_trade', 'max_gross_exposure', 'leverage', 'trade_amount
 FOCUSED_PARAM_GRID = json.loads(
     (Path(__file__).parent / 'param_grids' / 'pulse_focused.json').read_text(encoding='utf-8')
 )
-PHASE_A_GRID = {key: list(FULL_PARAM_GRID[key]) for key in SIGNAL_KEYS}
+PHASE_A_GRID = {key: list(SHARED_PARAM_GRID[key]) for key in SIGNAL_KEYS}
+PHASE_A_GRID['breakout_lookback_bars'] = [15, 20, 30, 45, 60, 90, 120]
+FULL_PARAM_GRID = {f'{side}_{key}': list(values)
+                   for side in ('long', 'short') for key, values in SHARED_PARAM_GRID.items()}
+FULL_PARAM_GRID.update(enable_long=[True], enable_short=[True])
 PARAMETER_PROFILES = {
     'quality': json.loads((Path(__file__).parent / 'param_grids/pulse_quality_1m.json').read_text(encoding='utf-8')),
     'focused': FOCUSED_PARAM_GRID,
     'full': FULL_PARAM_GRID,
     'signal': PHASE_A_GRID,
-    'filters': {k: FULL_PARAM_GRID[k] for k in (*ENHANCEMENT_KEYS[:6], 'max_entry_gap_atr', 'entry_score_min', 'max_atr_expansion')},
-    'exits': {k: FULL_PARAM_GRID[k] for k in ('max_hold_bars', *ENHANCEMENT_KEYS[6:9], 'failed_breakout_bars', 'breakeven_activation_r', 'stagnation_exit_bars', 'stagnation_min_progress_r')},
-    'sizing': {k: FULL_PARAM_GRID[k] for k in SIZING_KEYS},
+    'filters': {k: SHARED_PARAM_GRID[k] for k in (*ENHANCEMENT_KEYS[:6], 'max_entry_gap_atr', 'entry_score_min', 'max_atr_expansion', 'min_close_location', 'min_body_ratio', 'max_breakout_distance_atr')},
+    'exits': {k: SHARED_PARAM_GRID[k] for k in ('max_hold_bars', *ENHANCEMENT_KEYS[6:9], 'failed_breakout_bars', 'breakeven_activation_r', 'stagnation_exit_bars', 'stagnation_min_progress_r', 'take_profit_r', 'profit_protect_activation_r', 'profit_giveback_r')},
+    'sizing': {k: SHARED_PARAM_GRID[k] for k in SIZING_KEYS},
     'directional': {f'{side}_{key}': list(values)
                     for side in ('long', 'short')
-                    for key, values in FULL_PARAM_GRID.items() if key in (*SIGNAL_KEYS, *ENHANCEMENT_KEYS, *SIZING_KEYS)}
+                    for key, values in SHARED_PARAM_GRID.items() if key in (*SIGNAL_KEYS, *ENHANCEMENT_KEYS, *SIZING_KEYS)}
                    | {'enable_long': [True], 'enable_short': [True]},
 }
 param_grid = FULL_PARAM_GRID
@@ -194,6 +227,10 @@ def build_strategy_config(tune=None):
     for side in ('long', 'short'):
         if any(side_value(cfg, side, key) < 0 for key in ENHANCEMENT_KEYS):
             raise ValueError('Pulse filters, trailing settings and cooldown must be nonnegative')
+        if not 0 <= side_value(cfg, side, 'breakout_channel_wick_weight') <= 1:
+            raise ValueError('breakout_channel_wick_weight must be in [0,1]')
+        if any(side_value(cfg, side, key) > 1 for key in ('min_close_location', 'min_body_ratio')):
+            raise ValueError('Candle location and body ratios must be in [0,1]')
         if side_value(cfg, side, 'min_efficiency_ratio') > 1:
             raise ValueError('min_efficiency_ratio must be in [0,1]')
         if side_value(cfg, side, 'entry_score_min') > 100:
@@ -241,3 +278,38 @@ def validate_parameter_grid(grid):
         if not values or any(not is_valid_candidate({key:value}) for value in values):
             raise ValueError(f'Invalid Pulse grid: {key}')
 
+
+
+def search_parameter_bounds(key):
+    """Expansion limits for trading decisions; sizing stays within its input grid."""
+    base = key.split('_', 1)[1] if key.startswith(('long_', 'short_')) else key
+    limits = {
+        'min_close_location': (0, 1), 'min_body_ratio': (0, 1),
+        'max_breakout_distance_atr': (0, 6), 'take_profit_r': (0, 12),
+        'profit_protect_activation_r': (0, 8), 'profit_giveback_r': (0, 6),
+        'breakout_lookback_bars': (2, 720), 'max_hold_bars': (2, 720),
+        'trend_ma_bars': (0, 1440), 'cooldown_bars': (0, 120),
+        'stop_atr_mult': (.5, 8), 'breakout_buffer_atr': (0, 2),
+        'breakout_channel_wick_weight': (0, 1), 'min_efficiency_ratio': (0, 1),
+        'min_volume_ratio': (0, 5), 'min_atr_cost_ratio': (0, 6),
+        'max_signal_range_atr': (0, 10), 'max_entry_gap_atr': (0, 3),
+        'entry_score_min': (0, 100), 'trailing_stop_atr_mult': (0, 8),
+        'trailing_activation_r': (0, 6), 'failed_breakout_bars': (0, 60),
+        'breakeven_activation_r': (0, 6), 'max_atr_expansion': (0, 8),
+        'stagnation_exit_bars': (0, 180), 'stagnation_min_progress_r': (0, 3),
+    }
+    return limits.get(base)
+
+
+def optimizer_parameter_profiles(timeframe='1m'):
+    """Timeframe-specific search through optimize.py; never mutate shared profiles."""
+    profiles = {name: {key: list(values) for key, values in grid.items()}
+                for name, grid in PARAMETER_PROFILES.items()}
+    if timeframe == '15m':
+        settings = dict(breakout_lookback_bars=[3, 5, 10, 20, 30, 60],
+                        max_hold_bars=[4, 8, 16, 32], trend_ma_bars=[0, 16, 32, 64],
+                        cooldown_bars=[0, 1, 2, 4])
+        for side in ('long', 'short'):
+            for key, values in settings.items():
+                profiles['quality'][f'{side}_{key}'] = values
+    return profiles

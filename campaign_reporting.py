@@ -37,16 +37,20 @@ def number(value):
         return None
 
 
-def collect_stage_evidence(directory, cycle=None):
+def collect_stage_evidence(directory, cycle=None, state=None):
     """Read stored outcomes; never rerun trades or change candidate eligibility."""
     directory = Path(directory)
-    state = read_json(directory / 'auto_state.json', {})
+    state = state if state is not None else read_json(directory / 'auto_state.json', {})
     config = state.get('config', {})
     minimum = config.get('minimum_trades', 0)
     max_dd = config.get('maximum_allowed_drawdown')
-    summaries = read_json(directory / 'stage_evidence.json', {})
+    summaries = read_json(directory / 'stage_evidence.json', {}) if cycle is not None else {}
     pattern = f'cycle_{cycle:06d}/*results.csv*' if cycle is not None else 'cycle_*/*results.csv*'
-    for path in sorted((directory / 'cycles').glob(pattern)):
+    paths = sorted((directory / 'cycles').glob(pattern))
+    plain_paths = {str(path) for path in paths if path.suffix == '.csv'}
+    for path in paths:
+        if path.suffix == '.gz' and str(path)[:-3] in plain_paths:
+            continue  # Prefer the live CSV over a stale compressed copy.
         stage = path.name.split('_results.csv')[0]
         key = path.parent.name + '/' + stage
         info = dict(cycle=int(path.parent.name.split('_')[1]), stage=stage, evaluations=0,
@@ -62,7 +66,7 @@ def collect_stage_evidence(directory, cycle=None):
                 trades = number(row.get('closed_trades')) or 0
                 profit = number(row.get('total_profit_percent'))
                 score = number(row.get('objective_score'))
-                info['positive_net_return'] += profit is not None and profit > 0
+                info['positive_net_return'] += profit is not None and profit > 0 and not row.get('error')
                 if row.get('error'):
                     info['errors'] += 1
                 elif score is not None:
@@ -75,6 +79,9 @@ def collect_stage_evidence(directory, cycle=None):
                         folds = (state.get('optimizer_features') or {}).get('walk_forward_folds', 3)
                         gate = math.ceil(minimum / max(1, folds)) if stage.startswith('walk_forward_fold') else minimum
                     dd = number(row.get('maximum_drawdown'))
+                    dd_limit = number(row.get('maximum_allowed_drawdown'))
+                    if dd_limit is None:
+                        dd_limit = number(max_dd)
                     if trades == 0:
                         info['no_trades'] += 1
                     elif trades < gate:
@@ -85,7 +92,7 @@ def collect_stage_evidence(directory, cycle=None):
                         for side in ('long', 'short')
                     ):
                         info['insufficient_directional_trades'] += 1
-                    elif max_dd is not None and dd is not None and abs(dd) > max_dd:
+                    elif dd_limit is not None and dd is not None and abs(dd) > dd_limit:
                         info['excessive_drawdown'] += 1
                     else:
                         info['other_rejections'] += 1
@@ -110,7 +117,7 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
     state = state or read_json(directory / 'auto_state.json', {})
     if not state:
         raise ValueError(f'No Auto checkpoint found in {directory}')
-    evidence = (collect_stage_evidence(directory, cycle) if rebuild or cycle is not None
+    evidence = (collect_stage_evidence(directory, cycle, state=state) if rebuild or cycle is not None
                 else read_json(directory / 'stage_evidence.json', {}))
     hall = read_json(directory / 'hall_of_fame.json', [])
     from optimizer_selection import _auto_candidate_decision

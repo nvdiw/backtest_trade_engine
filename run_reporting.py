@@ -1,5 +1,6 @@
 """One output contract for every strategy, market and candle interval."""
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -21,9 +22,22 @@ def write_metadata(directory, result, parameters):
     directory.mkdir(parents=True, exist_ok=True)
     for name, payload in (('result.json', result), ('params.json', parameters)):
         temporary = directory / (name + '.tmp')
-        temporary.write_text(json.dumps(payload, indent=2,
+        temporary.write_text(json.dumps(_portable_numbers(payload), indent=2, allow_nan=False,
             default=lambda value: value.item() if isinstance(value, np.generic) else str(value)) + '\n', encoding='utf-8')
         temporary.replace(directory / name)
+
+
+def _portable_numbers(value):
+    """Keep unbounded ratios explicit without emitting non-standard JSON tokens."""
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, dict):
+        return {key: _portable_numbers(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_portable_numbers(item) for item in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None if math.isnan(value) else 'inf' if value > 0 else '-inf'
+    return value
 
 
 def format_backtest_log(result, start, end):

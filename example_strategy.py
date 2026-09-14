@@ -22,7 +22,7 @@ from trade_engine import AccountState, Position, TradeEngine
 from strategy_workspace import claim_output, output_session
 
 
-DATA_FILE = Path(__file__).resolve().parent / "data_candle" / "btc_1m_data.csv"
+DATA_FILE = Path(__file__).resolve().parent / "data_candle" / "btc_1m_data_2025_to_2026.csv"
 TIMEFRAME = "1m"
 
 

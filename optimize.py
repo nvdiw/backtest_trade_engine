@@ -58,6 +58,7 @@ from optimizer_evidence import apply_profit_learning, chronological_probe_indice
 from surrogate_diagnostics import probe_diagnostics, rolling_probe_splits, conservative_trust, selection_metrics
 from surrogate_history import balanced_history, SAMPLE_METHOD, cycle_number
 from surrogate_reporting import bind_selection_provenance, selection_outcomes
+from search_progress import update_search_progress
 from optimizer_candidates import (
     build_ma_strategy_config, grid_size, iter_grid_candidates, _nearest_value, is_valid_candidate, SmartCandidateGenerator
 )
@@ -269,7 +270,9 @@ def _profiles_from_args(args):
     if grid_source:
         profiles = load_grid_source(grid_source)
     else:
-        profiles = adapter.discovered_profiles()
+        profile_builder = getattr(adapter.module, 'optimizer_parameter_profiles', None)
+        profiles = (profile_builder(getattr(args, 'timeframe', None) or adapter.timeframe)
+                    if callable(profile_builder) else adapter.discovered_profiles())
         if not profiles:
             raise ValueError(
                 f"strategy {adapter.identifier} does not expose param_grid or "
@@ -1558,6 +1561,7 @@ def _auto_feature_configuration(args):
     """Settings for the version-2 search engine, stored outside legacy config."""
     return {
         "learning_target": getattr(args, 'auto_learning_target', 'rank'),
+        "minimum_trades_per_day": float(getattr(args, "auto_min_trades_per_day", 0.0)),
         "minimum_trades_policy": getattr(args, 'auto_trade_count_policy', 'fixed'),
         "advanced_min_candidates": int(args.auto_advanced_min_candidates),
         "halving_rungs": int(args.auto_halving_rungs),
@@ -1647,6 +1651,7 @@ def _restore_auto_resume_args(args, state):
         if saved_key in features:
             setattr(args, argument_name, features[saved_key])
     args.auto_learning_target = features.get('learning_target', 'rank')
+    args.auto_min_trades_per_day = features.get('minimum_trades_per_day', 0.0)
     args.auto_trade_count_policy = features.get('minimum_trades_policy', 'fixed')
     # Version-2 checkpoints predate the configurable history cap. Preserve the
     # exact 1,024-sample behavior they were trained with instead of silently
@@ -2059,8 +2064,13 @@ def _select_surrogate_candidates(
     variance = math.sqrt(sum((p-pred_mean)**2 for p in predicted_ranks) * sum((a-actual_mean)**2 for a in actual_ranks))
     rank_correlation = covariance / variance if variance else 0.0
     model_trust = diagnostics['rolling_validation']['model_trust']
-    quality_fraction = 0.25 + 0.25 * model_trust
-    model = ExtraTreesSurrogate(
+    random_boost = min(.20, max(0.0, float(features.get('stagnation_random_boost', 0.0))))
+    quality_fraction = max(.05, 0.25 + 0.25 * model_trust - random_boost)
+    from surrogate_diagnostics import TwoStageSurrogate
+    use_two_stage = (features.get('surrogate_model') == 'two_stage' and min(targets) >= 0
+                     and sum(value > 0 for value in targets) >= 16 and sum(value == 0 for value in targets) >= 16)
+    model_type = TwoStageSurrogate if use_two_stage else ExtraTreesSurrogate
+    model = model_type(
         n_trees=features["surrogate_trees"],
         max_depth=max(6, min(12, round(math.log2(len(training_history) + 1)) + 1)),
         min_leaf=max(3, min(12, len(training_history) // 40)),
@@ -2148,7 +2158,9 @@ def _select_surrogate_candidates(
     selected_predictions = [predictions[index] for index in selected_indices[:count]]
     return selected, {
         "enabled": True,
-        "model": "dependency_free_extra_trees",
+        "model": 'two_stage_extra_trees' if use_two_stage else "dependency_free_extra_trees",
+        "requested_model": features.get('surrogate_model', 'single_stage'),
+        "stagnation_random_boost": random_boost,
         "validation_rank_correlation": rank_correlation,
         "validation_samples": validation_count,
         "validation_scope": probe_scope,
@@ -2529,6 +2541,9 @@ def _auto_stage_fieldnames(keys):
         *IMPORTANT_RESULT_COLUMNS, *metrics,
         "profit_per_trade", "range_candles", "duration_s", *keys, "error",
         "monthly_returns_json", "required_trades", "required_directional_trades",
+        "evaluation_timestamp", "parameters_json", "maximum_allowed_drawdown",
+        "all_rejection_reasons",
+        "extra_metrics_json",
     ]
 
 
@@ -2556,7 +2571,7 @@ def _upgrade_auto_stage_csv(path, keys):
 def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
                      params, result, duration, objective_score, error,
                      time_normalized_score=None, range_candles=None, required_trades=None,
-                     required_directional_trades=None):
+                     required_directional_trades=None, maximum_allowed_drawdown=None):
     row = {
         "candidate_id": candidate_id,
         "cycle": cycle,
@@ -2570,6 +2585,13 @@ def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
         "error": error,
         "required_trades": required_trades,
         "required_directional_trades": required_directional_trades,
+        "evaluation_timestamp": _timestamp_now(),
+        "parameters_json": json.dumps(params, sort_keys=True),
+        "maximum_allowed_drawdown": maximum_allowed_drawdown,
+        "extra_metrics_json": json.dumps(_json_safe({
+            key: value for key, value in (result or {}).items()
+            if key not in RESULT_COLUMNS and isinstance(value, (str, int, float, bool, type(None)))
+        }), sort_keys=True),
         "monthly_returns_json": (
             json.dumps(result.get("monthly_returns", []), separators=(",", ":"))
             if result and result.get("monthly_returns") is not None else ""
@@ -2585,6 +2607,9 @@ def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
         row["profit_per_trade"] = (
             float(realized_profit or 0) / closed_trades if closed_trades else None
         )
+    from optimization_ranking import rejection_reasons
+    row["all_rejection_reasons"] = json.dumps(rejection_reasons(
+        {**row, **{key: params[key] for key in ('enable_long', 'enable_short') if key in params}}, {}))
     return row
 
 
@@ -2718,6 +2743,11 @@ def duration_trade_requirement(reference_trades, stage_candles, reference_candle
     return max(1, math.ceil(reference_trades * stage_candles / max(1, reference_candles)))
 
 
+def daily_trade_requirement(state, candles):
+    rate = (state.get('optimizer_features') or {}).get('minimum_trades_per_day', 0.0)
+    return math.ceil(rate * candles * 365.25 / _ACTIVE_CANDLES_PER_YEAR) if rate else 0
+
+
 def _gate_auto_records(records, state, base_tune, range_start=None, range_end=None):
     config = state.get('config', {})
     strategy = config.get('strategy')
@@ -2732,6 +2762,11 @@ def _gate_auto_records(records, state, base_tune, range_start=None, range_end=No
                 record.get('range_start', range_start), record.get('range_end', range_end))
         minimum = required_directional_trades(strategy, candles, final_candles)
         apply_directional_gate(record, minimum, base_tune)
+        required = daily_trade_requirement(state, candles)
+        record['required_activity_trades'] = required
+        if not record.get('error') and required and (_finite_number((record.get('result') or {}).get('closed_trades')) or 0) < required:
+            record.update(objective_score=None, time_normalized_score=None,
+                          learning_score=0.0, learning_source='insufficient_trade_frequency')
     return records
 
 
@@ -2790,6 +2825,11 @@ def _run_auto_stage(
             args.min_trades, _range_candle_count(range_start, range_end),
             _range_candle_count(*reference))
     range_candles = _range_candle_count(range_start, range_end)
+    effective_min_trades = max(effective_min_trades, daily_trade_requirement(state, range_candles))
+    from optimizer_progress import StageProgress
+    progress = StageProgress(effective_min_trades, args.max_drawdown, base_tune)
+    for record in existing:
+        progress.observe(record)
     current_best = _auto_stage_best(records.values())
     use_indicator_warmup = bool(
         state["config"].get("indicator_warmup", False)
@@ -2876,11 +2916,12 @@ def _run_auto_stage(
                 normalized_score = gated['time_normalized_score']
                 writer.writerow(_auto_result_row(
                     keys, candidate_id, cycle, stage, range_start, range_end,
-                    params, result, duration, objective_score, error,
+                    {**base_tune, **params}, result, duration, objective_score, error,
                     time_normalized_score=normalized_score,
                     range_candles=range_candles,
                     required_trades=effective_min_trades,
                     required_directional_trades=gated.get('required_directional_trades'),
+                    maximum_allowed_drawdown=args.max_drawdown,
                 ))
                 csv_file.flush()
                 records[candidate_id] = {
@@ -2899,6 +2940,7 @@ def _run_auto_stage(
                 state["total_evaluations"] += 1
                 state["stage_completed"] = len(records)
                 new_record = records[candidate_id]
+                progress.observe({**new_record, 'required_directional_trades': gated.get('required_directional_trades')})
                 previous_best_score = (
                     _record_comparable_score(current_best)
                     if current_best is not None else None
@@ -2921,22 +2963,7 @@ def _run_auto_stage(
                     speed = processed / elapsed if elapsed > 0 else 0.0
                     remaining = len(pending) - processed
                     eta = remaining / speed if speed > 0 else 0.0
-                    best_score = (
-                        _finite_number(current_best.get("objective_score"))
-                        if current_best else None
-                    )
-                    shown = "n/a" if best_score is None else f"{best_score:.4f}"
-                    current_shown = (
-                        "n/a" if objective_score is None else f"{objective_score:.4f}"
-                    )
-                    rate_shown = (
-                        "n/a" if normalized_score is None else f"{normalized_score:.4f}"
-                    )
-                    print(
-                        f"  [{len(records):,}/{total:,}] best={shown} "
-                        f"score={current_shown} rate={rate_shown} | "
-                        f"{speed:.2f} tests/s | elapsed={elapsed:.1f}s eta={eta:.1f}s"
-                    )
+                    print(progress.render(len(records), total, speed, elapsed, eta))
                 if len(records) % max(1, min(25, args.log_every or 25)) == 0:
                     _write_auto_stage_checkpoint(
                         cycle_dir, stage, records.values(), base_tune,
@@ -3031,10 +3058,18 @@ def _aggregate_walk_forward_records(fold_records, candidates, stability_penalty)
                  "sizing_risk_entries", "sizing_exposure_entries", "sizing_margin_entries", "sizing_cash_entries")
             }:
                 result[metric] = sum(numeric)
-            elif metric == "maximum_drawdown":
+            elif metric in ('maximum_drawdown', 'long_maximum_drawdown', 'short_maximum_drawdown'):
                 result[metric] = max(numeric, key=abs)
             else:
                 result[metric] = statistics.median(numeric)
+        # Win rates must agree with the pooled counts, not the median fold rate.
+        for prefix, count_key in (('', 'closed_trades'), ('long_', 'long_trades'), ('short_', 'short_trades')):
+            counts = [_finite_number((record.get('result') or {}).get(count_key)) for record in records]
+            wins = [_finite_number((record.get('result') or {}).get(prefix + 'wins')) for record in records]
+            if all(value is not None for value in counts + wins):
+                result[prefix + 'win_rate'] = sum(wins) * 100 / sum(counts) if sum(counts) else 0.0
+            else:
+                result[prefix + 'win_rate'] = None
         result["score"] = composite if math.isfinite(composite) else None
         aggregated.append({
             "candidate_id": candidate_id,
@@ -3046,6 +3081,7 @@ def _aggregate_walk_forward_records(fold_records, candidates, stability_penalty)
             "duration": sum(record.get("duration", 0) for record in records),
             "error": None if qualified else "candidate failed one or more walk-forward folds",
             "walk_forward": {
+                'metric_aggregation': 'counts=sum; win rates=pooled wins/trades; drawdown=worst fold; other numeric metrics=median fold (not a continuous account)',
                 "fold_raw_scores": raw_scores,
                 "fold_time_normalized_scores": scores,
                 "mean_score": mean_score,
@@ -4057,6 +4093,7 @@ def run_auto_optimization(args, grid=None):
         if saved_features is not None:
             saved_features.setdefault('learning_target', 'rank')
             saved_features.setdefault('minimum_trades_policy', 'fixed')
+            saved_features.setdefault('minimum_trades_per_day', 0.0)
         if saved_features is not None and "surrogate_max_samples" not in saved_features:
             saved_features["surrogate_max_samples"] = optimizer_features[
                 "surrogate_max_samples"
@@ -4243,6 +4280,8 @@ def run_auto_optimization(args, grid=None):
     try:
         while cycle_limit == 0 or state["cycles_completed"] < cycle_limit:
             cycle = int(state["cycle"])
+            cycle_timer = time.perf_counter()
+            cycle_evaluations_before = int(state.get('total_evaluations', 0))
             cycle_dir = output_dir / "cycles" / f"cycle_{cycle:06d}"
             cycle_dir.mkdir(parents=True, exist_ok=True)
             eligible_parents = hall
@@ -4324,7 +4363,7 @@ def run_auto_optimization(args, grid=None):
                     grid,
                     seed=args.seed + cycle - 1,
                     baseline_params=continuation_base,
-                    continuous_refinement=bool(elite_records) and getattr(
+                    continuous_refinement=cycle > 1 and getattr(
                         _adapter_from_args(args).module, 'ALLOW_CONTINUOUS_REFINEMENT', True),
                     parameter_importance={
                         key: item.get("weight", 1.0) for key, item in importance.items()
@@ -4362,7 +4401,7 @@ def run_auto_optimization(args, grid=None):
                     args.auto_tests,
                     keys,
                     grid,
-                    optimizer_features,
+                    {**optimizer_features, 'stagnation_random_boost': state.get('search_progress', {}).get('random_boost', 0.0)},
                     args.seed + cycle - 1,
                     parameter_importance=importance,
                 )
@@ -4699,6 +4738,10 @@ def run_auto_optimization(args, grid=None):
                 args.auto_hall_size,
                 _adapter_from_args(args),
             )
+            progress = update_search_progress(state, finalists, cycle, time.perf_counter()-cycle_timer,
+                                              int(state.get('total_evaluations', 0))-cycle_evaluations_before)
+            _write_json(output_dir / 'search_progress.json', progress)
+            print(f"Search progress: {progress['stalled_cycles']} cycles without Final return improvement | random boost {progress['random_boost']:.0%}")
             state.update({
                 "cycles_completed": state["cycles_completed"] + 1,
                 "cycle": cycle + 1,
@@ -7336,6 +7379,9 @@ def main(argv=None):
     from optimize_commands import expand_arguments, report_command
     parser = build_parser()
     arguments = sys.argv[1:] if argv is None else list(argv)
+    if arguments and arguments[0] in ('compare', 'sensitivity'):
+        from optimizer_experiments import main as experiment_main
+        return experiment_main(arguments)
     from parameter_cli import optimizer_parameter_arguments
     arguments = optimizer_parameter_arguments(arguments)
     try:
@@ -7350,6 +7396,8 @@ def main(argv=None):
     if args.auto and not args.resume:
         module = _adapter_from_spec(args.strategy).module
         strategy_defaults = dict(getattr(module, 'OPTIMIZER_DEFAULTS', {}))
+        if getattr(module, 'IDENTIFIER', None) == 'pulse_strategy:pulse_strategy':
+            strategy_defaults['auto_min_trades_per_day'] = 10.0 if (args.timeframe or module.TIMEFRAME) == '1m' else 0.0
         if args.param_grid:
             # External grids define their own profiles; a strategy-owned name
             # such as Pulse's "quality" may not exist in the supplied file.
@@ -7404,6 +7452,11 @@ def main(argv=None):
         args.base_params = str(output_path(identifier, 'optimize') / 'best_params.json')
     assert_strategy_path(args.output_dir, identifier)
     assert_strategy_path(args.base_params, identifier)
+    if args.list_params:
+        print(f'Strategy: {args._strategy_adapter.identifier} | profile: {args.profile}')
+        for key, values in args._parameter_profiles[args.profile].items():
+            print(f'{key}: {values}')
+        return
     if args.list_profiles:
         print(f"Strategy: {args._strategy_adapter.identifier}")
         for name, grid in args._parameter_profiles.items():
@@ -7423,6 +7476,8 @@ def main(argv=None):
             _restore_frozen_date_protocol(args, frozen_protocol)
             date_protocol = frozen_protocol
         else:
+            from optimization_dates import apply_timeframe_defaults
+            apply_timeframe_defaults(args, arguments)
             date_protocol = _apply_date_policy(args)
     except (IndexError, OSError, TypeError, ValueError) as error:
         raise SystemExit(f"cannot resolve date policy: {error}") from error
@@ -7442,6 +7497,8 @@ def main(argv=None):
         raise SystemExit("--elite-size must be greater than zero")
     if args.validation_top <= 0:
         raise SystemExit("--validation-top must be greater than zero")
+    if not math.isfinite(args.auto_min_trades_per_day) or args.auto_min_trades_per_day < 0:
+        raise SystemExit('--auto-min-trades-per-day must be finite and nonnegative')
     if args.min_trades < 0:
         raise SystemExit("--min-trades cannot be negative")
     if args.max_drawdown is not None and args.max_drawdown <= 0:
@@ -7835,6 +7892,21 @@ def main(argv=None):
     else:
         _run_research_preflight(args, args.output_dir, resolved_cli_config)
         run_optimization(args)
+
+    if args.auto:
+        # Export once when the command returns, never inside candidate evaluation.
+        # Continuous campaigns can also be inspected with the standalone CLI.
+        from optimization_analytics import build_report
+        campaigns = ([Path(args.output_dir)] if not args.staged else
+                     [path.parent for path in Path(args.output_dir).rglob('auto_state.json')
+                      if 'snapshots' not in path.parts])
+        for campaign in campaigns:
+            try:
+                report = build_report(campaign, excel=bool(args.excel_top))
+                print(f"Research analytics: {report}")
+            except (OSError, ValueError, ImportError) as error:
+                print(f"Analytics export incomplete for {campaign}: {error}. "
+                      "Optimizer checkpoints remain available; rebuild with optimization_analytics.py.")
 
 
 if __name__ == "__main__":

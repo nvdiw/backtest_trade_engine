@@ -191,7 +191,7 @@ Tips:
     ranges.add_argument(
         "--rolling-development-months", type=int,
         default=DEFAULT_ROLLING_DEVELOPMENT_MONTHS, metavar="N",
-        help="recent history ending at the latest candle (default: 24 months)",
+        help="recent history ending at latest candle; automatic defaults: 1m=12, 15m=36 months; 15m including Stress <=48",
     )
     ranges.add_argument(
         "--rolling-oos-months", type=int, default=DEFAULT_ROLLING_OOS_MONTHS,
@@ -263,6 +263,8 @@ Tips:
         "--excel-top", type=int, default=5000,
         metavar="N", help="top candidates included in XLSX (0 disables XLSX)",
     )
+    output.add_argument('--list-params', action='store_true',
+                        help='show every parameter and search value in the selected profile without running backtests')
     output.add_argument("--list-profiles", action="store_true",
                         help="show profile parameter counts/grid sizes and exit")
     output.add_argument("--dry-run", action="store_true",
@@ -498,6 +500,8 @@ Tips:
         '--auto-learning-target', choices=('rank', 'profit-evidence'), default='rank',
         help='profit-evidence learns net return, monthly downside and failed candidates; persists across resume',
     )
+    auto.add_argument('--auto-min-trades-per-day', type=float, default=0.0,
+                      help='minimum average closed trades per day in every Auto stage; 0 disables')
     auto.add_argument('--auto-trade-count-policy', choices=('fixed', 'duration'), default='fixed',
                       help='duration scales the trade gate to each stage relative to Discovery')
     auto.add_argument(

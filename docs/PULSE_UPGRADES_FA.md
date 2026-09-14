@@ -1,25 +1,25 @@
 # Pulse: کیفیت ورود، خروج و حجم معامله
 
 از ۲۰۲۶-۰۹-۱۰، پروفایل پیش‌فرض `quality` در هر سه مسیر
-`python optimize.py pulse`، `run_pulse_optimize.py` و `run_pulse_200.py`
+`python optimize.py pulse`، `optimize.py pulse` و `optimize.py pulse`
 ۴۶ متغیر مستقل (۲۳ متغیر برای هر جهت) را در اختیار جست‌وجو می‌گذارد.
 `enable_long` و `enable_short` هر دو روی `[true]` ثابت‌اند؛ هر نامزد ترکیب
 دو جهت را در یک حساب مشترک ارزیابی می‌کند. قبلاً Quality اهرم و حجم را نداشت،
-و `run_pulse_optimize.py` فقط سه متغیر پروفایل `signal` را جست‌وجو می‌کرد.
+و `optimize.py pulse` فقط سه متغیر پروفایل `signal` را جست‌وجو می‌کرد.
 
 ```powershell
-python run_pulse_optimize.py --dry-run
-python run_pulse_optimize.py --workers 4
+python optimize.py pulse --dry-run
+python optimize.py pulse --workers 4
 ```
 
 دستور دوم چهار cycle با ۹۸ نامزد در هر cycle دارد. برای بودجهٔ قابل‌تغییر:
 
 ```powershell
-python run_pulse_200.py --cycles 4 --tests 128 -w 4
+python optimize.py pulse --cycles 4 --auto-tests 128 -w 4
 ```
 
 برای Phase A سه‌متغیرهٔ قدیمی، `--profile signal` را به
-`run_pulse_optimize.py` بدهید. `--profile sizing` فقط اندازه و ریسک را جست‌وجو می‌کند.
+`optimize.py pulse` بدهید. `--profile sizing` فقط اندازه و ریسک را جست‌وجو می‌کند.
 Resume شبکهٔ ذخیره‌شدهٔ کمپین قبلی را نگه می‌دارد؛ برای آزمایش متغیرهای جدید،
 کمپین تازه لازم است. نام خودکار پوشه‌های runnerها اکنون `v2` دارد.
 فایل‌ها و پارامترهای کمپین فعال قبلی جایگزین نشده‌اند.
@@ -94,9 +94,7 @@ gap نامطلوب همچنان می‌توانند زیان بسازند.
 `outputs/pulse/upgrade_evaluation_20260910/comparison.csv` و تنظیمات دقیق در
 `experiment.json` همان پوشه هستند. دستور بازتولید با پوشه‌ای تازه:
 
-```powershell
-python evaluate_pulse_upgrades.py --params-file PATH_TO_PARAMS.json --output-dir outputs/pulse/another_evaluation
-```
+The historical experiment settings remain in `experiment.json`.
 
 این پنجره‌ها ممکن است در انتخاب فایل پایه استفاده شده باشند؛ نتایج، holdout
 مستقل نیستند. برای سنجش حساسیت به هزینه‌ها، سناریوهای موجود adverse/severe

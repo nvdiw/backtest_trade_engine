@@ -1,0 +1,140 @@
+"""Lossless source-row export; existing checkpoints remain the source of truth."""
+import csv
+import gzip
+import hashlib
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from optimization_ranking import enabled, number, rejection_reasons, research_metrics
+
+
+def read_json(path, default=None):
+    return json.loads(Path(path).read_text(encoding='utf-8')) if Path(path).is_file() else default
+
+
+def write_json(path, value):
+    path = Path(path)
+    temporary = path.with_suffix(path.suffix + '.tmp')
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
+    temporary.replace(path)
+
+
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()[:24]
+
+
+def scalar(value):
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return value
+
+
+def canonical_metrics(row):
+    """Explicit aliases; never label exposure sizing as time in market."""
+    row.update(net_return_percent=number(row.get('total_profit_percent')),
+               net_profit=number(row.get('total_profit')), fees=number(row.get('total_fees')),
+               estimated_slippage=number(row.get('estimated_slippage')),
+               time_in_market=number(row.get('time_in_market')))
+    closed = number(row.get('closed_trades'), 0)
+    realized = number(row.get('realized_profit'))
+    average = realized / closed if realized is not None and closed > 0 else None
+    row['average_trade'] = number(row.get('average_trade'), average)
+    row['expectancy'] = number(row.get('expectancy'), average)
+    for metric in ('gross_profit', 'gross_loss'):
+        values = [number(row.get(side + '_' + metric)) for side in ('long', 'short')]
+        row[metric] = number(row.get(metric), sum(values) if all(v is not None for v in values) else None)
+    wins = number(row.get('wins'), 0)
+    row['average_win'] = number(row.get('average_win'), row['gross_profit'] / wins if row['gross_profit'] is not None and wins > 0 else None)
+    losses = number(row.get('losses'))
+    breakevens = [number(row.get(side + '_breakeven_trades')) for side in ('long', 'short')]
+    negative_count = losses - sum(breakevens) if losses is not None and all(v is not None for v in breakevens) else None
+    row['average_loss'] = number(row.get('average_loss'), -row['gross_loss'] / negative_count if row['gross_loss'] is not None and negative_count and negative_count > 0 else None)
+    for label, metric, operation in [('largest_win', 'best_trade', max), ('largest_loss', 'worst_trade', min)]:
+        values = [number(row.get(side + '_' + metric)) for side in ('long', 'short')
+                  if number(row.get(side + '_trades'), 0) > 0]
+        row[label] = number(row.get(label), operation([0.0, *values]) if values and all(v is not None for v in values) else None)
+    return row
+
+
+def source_files(directory):
+    files = sorted(Path(directory).glob('cycles/cycle_*/*_results.csv*'))
+    # An interrupted compression may leave both representations. Read once.
+    plain = {str(path) for path in files if path.suffix == '.csv'}
+    return [path for path in files if path.suffix == '.csv' or
+            (path.suffix == '.gz' and str(path)[:-3] not in plain)]
+
+
+def load_candidates(directory, analysis_config):
+    directory = Path(directory)
+    state = read_json(directory / 'auto_state.json', {})
+    config = state.get('config', {})
+    campaign_config = read_json(directory / 'campaign_config.json', {})
+    manifest = read_json(directory / 'research_manifest.json', {})
+    if not state:
+        raise ValueError('Expected an Auto campaign with auto_state.json')
+    run_id = fingerprint([str(directory.resolve()), state.get('created_at'), config])
+    keys = list(config.get('parameter_grid', {}))
+    files = source_files(directory)
+    records, provenance = [], []
+    for path in files:
+        relative = path.relative_to(directory).as_posix()
+        provenance.append(dict(path=relative, bytes=path.stat().st_size,
+                               modified_ns=path.stat().st_mtime_ns))
+        opener = gzip.open if path.suffix == '.gz' else open
+        with opener(path, 'rt', encoding='utf-8', newline='') as handle:
+            for ordinal, raw in enumerate(csv.DictReader(handle), 1):
+                params = dict(config.get('base_tune', {}))
+                params.update({key: scalar(raw[key]) for key in keys if raw.get(key) not in (None, '')})
+                if raw.get('parameters_json'):
+                    params.update(json.loads(raw['parameters_json']))
+                row = {key: scalar(value) for key, value in raw.items()}
+                if raw.get('extra_metrics_json'):
+                    row.update(json.loads(raw['extra_metrics_json']))
+                # Preserve every original field, including infinities and blanks.
+                row['raw_result_json'] = json.dumps(raw, ensure_ascii=False)
+                row.update(run_id=run_id, strategy=config.get('strategy'),
+                           timeframe=config.get('timeframe'), symbol=config.get('symbol') or campaign_config.get('symbol'),
+                           random_seed=config.get('seed'), source_file=relative,
+                           source_row=ordinal, parameters_json=json.dumps(params, sort_keys=True),
+                           configuration_id=fingerprint([config.get('strategy'), config.get('timeframe'), params]))
+                row['evaluation_id'] = fingerprint([run_id, relative.removesuffix('.gz'), ordinal])
+                row.setdefault('evaluation_timestamp', None)
+                row['cycle'] = row.get('cycle') or int(path.parent.name.split('_')[-1])
+                row['stage'] = row.get('stage') or path.name.split('_results.csv')[0]
+                for side in ('long', 'short'):
+                    row['enable_' + side] = enabled(params.get('enable_' + side, row.get('enable_' + side)))
+                row['direction_group'] = ('COMBINED' if row['enable_long'] and row['enable_short'] else
+                                          'LONG_ONLY' if row['enable_long'] else
+                                          'SHORT_ONLY' if row['enable_short'] else 'DISABLED')
+                row['eligible'] = number(row.get('objective_score')) is not None and not bool(row.get('error'))
+                reasons = (json.loads(raw['all_rejection_reasons']) if raw.get('all_rejection_reasons')
+                           else rejection_reasons(row, config))
+                row['primary_rejection_reason'] = reasons[0] if reasons else None
+                row['all_rejection_reasons'] = json.dumps(reasons)
+                row['rejection_provenance'] = 'recorded' if raw.get('all_rejection_reasons') else 'reconstructed_from_available_gates'
+                row['cohort_id'] = fingerprint([row.get(key) for key in
+                    ('strategy', 'timeframe', 'stage', 'range_start', 'range_end')])
+                row.update(research_metrics(row, analysis_config))
+                canonical_metrics(row)
+                records.append(row)
+    return pd.DataFrame(records), dict(schema_version=1, run_id=run_id, source_directory=str(directory.resolve()),
+                                      optimizer_config=config, source_state=state, source_files=provenance,
+                                      campaign_config=campaign_config, original_research_manifest=manifest), keys
+
+
+def export_candidates(frame, directory):
+    """Prefer Parquet; fall back to losslessly compressed CSV without extra copies.
+
+    Nested raw/parameter JSON strings preserve source types even when pandas
+    infers nullable numeric columns. Raw nonfinite strings are not discarded.
+    """
+    directory = Path(directory)
+    try:
+        frame.to_parquet(directory / 'candidates.parquet', index=False)
+        return {'primary': 'candidates.parquet', 'fallback': None}
+    except (ImportError, ValueError, TypeError) as error:
+        frame.to_csv(directory / 'candidates.csv.gz', index=False, compression={'method': 'gzip', 'compresslevel': 3})
+        return {'primary': 'candidates.csv.gz', 'fallback': str(error)}

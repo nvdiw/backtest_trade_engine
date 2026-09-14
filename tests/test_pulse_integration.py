@@ -23,7 +23,7 @@ class PulseIntegrationTests(unittest.TestCase):
             frame['High']=wave+.2; frame['Low']=wave-.2
             frame.to_csv(data,index=False)
             grid=root/'grid.json'
-            grid.write_text(json.dumps({**{k: [getattr(pulse.PulseConfig(), k)] for k in pulse.FULL_PARAM_GRID}, 'breakout_lookback_bars':[15,20],
+            grid.write_text(json.dumps({**{k: [pulse.side_value(pulse.PulseConfig(), k.split('_',1)[0], k.split('_',1)[1]) if k.startswith(('long_','short_')) else getattr(pulse.PulseConfig(), k)] for k in pulse.SHARED_PARAM_GRID}, 'breakout_lookback_bars':[15,20],
                                         'stop_atr_mult':[1.5,2.], 'max_hold_bars':[10,15]}))
             common=['--strategy','pulse','--param-grid',str(grid),'--data-file',str(data),
                     '--date-policy','fixed','--excel-top','2','--seed','17']
@@ -55,7 +55,7 @@ class PulseIntegrationTests(unittest.TestCase):
             state=json.loads((auto/'auto_state.json').read_text())
             self.assertEqual(state['cycles_completed'],2)
             self.assertEqual(state['config']['strategy'],pulse.IDENTIFIER)
-            self.assertEqual(len(state['config']['parameter_grid']),len(pulse.FULL_PARAM_GRID))
+            self.assertEqual(len(state['config']['parameter_grid']),len(pulse.SHARED_PARAM_GRID))
             snapshot = auto/'snapshots/cycles_000002'
             snapshot_manifest = json.loads((snapshot/'manifest.json').read_text())
             self.assertEqual(snapshot_manifest['cycle'], 2)

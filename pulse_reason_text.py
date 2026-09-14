@@ -24,11 +24,14 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
              f"Signal candle: {signal['signal_time']} | bar {signal['signal_bar']}",
              f"Confirmed at: {signal['confirmed_at']} (candle close boundary)",
              'Signal confirmed at candle close; filled at the next candle open.',
+             f"Channel wick weight: {number(setting('breakout_channel_wick_weight'))} (0=close, 1=extreme)",
              f"Channel lookback: {setting('breakout_lookback_bars')} bars",
              f"Signal close: {number(signal['signal_close'])} | boundary: {number(boundary)}",
              f"Breakout distance / ATR: {number(direction * (signal['signal_close']-boundary)/atr)} "
              f"> {number(setting('breakout_buffer_atr'))}",
              f'ATR20 SMA: {number(atr)}', '', 'ENTRY FILTERS',
+             f"Minimum close location: {number(setting('min_close_location'))}; minimum directional body ratio: {number(setting('min_body_ratio'))} (0 disables)",
+             f"Maximum breakout distance: {number(setting('max_breakout_distance_atr'))} ATR (0 disables)",
              floor('Efficiency', signal['efficiency'], setting('min_efficiency_ratio')),
              floor('Relative volume', signal['relative_volume'], setting('min_volume_ratio')),
              floor('Entry score / 100', signal['entry_score'], setting('entry_score_min')),
@@ -52,6 +55,8 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
               f"Exposure cap: {number(setting('max_gross_exposure'))}x | margin allocation cap: "
               f"{number(setting('trade_amount_percent')*100)}%",
               f"Maximum hold: {setting('max_hold_bars')} bars",
+              f"Close-confirmed profit target: {number(setting('take_profit_r'))} R (0 disables)",
+              f"Profit protection: activate at {number(setting('profit_protect_activation_r'))} R; exit after {number(setting('profit_giveback_r'))} R giveback (0 giveback disables)",
               f"Trailing: {number(setting('trailing_stop_atr_mult'))} ATR; activate at {number(setting('trailing_activation_r'))} R (0 ATR disables)",
               f"Breakeven activation: {number(setting('breakeven_activation_r'))} R (0 disables)",
               f"Failed breakout window: {setting('failed_breakout_bars')} bars (0 disables)",
@@ -62,6 +67,8 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
 
 
 EXIT_DESCRIPTIONS = {
+    'take_profit_exit': 'Profit target confirmed at the prior close; exit at next open, subject to gaps and costs.',
+    'profit_giveback_exit': 'Close-price profit retraced after protection activation; exit at next open.',
     'stop_exit': 'Initial protective stop reached; gaps can fill beyond the stop.',
     'trailing_stop_exit': 'ATR trailing stop reached; the stop was set using an earlier closed candle.',
     'breakeven_stop_exit': 'Cost-adjusted breakeven stop reached; gaps and funding can still cause a loss.',

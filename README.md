@@ -20,7 +20,7 @@ python optimize.py resume CAMPAIGN_FOLDER --cycles 50
 
 Strategies own their data and timeframe settings. Backtests share CSV, Excel, log, monthly and chart reporting for every strategy, timeframe and symbol. Auto campaigns publish status and rejection reports even when no candidate qualifies. Resume restores the saved campaign configuration; `--cycles` sets the total completed-cycle limit on resume.
 
-[Pulse automatic date windows and bounded campaign](docs/PULSE_OPTIMIZE_FA.md): `python run_pulse_optimize.py --performance normal` runs up to four Quality cycles with a 256 → 64 → 32 → WF 16×3 → 16 funnel, dataset-revision isolation and automatic checkpoint continuation.
+[Pulse optimizer guide](docs/PULSE_OPTIMIZE_FA.md): use `python optimize.py pulse` for all Pulse optimization.
 
 [Independent long/short settings, adaptive Auto and chart layout](docs/DIRECTIONAL_AUTO_GUIDE_FA.md)
 

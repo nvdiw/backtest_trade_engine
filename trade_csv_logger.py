@@ -150,13 +150,13 @@ class TradeCSVLogger:
         gross_loss = abs(float(negative_losses.sum()))
         profit_factor = (
             gross_profit / gross_loss if gross_loss > 0
-            else 5.0 if gross_profit > 0 else 0.0
+            else float('inf') if gross_profit > 0 else 0.0
         )
         average_win = float(wins.mean()) if len(wins) else 0.0
         average_loss = float(negative_losses.mean()) if len(negative_losses) else 0.0
         payoff_ratio = (
             average_win / abs(average_loss) if average_loss
-            else 5.0 if average_win else 0.0
+            else float('inf') if average_win else 0.0
         )
         equity = peak = float(first_balance or 0.0)
         maximum_drawdown = 0.0

@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import optimize
 import pulse_strategy as pulse
-from run_pulse_optimize import campaign_arguments
 
 
 class PulseOptimizeDateTests(unittest.TestCase):
@@ -43,28 +42,6 @@ class PulseOptimizeDateTests(unittest.TestCase):
         self.assertTrue(protocol['stress_clipped_to_data'])
         with self.assertRaisesRegex(ValueError, 'too short'):
             self.protocol(first='2025-09-01')
-
-    def test_launcher_is_bounded_and_isolates_revisions(self):
-        args = Namespace(data_file=str(pulse.DATA_FILE), performance='normal', workers=2, dry_run=True)
-        coverage = {'end_exclusive': '2026-08-01 00:00:00'}
-        stat = SimpleNamespace(st_size=100, st_mtime_ns=1)
-        command = campaign_arguments(args, coverage, stat)
-        parsed = optimize.build_parser().parse_args(command)
-        self.assertEqual(parsed.auto_cycles, 4)
-        self.assertEqual(parsed.auto_tests, 256)
-        for key, value in pulse.OPTIMIZER_DEFAULTS.items():
-            self.assertEqual(getattr(parsed, key), value)
-        self.assertEqual(parsed.auto_halving_rungs, 0)
-        self.assertEqual(parsed.profile, 'quality')
-        self.assertIn('long_leverage', pulse.PARAMETER_PROFILES[parsed.profile])
-        self.assertIn('short_leverage', pulse.PARAMETER_PROFILES[parsed.profile])
-        self.assertEqual(command, campaign_arguments(args, coverage, stat))
-        changed = campaign_arguments(args, coverage, SimpleNamespace(st_size=101, st_mtime_ns=2))
-        self.assertNotEqual(parsed.output_dir, optimize.build_parser().parse_args(changed).output_dir)
-        args.profile = 'signal'
-        signal = optimize.build_parser().parse_args(campaign_arguments(args, coverage, stat))
-        self.assertEqual(signal.profile, 'signal')
-        self.assertNotEqual(parsed.output_dir, signal.output_dir)
 
     def test_phase_a_four_cycles_cover_grid(self):
         generator = optimize.SmartCandidateGenerator(

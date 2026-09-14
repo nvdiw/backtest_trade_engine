@@ -385,13 +385,20 @@ DIRECTIONAL_FIELDS = tuple(dict.fromkeys([
 MA_LONG_DEFAULTS = {}
 MA_SHORT_DEFAULTS = {}
 
+@dataclass
+class MAFeatureConfig:
+    # Master switches for both directions; False overrides side-specific settings.
+    scale_enabled: bool = True
+    rsi_enabled: bool = True
+
+
 MAStrategyConfig = make_dataclass(
     'MAStrategyConfig',
     [(f'{side}_{name}', object, defaults.get(name))
      for side, defaults in (('long', MA_LONG_DEFAULTS), ('short', MA_SHORT_DEFAULTS))
      for name in DIRECTIONAL_FIELDS]
     + [('long_enabled', bool, True), ('short_enabled', bool, True)],
-    bases=(BaseStrategyConfig,), namespace={'__module__': __name__},
+    bases=(BaseStrategyConfig, MAFeatureConfig), namespace={'__module__': __name__},
 )
 
 
@@ -404,6 +411,11 @@ def directional_config(config, side):
         value = getattr(config, f'{side}_{name}', None)
         if value is not None:
             values[name] = value
+    # Legacy and per-side controls cannot bypass a disabled master switch.
+    if not getattr(config, 'scale_enabled', True):
+        values['scale_in_enabled'] = False
+    if not getattr(config, 'rsi_enabled', True):
+        values['rsi_trade_monthly_filter_on'] = False
     return BaseStrategyConfig(**values)
 
 

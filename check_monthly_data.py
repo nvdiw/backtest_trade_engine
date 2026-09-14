@@ -46,6 +46,8 @@ def summarize_monthly(df: pd.DataFrame) -> pd.DataFrame:
     # parse close_time
     df['close_time'] = pd.to_datetime(df['close_time'], errors='coerce')
     df['open_time'] = pd.to_datetime(df['open_time'], errors='coerce')
+    if df['close_time'].isna().any():
+        raise ValueError('Cannot assign trades with missing or invalid close_time to a month')
 
     # assign month based on CLOSE time (trades that close in a month count to that month)
     df['month'] = df['close_time'].dt.to_period('M').astype(str)
@@ -80,7 +82,7 @@ def summarize_monthly(df: pd.DataFrame) -> pd.DataFrame:
 
         def side_metrics(side_group):
             side_profit = pd.to_numeric(side_group.get('profit'), errors='coerce').fillna(0.0)
-            side_fees = pd.to_numeric(side_group.get('fee_paid'), errors='coerce').fillna(0.0)
+            side_fees = pd.to_numeric(side_group.get('fee_paid', pd.Series(index=side_group.index, dtype=float)), errors='coerce')
             wins = int((side_profit > 0).sum())
             losses = int((side_profit <= 0).sum())
             gross_profit = float(side_profit[side_profit > 0].sum())
@@ -90,10 +92,10 @@ def summarize_monthly(df: pd.DataFrame) -> pd.DataFrame:
                 'losses': losses,
                 'win_rate': wins * 100.0 / len(side_group) if len(side_group) else 0.0,
                 'profit': float(side_profit.sum()),
-                'fees': float(side_fees.sum()),
+                'fees': float(side_fees.sum(min_count=1)) if len(side_group) else 0.0,
                 'profit_factor': (
                     gross_profit / gross_loss if gross_loss > 0
-                    else 5.0 if gross_profit > 0 else 0.0
+                    else float('inf') if gross_profit > 0 else 0.0
                 ),
                 'expectancy': float(side_profit.mean()) if len(side_group) else 0.0,
             }

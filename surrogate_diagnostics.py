@@ -109,15 +109,15 @@ class TwoStageSurrogate:
         self.gate = ExtraTreesSurrogate(**kwargs)
         self.quality = ExtraTreesSurrogate(**{**kwargs, 'seed': kwargs.get('seed', 42)+1})
 
-    def fit(self, features, targets):
+    def fit(self, features, targets, progress_label=None):
         if any(y < 0 for y in targets) or not any(y > 0 for y in targets):
             raise ValueError('two-stage targets must be nonnegative with positive samples')
-        self.gate.fit(features, [float(y > 0) for y in targets])
+        self.gate.fit(features, [float(y > 0) for y in targets], progress_label=progress_label)
         positive = [i for i, y in enumerate(targets) if y > 0]
-        self.quality.fit([features[i] for i in positive], [targets[i] for i in positive])
+        self.quality.fit([features[i] for i in positive], [targets[i] for i in positive], progress_label=progress_label)
         return self
 
-    def predict_mean_std(self, rows):
+    def predict_mean_std(self, rows, progress_label=None):
         output = []
         for row in rows:
             values = [self.gate._predict_tree(g, row) * self.quality._predict_tree(q, row)

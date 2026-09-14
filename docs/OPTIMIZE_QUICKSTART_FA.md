@@ -28,7 +28,7 @@ python optimize.py --resume my_run -w 4 --auto-cycles 10
 python optimize.py --strategy pulse --auto --profile signal --output-dir outputs/pulse/optimize/my_run
 ```
 
-در Auto معمولی، snapshot پیش‌فرض هر **۵۰ cycle کامل** ذخیره می‌شود. فاصلهٔ ذخیره‌شدهٔ اجرای قبلی هنگام resume حفظ می‌شود. در staged/autopilot فاصلهٔ snapshot همچنان تابع تکمیل برنامهٔ phaseهاست. اسکریپت محدود `run_pulse_optimize.py` عمداً اجرای ۴-cycle و snapshot در انتهای آن را حفظ می‌کند.
+در Auto معمولی، snapshot پیش‌فرض هر **۵۰ cycle کامل** ذخیره می‌شود.
 
 ## بهترین ترکیب‌ها را کجا ببینم؟
 

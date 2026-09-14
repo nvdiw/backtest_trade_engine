@@ -12,7 +12,7 @@ from strategy_adapter import resolve_strategy
 
 class StrategyConfigIsolationTests(unittest.TestCase):
     def test_pulse_full_searches_decisions_not_fixed_policies(self):
-        self.assertEqual(set(pulse.FULL_PARAM_GRID), set(pulse.SIGNAL_KEYS) | set(pulse.ENHANCEMENT_KEYS) | set(pulse.SIZING_KEYS))
+        self.assertEqual(set(pulse.FULL_PARAM_GRID), {f'{side}_{key}' for side in ('long', 'short') for key in (*pulse.SIGNAL_KEYS, *pulse.ENHANCEMENT_KEYS, *pulse.SIZING_KEYS)} | {'enable_long', 'enable_short'})
         self.assertGreater(optimize.grid_size(pulse.FULL_PARAM_GRID), 42336)
         pulse.validate_parameter_grid(pulse.FULL_PARAM_GRID)
         for key in ('balance', 'fee_rate', 'optimize', 'quantity_step'):
@@ -34,7 +34,7 @@ class StrategyConfigIsolationTests(unittest.TestCase):
         original = list(values)
         try:
             values[:] = [17]
-            self.assertNotEqual(pulse.FULL_PARAM_GRID['max_hold_bars'], values)
+            self.assertNotEqual(pulse.FULL_PARAM_GRID['long_max_hold_bars'], values)
             self.assertEqual(ma.FULL_PARAM_GRID['ma_50_period'], before)
         finally:
             values[:] = original
@@ -58,7 +58,7 @@ optimize.main(['--strategy', {strategy!r}, '--list-profiles'])
     def test_pulse_staged_seeds_and_columns_use_pulse_config(self):
         adapter = resolve_strategy('pulse')
         seeds = optimize._staged_seed_data(
-            [{'effective_params': {'stop_atr_mult': 2.5}}], pulse.FULL_PARAM_GRID,
+            [{'effective_params': {'stop_atr_mult': 2.5}}], pulse.SHARED_PARAM_GRID,
             {'breakout_lookback_bars': 45}, adapter)
         self.assertEqual(seeds[0]['params']['breakout_lookback_bars'], 45)
         rows = optimize._staged_report_rows([{'effective_params': adapter.default_values({})}])

@@ -19,10 +19,10 @@ from trade_engine import AccountState, TradeEngine
 from pulse_diagnostics import sizing_metrics
 from pulse_features import rolling_features, raw_breakouts, atr_expansion, quality_features, entry_quality_score, entry_filter_reason
 from pulse_strategy_config import (
-    PulseConfig, SIGNAL_KEYS, ENHANCEMENT_KEYS, FULL_PARAM_GRID, FOCUSED_PARAM_GRID, PHASE_A_GRID,
+    PulseConfig, SIGNAL_KEYS, ENHANCEMENT_KEYS, SIZING_KEYS, SHARED_PARAM_GRID, FULL_PARAM_GRID, FOCUSED_PARAM_GRID, PHASE_A_GRID,
     PARAMETER_PROFILES, param_grid, STAGED_PHASES, EXECUTION_SCENARIOS,
     AUTO_DATE_DEFAULTS, OPTIMIZER_DEFAULTS, IDENTIFIER, side_value, build_strategy_config,
-    load_strategy_tune, is_valid_candidate, validate_parameter_grid,
+    load_strategy_tune, is_valid_candidate, validate_parameter_grid, search_parameter_bounds, optimizer_parameter_profiles,
 )
 
 DISPLAY_NAME = 'Pulse / RollingRangeBreakout'
@@ -30,7 +30,7 @@ SYMBOL = None  # Optional explicit market label; otherwise derived from DATA_FIL
 STRATEGY_READY = True
 DATA_FILE = Path(__file__).resolve().parent / 'data_candle' / 'btc_1m_data_2025_to_2026.csv'
 TIMEFRAME = '1m'
-ALLOW_CONTINUOUS_REFINEMENT = False
+ALLOW_CONTINUOUS_REFINEMENT = True
 MINUTE_NS = 60_000_000_000
 
 def required_indicator_warmup(config):
@@ -59,6 +59,7 @@ def _prepare(market,cfg,now,interval_ns=MINUTE_NS):
     opens,high,low,close = prices
     stat = Path(market['data_file']).stat()
     key = (market['data_file'],stat.st_mtime_ns,stat.st_size,market['data_start'],market['end'],length,interval_ns,
+           side_value(cfg,'long','breakout_channel_wick_weight'),side_value(cfg,'short','breakout_channel_wick_weight'),
            side_value(cfg,'long',SIGNAL_KEYS[0]),side_value(cfg,'short',SIGNAL_KEYS[0]),
            side_value(cfg,'long','trend_ma_bars'),side_value(cfg,'short','trend_ma_bars'))
     if key not in _FEATURE_CACHE:
@@ -73,7 +74,7 @@ def _prepare(market,cfg,now,interval_ns=MINUTE_NS):
         volume = market['history_volume_prices'][:length]
         if not np.isfinite(volume).all() or (volume < 0).any():
             raise ValueError('Pulse requires finite nonnegative volume')
-        _FEATURE_CACHE[key] = (*rolling_features(high,low,close,ns,key[-4],key[-3],interval_ns),
+        _FEATURE_CACHE[key] = (*rolling_features(high,low,close,ns,key[-4],key[-3],interval_ns,key[-6],key[-5]),
                               quality_features(close,volume,ns,key[-2],key[-1],interval_ns))
         _FEATURE_CACHE[key][4]['atr_expansion'] = atr_expansion(_FEATURE_CACHE[key][2], ns, interval_ns)
         if len(_FEATURE_CACHE) > 8:
@@ -87,6 +88,11 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                    data_file=None,timeframe=None,write_excel=True,trace=False,now=None,
                    show_chart=None,chart_file=None,write_chart=True,plot_max_candles=500,verbose=None):
     cfg = build_strategy_config(tune)
+    # Frozen configuration: resolve directional inheritance once per run.
+    directional_keys = [key[5:] for key in cfg.__dataclass_fields__
+                        if key.startswith('long_') and key[5:] in cfg.__dataclass_fields__]
+    side_settings = {side: {key: side_value(cfg, side, key) for key in directional_keys}
+                     for side in ('long', 'short')}
     verbose = (True if verbose is None else bool(verbose)) and not cfg.optimize
     if show_chart is None:
         show_chart = not cfg.optimize
@@ -154,7 +160,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
         emit('exit',i,side=position.side,price=result['close_price'],reason=reason,
              reference=float(reference),stop=float(stop),fees=result['total_fee'],reason_text=text)
         diagnostics[reason] += 1
-        next_signal_index[position.side] = i + side_value(cfg,position.side,'cooldown_bars')
+        next_signal_index[position.side] = i + side_settings[position.side]['cooldown_bars']
         position = None
     equity = cfg.balance
     for i in range(len(ns)):
@@ -178,7 +184,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                 emit('exit', i, side=position.side, price=liquidation['close_price'],
                      reason='liquidation_exit', stop=float(stop), fees=liquidation['total_fee'],reason_text=text)
                 diagnostics['liquidation_exit'] += 1
-                next_signal_index[position.side] = i + side_value(cfg,position.side,'cooldown_bars')
+                next_signal_index[position.side] = i + side_settings[position.side]['cooldown_bars']
                 position, pending, exited = None, None, True
         if gap:
             diagnostics['data_gap'] += 1
@@ -198,7 +204,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             exited = True
         elif pending and pending['kind'] == 'entry' and position is None:
             side = pending['side']
-            gap_limit = side_value(cfg, side, 'max_entry_gap_atr')
+            gap_limit = side_settings[side]['max_entry_gap_atr']
             adverse_gap = (opens[i] - pending['signal_close']) * (1 if side == 'long' else -1)
             if gap_limit and adverse_gap > gap_limit * pending['atr']:
                 diagnostics['entry_gap_filter'] += 1
@@ -211,9 +217,9 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             side = pending['side']
             trade_id += 1
             position,stop,rejected = engine.open_risk_position(i,opens,times,account,
-                side=side,stop_distance=pending['distance'],risk_per_trade=side_value(cfg,side,'risk_per_trade'),
-                max_gross_exposure=side_value(cfg,side,'max_gross_exposure'),quantity_step=cfg.quantity_step,
-                leverage=side_value(cfg,side,'leverage'),trade_amount_percent=side_value(cfg,side,'trade_amount_percent'),
+                side=side,stop_distance=pending['distance'],risk_per_trade=side_settings[side]['risk_per_trade'],
+                max_gross_exposure=side_settings[side]['max_gross_exposure'],quantity_step=cfg.quantity_step,
+                leverage=side_settings[side]['leverage'],trade_amount_percent=side_settings[side]['trade_amount_percent'],
                 min_quantity=cfg.min_quantity,min_notional=cfg.min_notional,trade_id=f'pulse_{trade_id:07d}')
             if rejected:
                 diagnostics[rejected] += 1
@@ -260,11 +266,11 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
         if position:
             # New stop is effective only from the NEXT candle. Never test it against
             # the current candle's already-observed extremes.
-            multiplier = side_value(cfg,position.side,'trailing_stop_atr_mult')
+            multiplier = side_settings[position.side]['trailing_stop_atr_mult']
             direction = 1 if position.side == 'long' else -1
             gain = direction * (close[i] - position.entry_price)
             best_close_gain = max(best_close_gain, gain)
-            activation = side_value(cfg, position.side, 'breakeven_activation_r')
+            activation = side_settings[position.side]['breakeven_activation_r']
             if activation and gain >= initial_risk * activation:
                 # Price covering modeled entry/exit fees and exit slippage.
                 # Funding and adverse gaps can still produce a net loss.
@@ -278,7 +284,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                                             effective_from=str(times[i+1]))
                     emit('stop_update', i, side=position.side, stop=float(stop),
                          effective_bar=int(market['start']+i+1), source='breakeven')
-            if multiplier and np.isfinite(atr[i]) and gain >= initial_risk * side_value(cfg,position.side,'trailing_activation_r'):
+            if multiplier and np.isfinite(atr[i]) and gain >= initial_risk * side_settings[position.side]['trailing_activation_r']:
                 proposed = close[i] - direction * multiplier * atr[i]
                 if proposed > 0 and direction * (proposed - stop) > 0:
                     stop, stop_reason = proposed, 'trailing_stop_exit'
@@ -287,26 +293,38 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                                             multiplier=multiplier,effective_from=str(times[i+1]))
                     emit('stop_update',i,side=position.side,stop=float(stop),effective_bar=int(market['start']+i+1))
             held_bars = i - position.entry_index + 1
-            failure_window = side_value(cfg, position.side, 'failed_breakout_bars')
-            if failure_window and held_bars <= failure_window and direction * (close[i] - entry_boundary) < 0:
+            failure_window = side_settings[position.side]['failed_breakout_bars']
+            target = side_settings[position.side]['take_profit_r']
+            giveback = side_settings[position.side]['profit_giveback_r']
+            protect_at = side_settings[position.side]['profit_protect_activation_r']
+            # Close-confirmed decisions fill at next open. Intrabar highs/lows
+            # never imply a favorable target fill that the engine cannot prove.
+            if target and gain >= initial_risk * target:
+                pending = {'kind': 'exit', 'reason': 'take_profit_exit'}
+                emit('take_profit_signal', i, side=position.side, gain_r=float(gain / initial_risk), target_r=target)
+            elif giveback and best_close_gain >= initial_risk * protect_at and best_close_gain - gain >= initial_risk * giveback:
+                pending = {'kind': 'exit', 'reason': 'profit_giveback_exit'}
+                emit('profit_giveback_signal', i, side=position.side,
+                     best_progress_r=float(best_close_gain / initial_risk), gain_r=float(gain / initial_risk))
+            elif failure_window and held_bars <= failure_window and direction * (close[i] - entry_boundary) < 0:
                 pending = {'kind': 'exit', 'reason': 'failed_breakout_exit'}
                 emit('failed_breakout_signal', i, side=position.side, boundary=float(entry_boundary))
-            elif (side_value(cfg, position.side, 'stagnation_exit_bars')
-                  and held_bars >= side_value(cfg, position.side, 'stagnation_exit_bars')
-                  and best_close_gain < initial_risk * side_value(cfg, position.side, 'stagnation_min_progress_r')):
+            elif (side_settings[position.side]['stagnation_exit_bars']
+                  and held_bars >= side_settings[position.side]['stagnation_exit_bars']
+                  and best_close_gain < initial_risk * side_settings[position.side]['stagnation_min_progress_r']):
                 pending = {'kind': 'exit', 'reason': 'stagnation_exit'}
                 emit('stagnation_signal', i, side=position.side,
                      best_progress_r=float(best_close_gain / initial_risk), held_bars=held_bars)
-            elif held_bars >= side_value(cfg,position.side,'max_hold_bars'):
+            elif held_bars >= side_settings[position.side]['max_hold_bars']:
                 pending = {'kind':'exit'}
                 emit('time_signal',i,side=position.side)
             if render_chart and pending:
                 pending['chart_context'] = dict(time=str(closes_at[i]),close=float(close[i]),held_bars=held_bars,
                     channel_boundary=entry_boundary,best_progress_r=best_close_gain/initial_risk,
-                    maximum_hold_bars=side_value(cfg,position.side,'max_hold_bars'),
+                    maximum_hold_bars=side_settings[position.side]['max_hold_bars'],
                     failure_window_bars=failure_window,
-                    stagnation_bars=side_value(cfg,position.side,'stagnation_exit_bars'),
-                    minimum_progress_r=side_value(cfg,position.side,'stagnation_min_progress_r'))
+                    stagnation_bars=side_settings[position.side]['stagnation_exit_bars'],
+                    minimum_progress_r=side_settings[position.side]['stagnation_min_progress_r'])
             continue
         if not ready[i] or not np.isfinite(atr[i]) or atr[i] <= 0: continue
         long_raw,short_raw = raw_breakouts(close[i],upper[i],lower[i])
@@ -316,7 +334,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
         side = 'long' if long_raw else 'short' if short_raw else None
         if side and armed[side] and getattr(cfg,f'enable_{side}'):
             rejection = ('cooldown' if i < next_signal_index[side] else
-                         entry_filter_reason(cfg,side,i,close,high,low,upper,lower,atr,quality))
+                         entry_filter_reason(cfg,side,i,close,high,low,upper,lower,atr,quality,opens=opens,settings=side_settings[side]))
             if rejection:
                 diagnostics[rejection] += 1
                 diagnostics[side + '_' + rejection] += 1
@@ -325,7 +343,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             pending = dict(kind='entry',side=side,atr=float(atr[i]),
                 boundary=float(upper[i] if side == 'long' else lower[i]),
                 signal_close=float(close[i]),
-                distance=side_value(cfg,side,'stop_atr_mult')*float(atr[i]),signal_bar=int(market['start']+i))
+                distance=side_settings[side]['stop_atr_mult']*float(atr[i]),signal_bar=int(market['start']+i))
             if render_chart:
                 cost = close[i]*2*(cfg.fee_rate+cfg.slippage_rate)
                 pending['chart_signal'] = {**pending, 'signal_time':str(times[i]), 'confirmed_at':str(closes_at[i]),
@@ -339,7 +357,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                     'entry_score':entry_quality_score(side,i,close,high,low,upper,lower,atr,quality)}
             diagnostics[side + '_entry_signals'] += 1
             score_details = ({'entry_score': entry_quality_score(side, i, close, high, low, upper, lower, atr, quality)}
-                             if side_value(cfg, side, 'entry_score_min') and trace else {})
+                             if side_settings[side]['entry_score_min'] and trace else {})
             emit('signal',i,side=side,upper=float(upper[i]),lower=float(lower[i]),atr=float(atr[i]), **score_details)
     monthly_returns.append(equity/month_equity-1 if month_equity > 0 else 0)
     result = engine.finalize_account(account,first_balance=cfg.balance,

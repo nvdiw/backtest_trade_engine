@@ -855,8 +855,10 @@ def ma_strategy(
         if chart_data is not None:
             chart_data.append([i, total_money_static, total_money_dynamic])
 
-        long_ready = all(values[i] is not None for values in (long_ema_16, long_ma_50, long_ma_100, long_ma_200))
-        short_ready = all(values[i] is not None for values in (short_ema_16, short_ma_50, short_ma_100, short_ma_200))
+        long_ready = (long_ema_16[i] is not None and long_ma_50[i] is not None
+                      and long_ma_100[i] is not None and long_ma_200[i] is not None)
+        short_ready = (short_ema_16[i] is not None and short_ma_50[i] is not None
+                       and short_ma_100[i] is not None and short_ma_200[i] is not None)
         if not long_ready and not short_ready:
             continue
 

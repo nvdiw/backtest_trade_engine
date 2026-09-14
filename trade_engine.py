@@ -1548,7 +1548,7 @@ class TradeEngine:
         if gross_loss > 0:
             profit_factor = gross_profit / gross_loss
         elif gross_profit > 0:
-            profit_factor = 5.0
+            profit_factor = math.inf
         else:
             profit_factor = 0.0
 
@@ -1571,7 +1571,7 @@ class TradeEngine:
         trades = len(values)
         avg_win = gross_profit / len(wins) if wins else 0.0
         avg_loss = sum(negative_losses) / len(negative_losses) if negative_losses else 0.0
-        payoff_ratio = avg_win / abs(avg_loss) if avg_loss else (5.0 if avg_win else 0.0)
+        payoff_ratio = avg_win / abs(avg_loss) if avg_loss else (math.inf if avg_win else 0.0)
         net_profit = sum(values)
         return {
             "trades": trades,
@@ -1711,7 +1711,7 @@ class TradeEngine:
         if gross_loss > 0:
             profit_factor = gross_profit / gross_loss
         elif gross_profit > 0:
-            profit_factor = 5.0
+            profit_factor = math.inf
         else:
             profit_factor = 0.0
 

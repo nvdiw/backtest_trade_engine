@@ -5,15 +5,15 @@ from pulse_strategy_config import side_value
 
 MINUTE_NS = 60_000_000_000
 
-def rolling_features(high,low,close,times_ns,n_long,n_short,interval_ns=MINUTE_NS):
+def rolling_features(high,low,close,times_ns,n_long,n_short,interval_ns=MINUTE_NS, wick_long=1.0, wick_short=1.0):
     length = len(close)
     segment_start = np.maximum.accumulate(np.where(np.r_[True,np.diff(times_ns) != interval_ns],np.arange(length),0))
     count = np.arange(length) - segment_start + 1
     previous = np.r_[np.nan,close[:-1]]
     tr = np.maximum.reduce([high-low,np.abs(high-previous),np.abs(low-previous)])
     atr = pd.Series(tr).rolling(20,min_periods=20).mean().to_numpy()
-    upper = pd.Series(high).shift(1).rolling(n_long,min_periods=n_long).max().to_numpy()
-    lower = pd.Series(low).shift(1).rolling(n_short,min_periods=n_short).min().to_numpy()
+    upper = pd.Series(close + wick_long * (high - close)).shift(1).rolling(n_long,min_periods=n_long).max().to_numpy()
+    lower = pd.Series(close + wick_short * (low - close)).shift(1).rolling(n_short,min_periods=n_short).min().to_numpy()
     ready = count >= max(n_long,n_short,20) + 1
     return upper,lower,atr,ready
 
@@ -64,13 +64,24 @@ def entry_quality_score(side, i, close, high, low, upper, lower, atr, quality):
         return 0.
     return float(np.clip(components, 0., 1.).sum() * 25.)
 
-def entry_filter_reason(cfg, side, i, close, high, low, upper, lower, atr, quality):
+def entry_filter_reason(cfg, side, i, close, high, low, upper, lower, atr, quality, opens=None, settings=None):
     """Return one explainable rejection, using information available at signal close."""
-    setting = lambda key: side_value(cfg, side, key)
+    setting = settings.__getitem__ if settings is not None else lambda key: side_value(cfg, side, key)
     direction = 1 if side == 'long' else -1
     boundary = upper[i] if side == 'long' else lower[i]
     if direction * (close[i] - boundary) <= setting('breakout_buffer_atr') * atr[i]:
         return 'breakout_buffer'
+    distance_limit = setting('max_breakout_distance_atr')
+    if distance_limit and direction * (close[i] - boundary) > distance_limit * atr[i]:
+        return 'breakout_extension_filter'
+    span = high[i] - low[i]
+    location = (close[i] - low[i] if side == 'long' else high[i] - close[i]) / span if span > 0 else 0.
+    if setting('min_close_location') and location < setting('min_close_location'):
+        return 'close_location_filter'
+    if setting('min_body_ratio'):
+        body = direction * (close[i] - opens[i]) / span if opens is not None and span > 0 else 0.
+        if body < setting('min_body_ratio'):
+            return 'candle_body_filter'
     if setting('trend_ma_bars'):
         trend, previous = quality[side + '_trend'][i], quality[side + '_trend_previous'][i]
         if not np.isfinite(trend + previous) or direction * (close[i] - trend) <= 0 or direction * (trend - previous) < 0:

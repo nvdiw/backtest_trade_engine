@@ -9,7 +9,6 @@ import pandas as pd
 import optimize
 import pulse_strategy as pulse
 from optimizer_evidence import profit_evidence, apply_profit_learning, chronological_probe_indices
-from run_pulse_200 import build_parser, campaign_arguments, search_grid
 from strategy_adapter import load_grid_source
 from tests.test_pulse_strategy import PulseTests as _PulseRunner, candles
 
@@ -139,21 +138,21 @@ class ProfitLearningTests(unittest.TestCase):
 class CampaignLauncherTests(unittest.TestCase):
     def test_both_grids_include_sizing_and_keep_costs_fixed(self):
         for timeframe in ('1m', '15m'):
-            grid = load_grid_source(f'run_pulse_200:GRID_{timeframe.upper()}')['full']
+            grid = pulse.optimizer_parameter_profiles(timeframe)['quality']
             pulse.validate_parameter_grid(grid)
             self.assertEqual(grid['enable_long'], [True])
             self.assertEqual(grid['enable_short'], [True])
-            for key in pulse.FULL_PARAM_GRID:
+            for key in pulse.SHARED_PARAM_GRID:
                 self.assertNotIn(key, grid)
                 for side in ('long', 'short'):
                     self.assertGreater(len(grid[f'{side}_{key}']), 1)
             self.assertNotIn('fee_rate', grid)
-        self.assertNotEqual(search_grid('1m'), search_grid('15m'))
+        self.assertNotEqual(pulse.optimizer_parameter_profiles('1m')['quality'], pulse.optimizer_parameter_profiles('15m')['quality'])
 
     def test_joint_candidates_have_independent_parameters(self):
         grid = pulse.PARAMETER_PROFILES['quality']
         for side in ('long', 'short'):
-            self.assertEqual(grid[f'{side}_leverage'], pulse.FULL_PARAM_GRID['leverage'])
+            self.assertEqual(grid[f'{side}_leverage'], pulse.FULL_PARAM_GRID[f'{side}_leverage'])
             self.assertTrue(pulse.is_valid_candidate({f'{side}_leverage': 100.0}))
         generator = optimize.SmartCandidateGenerator(
             grid, strategy_adapter=optimize._adapter_from_spec('pulse'))
@@ -166,24 +165,6 @@ class CampaignLauncherTests(unittest.TestCase):
         self.assertTrue(any(p['long_leverage'] != p['short_leverage'] for p in candidates))
         self.assertTrue(any(p['long_breakout_lookback_bars'] != p['short_breakout_lookback_bars'] for p in candidates))
 
-    def test_campaign_defaults_and_resume(self):
-        args = build_parser().parse_args(['--dry-run'])
-        self.assertEqual(args.cycles, 200)
-        with tempfile.TemporaryDirectory() as temp:
-            source = Path(temp) / 'data.csv'
-            source.write_text('test fixture')
-            args.data_file = str(source)
-            with patch('run_pulse_200.MarketDataSource.interval'):
-                command = campaign_arguments(args)
-        parsed = optimize.build_parser().parse_args(command)
-        self.assertEqual(parsed.auto_learning_target, 'profit-evidence')
-        self.assertEqual(parsed.snapshot_cycles, 50)
-        self.assertEqual(parsed.auto_cycles, 200)
-        self.assertEqual(parsed.timeframe, '1m')
-        self.assertEqual(parsed.max_drawdown, 25)
-        resumed = campaign_arguments(build_parser().parse_args(['--resume', 'folder', '--cycles', '10']))
-        self.assertIn('folder', resumed)
-        self.assertNotIn('--data-file', resumed)
 
 
 if __name__ == '__main__':

@@ -281,6 +281,7 @@ class ExtraTreesSurrogate:
             lower, upper = min(values), max(values)
             if lower == upper:
                 continue
+            scored_partitions = set()
             # More randomized thresholds substantially improve split quality in
             # wide, conditional parameter spaces while keeping the model cheap.
             for _ in range(8):
@@ -296,6 +297,13 @@ class ExtraTreesSurrogate:
                     target.append(index)
                 if len(left) < self.min_leaf or len(indices) - len(left) < self.min_leaf:
                     continue
+                # Keep drawing every threshold, preserving RNG state and the
+                # first winning threshold. Equal partitions have exactly the
+                # same ordered sums and loss; rescoring cannot improve best.
+                partition = tuple(left)
+                if partition in scored_partitions:
+                    continue
+                scored_partitions.add(partition)
                 left_mean = statistics.fmean(targets[index] for index in left)
                 right_mean = statistics.fmean(targets[index] for index in right)
                 loss = sum((targets[index] - left_mean) ** 2 for index in left)

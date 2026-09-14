@@ -1,22 +1,30 @@
 {
   "long_breakout_lookback_bars": [
+    3,
+    5,
+    8,
+    15,
     30,
     60,
     120,
     240
   ],
   "long_stop_atr_mult": [
+    0.75,
+    1.0,
     1.5,
     2.0,
     3.0,
     4.0
   ],
   "long_max_hold_bars": [
+    3,
+    5,
+    10,
+    20,
     30,
     60,
-    120,
-    240,
-    480
+    120
   ],
   "long_breakout_buffer_atr": [
     0.0,
@@ -26,10 +34,11 @@
   ],
   "long_trend_ma_bars": [
     0,
+    10,
+    20,
     60,
     120,
-    240,
-    480
+    240
   ],
   "long_min_efficiency_ratio": [
     0.0,
@@ -75,9 +84,10 @@
   ],
   "long_cooldown_bars": [
     0,
+    1,
+    2,
     5,
-    15,
-    30
+    15
   ],
   "long_entry_score_min": [
     0.0,
@@ -129,23 +139,31 @@
     1.0
   ],
   "short_breakout_lookback_bars": [
+    3,
+    5,
+    8,
+    15,
     30,
     60,
     120,
     240
   ],
   "short_stop_atr_mult": [
+    0.75,
+    1.0,
     1.5,
     2.0,
     3.0,
     4.0
   ],
   "short_max_hold_bars": [
+    3,
+    5,
+    10,
+    20,
     30,
     60,
-    120,
-    240,
-    480
+    120
   ],
   "short_breakout_buffer_atr": [
     0.0,
@@ -155,10 +173,11 @@
   ],
   "short_trend_ma_bars": [
     0,
+    10,
+    20,
     60,
     120,
-    240,
-    480
+    240
   ],
   "short_min_efficiency_ratio": [
     0.0,
@@ -204,9 +223,10 @@
   ],
   "short_cooldown_bars": [
     0,
+    1,
+    2,
     5,
-    15,
-    30
+    15
   ],
   "short_entry_score_min": [
     0.0,
@@ -271,6 +291,8 @@
   ],
   "long_stagnation_exit_bars": [
     0,
+    3,
+    5,
     10,
     30,
     60
@@ -288,6 +310,8 @@
   ],
   "short_stagnation_exit_bars": [
     0,
+    3,
+    5,
     10,
     30,
     60
@@ -296,5 +320,95 @@
     0.25,
     0.5,
     1.0
+  ],
+  "long_breakout_channel_wick_weight": [
+    0.0,
+    0.5,
+    1.0
+  ],
+  "short_breakout_channel_wick_weight": [
+    0.0,
+    0.5,
+    1.0
+  ],
+  "long_min_close_location": [
+    0.0,
+    0.5,
+    0.65,
+    0.8
+  ],
+  "long_min_body_ratio": [
+    0.0,
+    0.2,
+    0.4,
+    0.6
+  ],
+  "long_max_breakout_distance_atr": [
+    0.0,
+    0.5,
+    1.0,
+    2.0
+  ],
+  "long_take_profit_r": [
+    0.0,
+    0.75,
+    1.5,
+    2.0,
+    3.0,
+    5.0
+  ],
+  "long_profit_protect_activation_r": [
+    0.5,
+    1.0,
+    1.5,
+    2.0,
+    3.0
+  ],
+  "long_profit_giveback_r": [
+    0.0,
+    0.25,
+    0.5,
+    1.0,
+    1.5
+  ],
+  "short_min_close_location": [
+    0.0,
+    0.5,
+    0.65,
+    0.8
+  ],
+  "short_min_body_ratio": [
+    0.0,
+    0.2,
+    0.4,
+    0.6
+  ],
+  "short_max_breakout_distance_atr": [
+    0.0,
+    0.5,
+    1.0,
+    2.0
+  ],
+  "short_take_profit_r": [
+    0.0,
+    0.75,
+    1.5,
+    2.0,
+    3.0,
+    5.0
+  ],
+  "short_profit_protect_activation_r": [
+    0.5,
+    1.0,
+    1.5,
+    2.0,
+    3.0
+  ],
+  "short_profit_giveback_r": [
+    0.0,
+    0.25,
+    0.5,
+    1.0,
+    1.5
   ]
 }

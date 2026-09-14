@@ -34,9 +34,7 @@ python pulse_strategy.py --campaign outputs/pulse/optimize/2026_09_10 --output-d
 python optimize.py pulse --seed-campaign outputs/pulse/optimize/2026_09_10 --output-dir outputs/pulse/optimize/transfer_new --cycles 4 --workers 4
 ```
 
-این قابلیت در `run_pulse_optimize.py` و `run_pulse_200.py` نیز با
-`--seed-campaign FOLDER` در دسترس است. وقتی `--base-params` به فایلی در ریشهٔ
-یک کمپین Auto دیگر اشاره کند، انتقال پوشه نیز خودکار تشخیص داده می‌شود.
+Use `optimize.py pulse --seed-campaign FOLDER` to transfer prior experience.
 
 - Hall of Fame، تاریخچهٔ فشردهٔ نمونه‌های قوی/متوسط/ضعیف، اهمیت پارامترها و
   راهنمای تغییر پارامترها خوانده می‌شوند؛ منبع دست‌نخورده می‌ماند.

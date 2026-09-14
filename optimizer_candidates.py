@@ -112,6 +112,13 @@ class SmartCandidateGenerator:
             )
             for key, values in self.grid.items()
         }
+        if self.continuous_refinement:
+            for key in self.mutable_keys:
+                value = defaults.get(key) if isinstance(defaults, dict) else getattr(defaults, key, None)
+                if self._is_numeric_values(self.grid[key]) and isinstance(value, (int, float)):
+                    lower, upper = self._search_bounds(key)
+                    if lower <= value <= upper:
+                        self.baseline[key] = value
 
     def _signature(self, candidate):
         return tuple(candidate[key] for key in self.keys)
@@ -170,7 +177,33 @@ class SmartCandidateGenerator:
         return candidate
 
     def _random_candidate(self):
-        return {key: self.random.choice(values) for key, values in self.grid.items()}
+        candidate = {key: self.random.choice(values) for key, values in self.grid.items()}
+        if self.continuous_refinement:
+            for key in self._weighted_mutation_keys(max(1, len(self.mutable_keys) // 4)):
+                self._wide_mutation(candidate, key)
+        return candidate
+
+    def _search_bounds(self, key):
+        values = self.grid[key]
+        lower, upper = min(values), max(values)
+        hook = getattr(self.strategy_adapter.module, 'search_parameter_bounds', None) if self.strategy_adapter else None
+        if self.continuous_refinement and callable(hook):
+            limits = hook(key)
+            if limits is not None:
+                span = (upper - lower) * min(2., .25 * self.refinement_round)
+                lower, upper = max(limits[0], lower - span), min(limits[1], upper + span)
+        return lower, upper
+
+    def _wide_mutation(self, candidate, key):
+        values = self.grid[key]
+        if not self.continuous_refinement or not self._is_numeric_values(values):
+            candidate[key] = self.random.choice(values)
+            return
+        lower, upper = self._search_bounds(key)
+        if all(isinstance(value, int) for value in values):
+            candidate[key] = self.random.randint(math.ceil(lower), math.floor(upper))
+        else:
+            candidate[key] = round(self.random.uniform(lower, upper), 6)
 
     @staticmethod
     def _is_numeric_values(values):
@@ -216,7 +249,7 @@ class SmartCandidateGenerator:
                 if 0 <= neighbor_index < len(ordered)
             ]
 
-        lower, upper = min(values), max(values)
+        lower, upper = self._search_bounds(key)
         step = self._numeric_refinement_step(values)
         if step <= 0:
             return []
@@ -272,7 +305,7 @@ class SmartCandidateGenerator:
         weights = list(range(len(elites), 0, -1))
         return self.random.choices(elites, weights=weights, k=1)[0]
 
-    def _guided_candidate(self, elites, progress=0.0, crossover_probability=0.20):
+    def _guided_candidate(self, elites, progress=0.0, crossover_probability=0.20, wide=False):
         # Occasionally cross two good candidates, then mutate. Mutation becomes
         # narrower as the budget is consumed (exploration -> exploitation).
         parent = self._elite_choice(elites)
@@ -291,8 +324,13 @@ class SmartCandidateGenerator:
         max_mutations = max(2, round(math.sqrt(max(1, len(self.mutable_keys)))))
         mutation_count = max(1, round(max_mutations * (1.0 - 0.70 * progress)))
         mutation_count = min(len(self.mutable_keys), mutation_count)
+        if wide:
+            mutation_count = max(1, math.ceil(len(self.mutable_keys) * .35))
         for key in self._weighted_mutation_keys(mutation_count):
-            self._mutate_key(candidate, key, prefer_local=True)
+            if wide:
+                self._wide_mutation(candidate, key)
+            else:
+                self._mutate_key(candidate, key, prefer_local=True)
         return candidate
 
     def _crossover_candidate(self, elites, progress=0.0):
@@ -359,7 +397,7 @@ class SmartCandidateGenerator:
         return candidates
 
     def generate_auto(self, count, elites=None, progress_label=None):
-        """Generate the 25% exploration / 15% crossover / 60% local mix."""
+        """Keep global exploration and coordinated large jumps in every cycle."""
         if not elites:
             return self.generate(count, progress_label=progress_label)
         self._queue_elite_neighbors(elites)
@@ -373,6 +411,8 @@ class SmartCandidateGenerator:
                 candidate = self._random_candidate()
             elif roll < 0.40:
                 candidate = self._crossover_candidate(elites, progress=0.85)
+            elif roll < 0.65:
+                candidate = self._guided_candidate(elites, wide=True)
             elif self.local_queue and self.random.random() < 0.50:
                 candidate = self.local_queue.pop(0)
                 self.local_queued.discard(self._signature(candidate))

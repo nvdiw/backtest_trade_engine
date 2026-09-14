@@ -64,7 +64,7 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
     def test_adapter_exposes_strategy_data_and_timeframe(self):
         adapter = resolve_strategy("example_strategy:example_strategy")
         self.assertEqual(adapter.timeframe, "1m")
-        self.assertEqual(adapter.data_file.name, "btc_1m_data.csv")
+        self.assertEqual(adapter.data_file.name, "btc_1m_data_2025_to_2026.csv")
         self.assertIn("fast_period", adapter.discovered_profiles()["focused"])
 
     def test_example_strategy_runs_and_returns_generic_optimizer_metrics(self):
