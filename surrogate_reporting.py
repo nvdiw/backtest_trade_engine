@@ -5,20 +5,24 @@ import statistics
 from optimizer_learning import _finite_number
 
 
-def bind_selection_provenance(metadata, original, final_plan, keys, transferred=()):
+def bind_selection_provenance(metadata, original, final_plan, keys, transferred=(), focused=(), reference_id=None):
     def signature(params):
         return json.dumps([params[key] for key in keys], separators=(',', ':'))
     sources = metadata.get('selection_provenance', [])
     by_params = {signature(params): sources[i] if i < len(sources) else {'source': 'generator_order'}
                  for i, params in enumerate(original)}
     transferred = {signature(params) for params in transferred}
+    focused = {signature(params) for params in focused}
     bound = []
     for row in final_plan:
         sig = signature(row['params'])
-        item = {'source': 'transfer'} if sig in transferred else dict(by_params.get(sig, {'source': 'unknown'}))
+        item = ({'source': 'direction_focus'} if sig in focused else
+                {'source': 'transfer'} if sig in transferred else dict(by_params.get(sig, {'source': 'unknown'})))
+        if row['candidate_id'] == reference_id:
+            item = {'source': 'focus_reference'}
         bound.append({**item, 'candidate_id': row['candidate_id']})
     categories = ('quality_acquisition', 'uncertainty', 'diversity_novelty', 'random',
-                  'fallback_quality', 'generator_order', 'transfer', 'unknown')
+                  'fallback_quality', 'generator_order', 'transfer', 'direction_focus', 'focus_reference', 'unknown')
     counts = {source: sum(row['source'] == source for row in bound) for source in categories}
     metadata.update(selection_provenance=bound, actual_selection_counts=counts,
                     actual_selection_mix={source: n / len(bound) if bound else 0.0 for source, n in counts.items()},

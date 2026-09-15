@@ -2,10 +2,12 @@
 import math
 import statistics
 from optimizer_defaults import AUTO_STAGE_ORDER, AUTO_STAGE_WEIGHTS
-from optimizer_learning import _finite_number, _record_comparable_score
+from optimizer_learning import _finite_number, _record_comparable_score, _score_percentiles
 
 
-def _record_percentiles(records):
+def _record_percentiles(records, average_ties=False):
+    if average_ties:
+        return _score_percentiles(records)
     valid = [
         record for record in records
         if _record_comparable_score(record) is not None
@@ -20,7 +22,7 @@ def _record_percentiles(records):
         for rank, record in enumerate(valid)
     }
 
-def _combine_auto_stage_records(stage_records):
+def _combine_auto_stage_records(stage_records, average_ties=False):
     """Rank candidates across every completed, non-overlapping market regime."""
     completed_stages = [stage for stage in AUTO_STAGE_ORDER if stage in stage_records]
     if not completed_stages:
@@ -31,7 +33,7 @@ def _combine_auto_stage_records(stage_records):
         for stage, records in stage_records.items()
     }
     percentiles = {
-        stage: _record_percentiles(records) for stage, records in stage_records.items()
+        stage: _record_percentiles(records, average_ties) for stage, records in stage_records.items()
     }
     stage_weights = AUTO_STAGE_WEIGHTS
     if "walk_forward" not in completed_stages:

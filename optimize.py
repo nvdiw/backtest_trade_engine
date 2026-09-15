@@ -1560,6 +1560,7 @@ def _auto_configuration(args, profile, grid, base_tune, base_description, resolv
 def _auto_feature_configuration(args):
     """Settings for the version-2 search engine, stored outside legacy config."""
     return {
+        "direction_focus": bool(getattr(args, 'auto_direction_focus', False)),
         "learning_target": getattr(args, 'auto_learning_target', 'rank'),
         "minimum_trades_per_day": float(getattr(args, "auto_min_trades_per_day", 0.0)),
         "minimum_trades_policy": getattr(args, 'auto_trade_count_policy', 'fixed'),
@@ -1635,6 +1636,7 @@ def _restore_auto_resume_args(args, state):
         args.auto_end = ranges["final"][1]
 
     features = state.get("optimizer_features") or {}
+    args.auto_direction_focus = features.get('direction_focus', False)
     feature_mapping = {
         "learning_target": "auto_learning_target",
         "advanced_min_candidates": "auto_advanced_min_candidates",
@@ -4025,7 +4027,6 @@ def run_auto_optimization(args, grid=None):
                     f"{_adapter_from_args(args).identifier}; choose from {', '.join(profiles)}"
                 )
             grid = profiles[profile]
-    keys = tuple(grid)
     if saved_config:
         base_tune = dict(saved_config.get("base_tune") or {})
         base_description = saved_config.get("base_source", "saved checkpoint")
@@ -4033,12 +4034,27 @@ def run_auto_optimization(args, grid=None):
         base_tune, base_description = _load_base_tune(args)
         if getattr(args, 'auto_learning_target', 'rank') == 'profit-evidence':
             base_tune = _freeze_strategy_tune(_adapter_from_args(args), base_tune)
+    if not saved_config and not getattr(args, 'staged', False):
+        from directional_focus import auto_search_space
+        initial = _auto_bootstrap(args, grid)
+        initial_tune = {**base_tune, **((initial or {}).get('params') or {})}
+        expanded_grid, expanded_base, args.auto_direction_focus = auto_search_space(
+            grid, initial_tune, _adapter_from_args(args).identifier)
+        if args.auto_direction_focus:
+            grid, base_tune = expanded_grid, expanded_base
+    keys = tuple(grid)
     resolved_end = _latest_market_end() if args.auto_end == "latest" else args.auto_end
     config = _auto_configuration(
         args, profile, grid, base_tune, base_description, resolved_end
     )
     optimizer_features = _auto_feature_configuration(args)
-    bootstrap = None if resume_existing else _auto_bootstrap(args, grid)
+    focus_seed = _load_json(output_dir / 'direction_focus_seed.json', {})
+    if optimizer_features['direction_focus']:
+        from directional_focus import side_keys
+        available = side_keys(grid, _adapter_from_args(args).identifier)
+        if not all(available.values()):
+            raise ValueError('Adaptive Auto needs mutable parameters for both directions')
+    bootstrap = None if resume_existing or optimizer_features['direction_focus'] else _auto_bootstrap(args, grid)
     seed_elites = list(getattr(args, "_seed_elites", ()) or ())
     seed_history = list(getattr(args, "_seed_history", ()) or ())
     from campaign_transfer import prepare_transfer, read_json as read_transfer, save_transfer
@@ -4091,6 +4107,7 @@ def run_auto_optimization(args, grid=None):
             )
         saved_features = state.get("optimizer_features")
         if saved_features is not None:
+            saved_features.setdefault('direction_focus', False)
             saved_features.setdefault('learning_target', 'rank')
             saved_features.setdefault('minimum_trades_policy', 'fixed')
             saved_features.setdefault('minimum_trades_per_day', 0.0)
@@ -4373,10 +4390,20 @@ def run_auto_optimization(args, grid=None):
                     strategy_adapter=_adapter_from_args(args),
                 )
                 generator.seen.update(seen_cache)
+                focus_plan, focused = {}, []
+                if optimizer_features.get('direction_focus'):
+                    from directional_focus import plan_focus, generate_focused
+                    focus_plan = plan_focus(eligible_parents or focus_seed.get('hall', []), grid,
+                        _adapter_from_args(args).identifier, state.get('direction_focus'), continuation_base)
+                    anchor = {**base_tune, **continuation_base,
+                              **{key: continuation_base.get(key, generator.baseline[key]) for key in keys}}
+                    focus_plan.update(anchor_candidate_id=(continuation_parent or {}).get('candidate_id'),
+                                      evidence_origin='current_campaign' if eligible_parents else 'source_snapshot')
+                    focused = generate_focused(generator, int(args.auto_tests * focus_plan['fraction']), focus_plan, anchor)
                 surrogate_ready = (
                     len(history) >= optimizer_features["surrogate_min_samples"]
                 )
-                pool_target = args.auto_tests * (
+                pool_target = (args.auto_tests - len(focused)) * (
                     optimizer_features["surrogate_pool_multiplier"]
                     if advanced and surrogate_ready else 1
                 )
@@ -4398,7 +4425,7 @@ def run_auto_optimization(args, grid=None):
                 generated, surrogate_metadata = _select_surrogate_candidates(
                     generated_pool,
                     history,
-                    args.auto_tests,
+                    args.auto_tests - len(focused),
                     keys,
                     grid,
                     {**optimizer_features, 'stagnation_random_boost': state.get('search_progress', {}).get('random_boost', 0.0)},
@@ -4414,6 +4441,8 @@ def run_auto_optimization(args, grid=None):
                     generated = (imported + [params for params in generated
                                  if _candidate_signature(params, keys) not in chosen])[:args.auto_tests]
                     surrogate_metadata['transferred_for_retest'] = len(imported)
+                if focused:
+                    generated = focused + generated[:args.auto_tests - len(focused)]
                 seen_cache.update(
                     _candidate_signature(params, keys) for params in generated
                 )
@@ -4424,7 +4453,21 @@ def run_auto_optimization(args, grid=None):
                     }
                     for index, params in enumerate(generated, start=1)
                 ]
-                bind_selection_provenance(surrogate_metadata, selected_before_transfer, discovery_pool, keys, imported)
+                if focus_plan:
+                    reference_id = f'c{cycle:06d}-{len(discovery_pool)+1:06d}'
+                    discovery_pool.append({'candidate_id': reference_id,
+                                           'params': {key: anchor[key] for key in keys}})
+                    focus_plan['reference_candidate_id'] = reference_id
+                bind_selection_provenance(surrogate_metadata, selected_before_transfer, discovery_pool, keys, imported, focused,
+                                          focus_plan.get('reference_candidate_id'))
+                if focus_plan:
+                    focus_plan.update(cycle=cycle, requested_tests=int(args.auto_tests * focus_plan['fraction']),
+                        actual_tests=len(focused), total_tests=len(discovery_pool),
+                        candidate_ids=[row['candidate_id'] for row in discovery_pool[:len(focused)]])
+                    state['direction_focus'] = focus_plan
+                    _write_json(cycle_dir / 'direction_focus.json', focus_plan)
+                    _write_json(output_dir / 'direction_focus.json', focus_plan)
+                    print(f"Direction focus: {focus_plan['side'] or 'balanced'} | {len(focused)}/{len(discovery_pool)} tests | {focus_plan['reason']}")
                 _write_candidate_plan(
                     source_plan_path,
                     cycle,
@@ -4456,6 +4499,10 @@ def run_auto_optimization(args, grid=None):
                 break
 
             stage_results = {}
+            from directional_focus import retain_reference
+            saved_focus_plan = _load_json(cycle_dir / 'direction_focus.json', {})
+            focus_reference = next((row for row in discovery_pool
+                if row['candidate_id'] == saved_focus_plan.get('reference_candidate_id')), None)
             discovery_candidates = discovery_pool
             if advanced and optimizer_features["halving_rungs"]:
                 rung_ranges = _expanding_discovery_ranges(
@@ -4484,6 +4531,7 @@ def run_auto_optimization(args, grid=None):
                         rung_candidates = _promote_candidates(
                             previous_records, keep_count
                         )
+                        rung_candidates = retain_reference(rung_candidates, focus_reference)
                         _write_candidate_plan(
                             rung_plan_path, cycle, rung_stage, rung_candidates
                         )
@@ -4532,6 +4580,7 @@ def run_auto_optimization(args, grid=None):
                     discovery_candidates = _promote_candidates(
                         previous_records, keep_count
                     )
+                    discovery_candidates = retain_reference(discovery_candidates, focus_reference)
                     _write_candidate_plan(
                         discovery_plan_path, cycle, "discovery", discovery_candidates
                     )
@@ -4608,7 +4657,7 @@ def run_auto_optimization(args, grid=None):
                 if plan_path.is_file():
                     candidates = _read_candidate_plan(plan_path)
                 else:
-                    ranked = _combine_auto_stage_records(stage_results)
+                    ranked = _combine_auto_stage_records(stage_results, average_ties=optimizer_features.get('direction_focus', False))
                     candidates = [
                         {
                             "candidate_id": record["candidate_id"],
@@ -4617,6 +4666,7 @@ def run_auto_optimization(args, grid=None):
                         for record in ranked[:keep_count]
                         if math.isfinite(record["robust_score"])
                     ]
+                    candidates = retain_reference(candidates, focus_reference)
                     _write_candidate_plan(plan_path, cycle, stage, candidates)
                 state.update({
                     "stage": stage, "stage_completed": 0, "updated_at": _timestamp_now(),
@@ -4643,7 +4693,7 @@ def run_auto_optimization(args, grid=None):
                     if walk_plan_path.is_file():
                         walk_candidates = _read_candidate_plan(walk_plan_path)
                     else:
-                        ranked = _combine_auto_stage_records(stage_results)
+                        ranked = _combine_auto_stage_records(stage_results, average_ties=optimizer_features.get('direction_focus', False))
                         walk_candidates = [
                             {
                                 "candidate_id": record["candidate_id"],
@@ -4654,6 +4704,7 @@ def run_auto_optimization(args, grid=None):
                             ]
                             if math.isfinite(record["robust_score"])
                         ]
+                        walk_candidates = retain_reference(walk_candidates, focus_reference)
                         _write_candidate_plan(
                             walk_plan_path, cycle, "walk_forward", walk_candidates
                         )
@@ -4673,7 +4724,7 @@ def run_auto_optimization(args, grid=None):
                 if final_plan_path.is_file():
                     final_candidates = _read_candidate_plan(final_plan_path)
                 else:
-                    ranked = _combine_auto_stage_records(stage_results)
+                    ranked = _combine_auto_stage_records(stage_results, average_ties=optimizer_features.get('direction_focus', False))
                     final_candidates = [
                         {
                             "candidate_id": record["candidate_id"],
@@ -4682,6 +4733,7 @@ def run_auto_optimization(args, grid=None):
                         for record in ranked[:args.auto_final_top]
                         if math.isfinite(record["robust_score"])
                     ]
+                    final_candidates = retain_reference(final_candidates, focus_reference)
                     _write_candidate_plan(
                         final_plan_path, cycle, "final", final_candidates
                     )
@@ -4702,7 +4754,16 @@ def run_auto_optimization(args, grid=None):
                     )
                     return hall[0] if hall else None
 
-            finalists = _combine_auto_stage_records(stage_results)
+            finalists = _combine_auto_stage_records(stage_results, average_ties=optimizer_features.get('direction_focus', False))
+            focus_path = cycle_dir / 'direction_focus.json'
+            if focus_path.is_file():
+                from directional_focus import focus_outcomes, guard_finalists
+                saved_focus = _load_json(focus_path)
+                saved_focus['outcomes'] = focus_outcomes(saved_focus, stage_results)
+                finalists, saved_focus['promotion_guard'] = guard_finalists(finalists, saved_focus)
+                state['direction_focus'] = saved_focus
+                _write_json(focus_path, saved_focus)
+                _write_json(output_dir / 'direction_focus.json', saved_focus)
             provenance_path = cycle_dir / 'surrogate_search.json'
             if provenance_path.is_file():
                 with provenance_path.open(encoding='utf-8') as provenance_file:
@@ -7379,6 +7440,11 @@ def main(argv=None):
     from optimize_commands import expand_arguments, report_command
     parser = build_parser()
     arguments = sys.argv[1:] if argv is None else list(argv)
+    if arguments and arguments[0] == 'focus':
+        from directional_focus_campaign import focus_command
+        arguments = focus_command(arguments[1:], parser)
+        if arguments is None:
+            return
     if arguments and arguments[0] in ('compare', 'sensitivity'):
         from optimizer_experiments import main as experiment_main
         return experiment_main(arguments)
@@ -7407,6 +7473,10 @@ def main(argv=None):
         args.auto = True
     try:
         arguments = restore_campaign(parser, args, arguments)
+        from directional_focus_campaign import automatic_continuation
+        continuation = automatic_continuation(args, arguments, parser)
+        if continuation is not None:
+            return main(continuation)
     except (OSError, ValueError) as error:
         raise SystemExit(str(error)) from error
     try:
@@ -7452,6 +7522,10 @@ def main(argv=None):
         args.base_params = str(output_path(identifier, 'optimize') / 'best_params.json')
     assert_strategy_path(args.output_dir, identifier)
     assert_strategy_path(args.base_params, identifier)
+    if getattr(args, 'auto_direction_focus', False) and not args.resume:
+        seed = _load_json(Path(args.output_dir) / 'direction_focus_seed.json', {})
+        if seed:
+            args._indicator_warmup_enabled = bool(seed['indicator_warmup'])
     if args.list_params:
         print(f'Strategy: {args._strategy_adapter.identifier} | profile: {args.profile}')
         for key, values in args._parameter_profiles[args.profile].items():

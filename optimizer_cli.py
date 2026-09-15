@@ -494,6 +494,8 @@ Tips:
         "--auto-surrogate-max-samples", type=int, default=10_000, metavar="N",
         help="representative historical samples retained for tree training",
     )
+    search.add_argument('--auto-direction-focus', action='store_true',
+        help=argparse.SUPPRESS)
     search.add_argument('--seed-campaign', metavar='FOLDER',
                         help='seed a NEW Auto campaign with prior finalists and representative history; incompatible scores are reevaluated')
     auto.add_argument(
