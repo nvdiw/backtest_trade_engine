@@ -25,6 +25,17 @@ def write_metadata(directory, result, parameters):
         temporary.write_text(json.dumps(_portable_numbers(payload), indent=2, allow_nan=False,
             default=lambda value: value.item() if isinstance(value, np.generic) else str(value)) + '\n', encoding='utf-8')
         temporary.replace(directory / name)
+    numeric = {key: value for key, value in result.items() if not isinstance(value, (dict, list, tuple))}
+    summary_path = directory / 'run_summary.csv'
+    temporary = directory / 'run_summary.csv.tmp'
+    pd.DataFrame([numeric]).to_csv(temporary, index=False)
+    temporary.replace(summary_path)
+
+
+def serialize_result(result):
+    """Use the same portable JSON contract for files and CLI result output."""
+    return json.dumps(_portable_numbers(result), indent=2, sort_keys=True, allow_nan=False,
+                      default=lambda value: str(value))
 
 
 def _portable_numbers(value):
@@ -50,11 +61,15 @@ def format_backtest_log(result, start, end):
     days, remainder = divmod(elapsed, 1440)
     hours, minutes = divmod(remainder, 60)
     profit = f"{value('total_profit_percent')} %"
-    if result.get('sum_trade_profit_percent') is not None:
-        profit += f" or {value('sum_trade_profit_percent')} %"
+    net_profit = float(result.get('total_profit') or 0)
+    outcome = 'PROFIT' if net_profit > 0 else 'LOSS' if net_profit < 0 else 'FLAT'
     lines = [
-        f'{pd.Timestamp(start).year} - {pd.Timestamp(end).year}',
-        '\u2705 BACKTEST FINISHED',
+        '=' * 72,
+        f"BACKTEST FINISHED | {result.get('strategy_name', 'Strategy')} | {result.get('symbol', '')} | {result.get('timeframe', '')}",
+        f"Data start: {start}",
+        f"Data end (exclusive): {end}",
+        f"{outcome} | Net profit: {value('total_profit')} $ | Return: {profit} | Drawdown: {value('maximum_drawdown')} %",
+        '-' * 72,
         f"Closed Trades: {result['closed_trades']} ( Longs: {result['long_trades']} | Shorts: {result['short_trades']} )",
         f"Count open Trades: {result['open_positions']}",
         f"Total Wins: {result['wins']} | Total Wins Long: {result['long_wins']} | Total Wins Short: {result['short_wins']}",
@@ -67,8 +82,11 @@ def format_backtest_log(result, start, end):
         f"Maximum Drawdown: {value('maximum_drawdown')} %",
         f'Total Duration : {days} days, {hours} hours, {minutes} minutes',
         f"Win Rate: {value('win_rate')} %",
+        f"Profit factor: {value('profit_factor')} | Expectancy: {value('expectancy_percent')} %",
+        f"Realized profit: {value('realized_profit')} $ | Unrealized profit: {value('unrealized_profit')} $",
         f"Total Profit: {value('total_profit')} $",
         f'Total Profit Percent: {profit}',
+        f"Sum of individual trade returns (not account return): {value('sum_trade_profit_percent')} %",
         f"saved Money: {value('saved_money')} $",
         f"Count Liquids: {result['liquidations']}",
         f"count_profit_months: {result['profit_months']}",
@@ -159,8 +177,6 @@ def publish_backtest(engine, result, parameters, start, end, first_balance, mont
         days=days, hours=hours, minutes=minutes, overview_metrics=sections,
         file_name=path, monthly_report=monthly, run_metadata=engine.market_metadata)
     write_monthly_summary(in_file=path, out_file=str(directory / 'monthly/monthly_data_orders.csv'), quiet=True)
-    numeric = {key: value for key, value in result.items() if not isinstance(value, (dict, list, tuple))}
-    pd.DataFrame([numeric]).to_csv(directory / 'run_summary.csv', index=False)
     (directory / 'run.log').write_text(log, encoding='utf-8')
     write_metadata(directory, result, parameters)
     if engine.verbose:

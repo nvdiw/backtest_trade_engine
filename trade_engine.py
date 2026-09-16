@@ -1877,36 +1877,14 @@ class TradeEngine:
         return result
 
     def finalize_backtest(self, **state):
-        """Calculate final metrics, emit reports/files, render the chart, and return results."""
-        optimize = bool(state["optimize"])
-        balance = state["balance"]
-        balance_without_fee = state["balance_without_fee"]
-        save_money = state["save_money"]
-        open_positions = state["open_positions"]
-        unrealized_profit = 0.0
-        if open_positions:
-            ending_mark_price = float(state["ending_mark_price"])
-            marked_equity = self.open_positions_equity(
-                open_positions, ending_mark_price
-            )
-            open_margin = sum(position.margin for position in open_positions)
-            unrealized_profit = marked_equity - open_margin
-            balance += marked_equity
-            balance_without_fee += sum(
-                self.position_equity_no_fee(position, ending_mark_price)
-                for position in open_positions
-            )
-        balance += save_money
+        """Compatibility adapter: legacy strategy state uses the generic finalizer.
 
-        first_balance = state["first_balance"]
-        profits = state["profits_lst"]
-        total_wins = state["total_wins"]
-        total_losses = state["total_losses"]
-        max_drawdown = state["max_drawdown"]
-        t_profit_percent = balance * 100 / first_balance - 100
-        days, hours, minutes = trade_duration(state["first_open_time"], state["last_close_time"])
-        win_rate = total_wins / (total_wins + total_losses) * 100 if total_wins + total_losses else 0
-
+        Accounting, scores and report publication have a single implementation
+        in finalize_account. RSI/scale counters are optional extra metrics only.
+        """
+        account = AccountState(**{name: state[name] for name in _ACCOUNT_STATE_FIELD_NAMES
+                                  if name in state})
+        profits = account.profits_lst
         scale_long_total = state["scale_ma_long_wins"] + state["scale_ma_long_losses"]
         scale_short_total = state["scale_ma_short_wins"] + state["scale_ma_short_losses"]
         scale_long_winrate = round(state["scale_ma_long_wins"] / scale_long_total * 100, 2) if scale_long_total else 0
@@ -1923,103 +1901,7 @@ class TradeEngine:
         rsi_profit = state["rsi_long_total_profit"] + state["rsi_short_total_profit"]
         rsi_winrate = round(rsi_wins / rsi_total * 100, 2) if rsi_total else 0
 
-        monthly_stop_reasons = state["monthly_stop_reasons"]
-        monthly_profits = state["lst_profit_percent_per_month"]
-        reporting_returns = state.get('research_monthly_returns')
-        if reporting_returns is None:
-            reporting_returns = [float(value) / 100 for value in monthly_profits]
-        monthly_summary, monthly_rows = monthly_report(
-            state['first_open_time'], state['last_close_time'], reporting_returns,
-            self.monthly_profit_percent_stop_trade, state.get('reporting_month_labels'))
-        monthly_summary['monthly_profit_stop_months'] = state.get('monthly_profit_stop_months')
-        if monthly_stop_reasons:
-            profit_months_count = sum(reason == "profit" for reason in monthly_stop_reasons)
-            loss_months_count = sum(reason == "loss" for reason in monthly_stop_reasons)
-        else:
-            profit_months_count = sum(value > 0 for value in monthly_profits)
-            loss_months_count = sum(value < 0 for value in monthly_profits)
-
-        score_metrics = self.calculate_performance_score(
-            return_percent=t_profit_percent,
-            max_drawdown=max_drawdown,
-            win_rate=win_rate,
-            profits=profits,
-            first_balance=first_balance,
-            profit_months=profit_months_count,
-            loss_months=loss_months_count,
-            liquidations=state["total_liquids"],
-            closed_trades=state["count_closed_orders"],
-        )
-        score = score_metrics["score"]
-        profit_factor = score_metrics["profit_factor"]
-        expectancy_pct = score_metrics["expectancy_percent"]
-        calmar_ratio = score_metrics["calmar_ratio"]
-        directional_metrics = self.calculate_directional_metrics(
-            first_balance=first_balance,
-            long_profits=state.get("long_profits", ()),
-            short_profits=state.get("short_profits", ()),
-            long_fees=state.get("long_fees", ()),
-            short_fees=state.get("short_fees", ()),
-            long_durations_minutes=state.get("long_durations_minutes", ()),
-            short_durations_minutes=state.get("short_durations_minutes", ()),
-            long_liquidations=state.get("long_liquidations", 0),
-            short_liquidations=state.get("short_liquidations", 0),
-            long_open_positions=sum(
-                position.side == "long" for position in open_positions
-            ),
-            short_open_positions=sum(
-                position.side == "short" for position in open_positions
-            ),
-        )
-        # Compatibility for callers that still provide aggregate counters only.
-        for side in ("long", "short"):
-            if not state.get(f"{side}_profits") and state.get(f"total_{side}", 0):
-                total = int(state[f"total_{side}"])
-                wins_for_side = int(state[f"total_wins_{side}"])
-                directional_metrics.update({
-                    f"{side}_trades": total,
-                    f"{side}_wins": wins_for_side,
-                    f"{side}_losses": total - wins_for_side,
-                    f"{side}_win_rate": wins_for_side * 100.0 / total,
-                })
-
-        total_profit = balance - first_balance
-        realized_profit = sum(profits)
-        result = {
-            "final_balance_static": state["total_money_static"],
-            "final_balance_dynamic": state["total_money_dynamic"],
-            "final_balance": round(balance, 6),
-            "final_balance_without_fee": round(balance_without_fee, 6),
-            "total_profit": round(total_profit, 6),
-            "realized_profit": round(realized_profit, 6),
-            "unrealized_profit": round(unrealized_profit, 6),
-            "open_positions": len(open_positions),
-            "total_fees": round(state["deducting_fee_total"], 6),
-            "saved_money": round(save_money, 6),
-            "liquidations": state["total_liquids"],
-            "total_profit_percent": round(t_profit_percent, 6),
-            "sum_trade_profit_percent": round(state.get('total_profit_percent', 0.0), 6),
-            "closed_trades": state["count_closed_orders"],
-            "wins": total_wins,
-            "losses": total_losses,
-            "long_trades": state["total_long"],
-            "long_wins": state["total_wins_long"],
-            "long_losses": state["total_long"] - state["total_wins_long"],
-            "short_trades": state["total_short"],
-            "short_wins": state["total_wins_short"],
-            "short_losses": state["total_short"] - state["total_wins_short"],
-            "maximum_drawdown": round(max_drawdown, 2),
-            "win_rate": round(win_rate, 2),
-            "profit_more_than_8%": sum(
-                value >= 8.0 for value in monthly_profits
-                if value is not None and math.isfinite(float(value))
-            ),
-            "profit_months": profit_months_count,
-            "loss_months": loss_months_count,
-            "score": score,
-            "profit_factor": round(profit_factor, 4),
-            "expectancy_percent": round(expectancy_pct, 6),
-            "calmar_ratio": round(calmar_ratio, 4),
+        extra_metrics = {
             "rsi_total_trades": rsi_total,
             "rsi_wins": rsi_wins,
             "rsi_losses": rsi_losses,
@@ -2050,45 +1932,36 @@ class TradeEngine:
             "scale_short_losses": state["scale_ma_short_losses"],
             "scale_short_winrate": scale_short_winrate,
             "scale_short_profit": state["scale_ma_short_total_profit"],
-            **directional_metrics,
         }
-        result.update(monthly_summary)
-        result.update({key: value for key, value in state.items()
-                       if '_scale_entry_attempts' in key or key.endswith('_scale_entries')})
-        if state.get("research"):
-            # These compact series are emitted only for finalists/audits.  They
-            # are intentionally omitted from mass discovery results and CSVs.
-            result["trade_profits"] = [float(value) for value in profits]
-            dedicated_returns = state.get("research_monthly_returns")
-            if dedicated_returns is not None:
-                result["monthly_returns"] = [
-                    float(value) for value in dedicated_returns
-                    if value is not None and math.isfinite(float(value))
-                ]
-            else:
-                result["monthly_returns"] = [
-                    float(value) / 100.0 for value in monthly_profits
-                    if value is not None and math.isfinite(float(value))
-                ]
-        result['monthly_returns'] = list(reporting_returns)
-        result['wins'], result['losses'] = total_wins, total_losses
+        extra_metrics.update({key: value for key, value in state.items()
+                              if '_scale_entry_attempts' in key or key.endswith('_scale_entries')})
+        extra_metrics['monthly_profit_stop_months'] = state.get('monthly_profit_stop_months')
+        extra_metrics['terminal_accounting'] = 'mark_to_market_no_synthetic_exit'
+        extra_metrics['funding_model'] = ('fixed_charge_proxy_not_historical'
+                                          if self.funding_rate_per_8h else 'excluded_no_historical_funding')
+        reporting_returns = state.get('research_monthly_returns')
+        if reporting_returns is None:
+            reporting_returns = [float(value) / 100 for value in state['lst_profit_percent_per_month']]
         parameters = state.get('strategy_parameters', {})
-        publish_backtest(self, result, parameters, state['first_open_time'], state['last_close_time'],
-                         first_balance, (monthly_summary, monthly_rows))
-        if state.get("show_chart", not optimize):
-            chart_payload = dict(state["chart_payload"])
+        result = self.finalize_account(
+            account, first_balance=state['first_balance'],
+            open_positions=state['open_positions'], ending_mark_price=state['ending_mark_price'],
+            start_time=state['first_open_time'], end_time=state['last_close_time'],
+            monthly_returns=reporting_returns,
+            monthly_return_months=state.get('reporting_month_labels'),
+            monthly_profit_target_percent=self.monthly_profit_percent_stop_trade,
+            accrue_open_costs=True, report_metadata=parameters, extra_metrics=extra_metrics,
+        )
+        if state.get('show_chart', not state['optimize']):
+            chart_payload = dict(state['chart_payload'])
             chart_payload.update(
-                balance=balance,
-                profits_lst=profits,
-                t_profit_percent=t_profit_percent,
-                count_closed_orders=state["count_closed_orders"],
-                total_wins=total_wins,
-                total_losses=total_losses,
-                max_drawdown=max_drawdown,
-                lst_profit_percent_per_month=monthly_profits,
+                balance=result['final_balance'], profits_lst=profits,
+                t_profit_percent=result['total_profit_percent'],
+                count_closed_orders=result['closed_trades'], total_wins=result['wins'],
+                total_losses=result['losses'], max_drawdown=result['maximum_drawdown'],
+                lst_profit_percent_per_month=[value * 100 for value in reporting_returns],
             )
             self.render_result_chart(result, parameters, chart_payload)
-
         return result
 
     # check liquidation short

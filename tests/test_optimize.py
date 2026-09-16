@@ -984,8 +984,9 @@ class OptimizerSearchTests(unittest.TestCase):
             args.output_dir = temp_dir
             with patch("optimize._init_worker"), patch(
                 "optimize.ma_strategy", side_effect=interrupt_after_one_result
-            ):
+            ), patch("optimize._write_auto_reports") as export_reports:
                 first = run_auto_optimization(args, grid={"x": [1, 2]})
+            export_reports.assert_not_called()
             interrupted_state = json.loads(
                 (Path(temp_dir) / "auto_state.json").read_text(encoding="utf-8")
             )

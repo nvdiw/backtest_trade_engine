@@ -285,10 +285,10 @@ class TradeCSVLogger:
                         monthly_report=monthly_report,
                     )
                 break
-            except PermissionError:
-                answer = input(f"please close: {file_name} after close write ok: ")
-                if answer == "ok":
-                    print("thanks!")
+            except PermissionError as exc:
+                raise PermissionError(
+                    f"Cannot write trade reports for {file_name}. Close any open CSV/XLSX files and retry."
+                ) from exc
         return {
             "trade_csv": file_name,
             "summary_csv": os.path.splitext(file_name)[0] + "_summary.csv",

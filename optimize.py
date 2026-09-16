@@ -364,6 +364,18 @@ def _evaluate_candidate(
     return index, params, result, time.perf_counter() - started, error
 
 
+def _timed_auto_evaluation(function, *args):
+    """Capture actual worker times, including failures, without changing result metrics."""
+    started_at = datetime.now(timezone.utc).isoformat(timespec='milliseconds')
+    evaluation = function(*args)
+    finished_at = datetime.now(timezone.utc).isoformat(timespec='milliseconds')
+    return (*evaluation, started_at, finished_at)
+
+
+def _evaluate_auto_task(task):
+    return _timed_auto_evaluation(_evaluate_task, task)
+
+
 def _evaluate_task(task):
     """Small multiprocessing payload: workers merge the shared base tune locally."""
     index, params = task
@@ -2543,7 +2555,8 @@ def _auto_stage_fieldnames(keys):
         *IMPORTANT_RESULT_COLUMNS, *metrics,
         "profit_per_trade", "range_candles", "duration_s", *keys, "error",
         "monthly_returns_json", "required_trades", "required_directional_trades",
-        "evaluation_timestamp", "parameters_json", "maximum_allowed_drawdown",
+        "evaluation_timestamp", "evaluation_started_at", "evaluation_finished_at",
+        "parameters_json", "maximum_allowed_drawdown",
         "all_rejection_reasons",
         "extra_metrics_json",
     ]
@@ -2573,7 +2586,8 @@ def _upgrade_auto_stage_csv(path, keys):
 def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
                      params, result, duration, objective_score, error,
                      time_normalized_score=None, range_candles=None, required_trades=None,
-                     required_directional_trades=None, maximum_allowed_drawdown=None):
+                     required_directional_trades=None, maximum_allowed_drawdown=None,
+                     evaluation_started_at=None, evaluation_finished_at=None):
     row = {
         "candidate_id": candidate_id,
         "cycle": cycle,
@@ -2588,6 +2602,8 @@ def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
         "required_trades": required_trades,
         "required_directional_trades": required_directional_trades,
         "evaluation_timestamp": _timestamp_now(),
+        "evaluation_started_at": evaluation_started_at,
+        "evaluation_finished_at": evaluation_finished_at,
         "parameters_json": json.dumps(params, sort_keys=True),
         "maximum_allowed_drawdown": maximum_allowed_drawdown,
         "extra_metrics_json": json.dumps(_json_safe({
@@ -2660,6 +2676,8 @@ def _read_auto_stage_records(path, candidates):
                 "range_start": row.get("range_start"),
                 "range_end": row.get("range_end"),
                 "duration": float(row.get("duration_s") or 0),
+                "evaluation_started_at": row.get("evaluation_started_at") or None,
+                "evaluation_finished_at": row.get("evaluation_finished_at") or None,
                 "error": row.get("error") or None,
             }
     return [
@@ -2797,16 +2815,23 @@ def _run_auto_stage(
         if candidate["candidate_id"] not in records
     ]
     total = len(candidates)
+    from optimizer_progress import StageProgress, log_date, log_time, log_backtest_bound
+    display_start = log_backtest_bound(_format_range_bound(range_start))
+    display_end = log_backtest_bound(_format_range_bound(range_end))
     print(
-        f"Cycle {cycle} | {stage}: {len(existing):,}/{total:,} complete | "
-        f"range {_format_range_bound(range_start)} -> "
-        f"{_format_range_bound(range_end)}"
+        f"\n{'=' * 72}\n"
+        f"CYCLE {cycle} | {stage.upper()} | Run: {log_date(_timestamp_now())} {log_time(_timestamp_now())} UTC\n"
+        f"Start: {display_start} | End: {display_end} (exclusive)\n"
+        f"Score = backtest score | Profit = net return % | Best = this stage, including rejected tests\n"
+        f"Tests: {total:,} | Already completed: {len(existing):,} | Pending: {len(pending):,}\n"
+        f"{'-' * 72}", flush=True,
     )
     if not pending:
         _write_auto_stage_checkpoint(
             cycle_dir, stage, existing, base_tune, len(existing), total, state
         )
         _clear_auto_stage_checkpoint(cycle_dir, stage)
+        print(f"{stage.upper()} | COMPLETE (restored from checkpoint) | Run end: {log_time(_timestamp_now())} UTC", flush=True)
         return existing, False
 
     fieldnames = _auto_stage_fieldnames(keys)
@@ -2828,8 +2853,8 @@ def _run_auto_stage(
             _range_candle_count(*reference))
     range_candles = _range_candle_count(range_start, range_end)
     effective_min_trades = max(effective_min_trades, daily_trade_requirement(state, range_candles))
-    from optimizer_progress import StageProgress
-    progress = StageProgress(effective_min_trades, args.max_drawdown, base_tune)
+    progress = StageProgress(effective_min_trades, args.max_drawdown, base_tune,
+                             start=display_start, end=display_end)
     for record in existing:
         progress.observe(record)
     current_best = _auto_stage_best(records.values())
@@ -2878,10 +2903,10 @@ def _run_auto_stage(
             )
 
         if pool is not None:
-            evaluated = pool.imap_unordered(_evaluate_task, tasks, chunksize=chunksize)
+            evaluated = pool.imap_unordered(_evaluate_auto_task, tasks, chunksize=chunksize)
         else:
             evaluated = (
-                _evaluate_candidate(
+                _timed_auto_evaluation(_evaluate_candidate,
                     candidate_id,
                     params,
                     base_tune,
@@ -2896,7 +2921,7 @@ def _run_auto_stage(
             )
 
         try:
-            for candidate_id, params, result, duration, error in evaluated:
+            for candidate_id, params, result, duration, error, evaluation_started_at, evaluation_finished_at in evaluated:
                 objective_score = None
                 normalized_score = None
                 if not error:
@@ -2924,6 +2949,8 @@ def _run_auto_stage(
                     required_trades=effective_min_trades,
                     required_directional_trades=gated.get('required_directional_trades'),
                     maximum_allowed_drawdown=args.max_drawdown,
+                    evaluation_started_at=evaluation_started_at,
+                    evaluation_finished_at=evaluation_finished_at,
                 ))
                 csv_file.flush()
                 records[candidate_id] = {
@@ -2936,6 +2963,8 @@ def _run_auto_stage(
                     "range_start": range_start,
                     "range_end": range_end,
                     "duration": duration,
+                    "evaluation_started_at": evaluation_started_at,
+                    "evaluation_finished_at": evaluation_finished_at,
                     "error": error,
                     **{key: gated[key] for key in ("learning_score", "learning_source") if key in gated},
                 }
@@ -2965,7 +2994,7 @@ def _run_auto_stage(
                     speed = processed / elapsed if elapsed > 0 else 0.0
                     remaining = len(pending) - processed
                     eta = remaining / speed if speed > 0 else 0.0
-                    print(progress.render(len(records), total, speed, elapsed, eta))
+                    print(progress.render(len(records), total, speed, elapsed, eta), flush=True)
                 if len(records) % max(1, min(25, args.log_every or 25)) == 0:
                     _write_auto_stage_checkpoint(
                         cycle_dir, stage, records.values(), base_tune,
@@ -3009,6 +3038,9 @@ def _run_auto_stage(
     )
     if not interrupted:
         _clear_auto_stage_checkpoint(cycle_dir, stage)
+    print(f"{stage.upper()} | {'INTERRUPTED' if interrupted else 'COMPLETE'} | Run end: {log_time(_timestamp_now())} UTC | "
+          f"elapsed={time.perf_counter() - started:.2f}s | "
+          f"eligible={progress.eligible} rejected={progress.rejected} errors={progress.errors}", flush=True)
     return ordered, interrupted
 
 
@@ -3735,7 +3767,8 @@ def _save_auto_workbook(
         return fallback_path
 
 
-def _write_auto_reports(output_dir, hall, importance, state, keys, excel_enabled=True):
+def _save_auto_recovery_files(output_dir, hall, importance, state):
+    """Bounded JSON saves only: no history scans, analytics, or workbooks."""
     output_dir = Path(output_dir)
     for record in hall:
         record.update(_auto_candidate_decision(record))
@@ -3748,6 +3781,12 @@ def _write_auto_reports(output_dir, hall, importance, state, keys, excel_enabled
         # Before the first full finalist exists, expose the best provisional
         # checkpoint so even an early interruption has a usable best_params.json.
         _write_json(output_dir / "best_params.json", state["checkpoint_best_params"])
+    return ranked_hall
+
+
+def _write_auto_reports(output_dir, hall, importance, state, keys, excel_enabled=True):
+    output_dir = Path(output_dir)
+    ranked_hall = _save_auto_recovery_files(output_dir, hall, importance, state)
     candidates_dir = output_dir / "candidates"
     candidates_dir.mkdir(parents=True, exist_ok=True)
     hall_rows = []
@@ -4560,10 +4599,7 @@ def run_auto_optimization(args, grid=None):
                         ),
                     )
                     if interrupted:
-                        _write_auto_reports(
-                            output_dir, hall, importance, state, keys,
-                            excel_enabled=bool(args.excel_top),
-                        )
+                        _save_auto_recovery_files(output_dir, hall, importance, state)
                         return hall[0] if hall else None
 
                 discovery_plan_path = cycle_dir / "discovery_candidates.json"
@@ -4602,10 +4638,7 @@ def run_auto_optimization(args, grid=None):
             )
             stage_results["discovery"] = discovery_records
             if interrupted:
-                _write_auto_reports(
-                    output_dir, hall, importance, state, keys,
-                    excel_enabled=bool(args.excel_top),
-                )
+                _save_auto_recovery_files(output_dir, hall, importance, state)
                 return hall[0] if hall else None
             _annotate_discovery_learning_scores(discovery_records)
             if optimizer_features.get('learning_target') == 'profit-evidence':
@@ -4678,10 +4711,7 @@ def run_auto_optimization(args, grid=None):
                 )
                 stage_results[stage] = records
                 if interrupted:
-                    _write_auto_reports(
-                        output_dir, hall, importance, state, keys,
-                        excel_enabled=bool(args.excel_top),
-                    )
+                    _save_auto_recovery_files(output_dir, hall, importance, state)
                     return hall[0] if hall else None
 
             if advanced:
@@ -4714,10 +4744,7 @@ def run_auto_optimization(args, grid=None):
                     )
                     stage_results["walk_forward"] = walk_records
                     if interrupted:
-                        _write_auto_reports(
-                            output_dir, hall, importance, state, keys,
-                            excel_enabled=bool(args.excel_top),
-                        )
+                        _save_auto_recovery_files(output_dir, hall, importance, state)
                         return hall[0] if hall else None
 
                 final_plan_path = cycle_dir / "final_candidates.json"
@@ -4748,10 +4775,7 @@ def run_auto_optimization(args, grid=None):
                 )
                 stage_results["final"] = final_records
                 if interrupted:
-                    _write_auto_reports(
-                        output_dir, hall, importance, state, keys,
-                        excel_enabled=bool(args.excel_top),
-                    )
+                    _save_auto_recovery_files(output_dir, hall, importance, state)
                     return hall[0] if hall else None
 
             finalists = _combine_auto_stage_records(stage_results, average_ties=optimizer_features.get('direction_focus', False))
@@ -4874,10 +4898,7 @@ def run_auto_optimization(args, grid=None):
     except KeyboardInterrupt:
         state.update({"status": "interrupted", "updated_at": _timestamp_now()})
         _write_json(state_path, state)
-        _write_auto_reports(
-            output_dir, hall, importance, state, keys,
-            excel_enabled=bool(args.excel_top),
-        )
+        _save_auto_recovery_files(output_dir, hall, importance, state)
         print("\nAuto mode stopped safely. Use --auto --resume to continue.")
         if hall and (output_dir / "best_params.json").is_file():
             print(f"BEST AVAILABLE PARAMETER FILE: {output_dir / 'best_params.json'}")
@@ -7435,7 +7456,7 @@ def run_optimization(args, grid=None):
 
 @runtime_session
 @output_session
-def main(argv=None):
+def _main(argv=None):
     from optimize_resume import restore_campaign
     from optimize_commands import expand_arguments, report_command
     parser = build_parser()
@@ -7968,20 +7989,41 @@ def main(argv=None):
         run_optimization(args)
 
     if args.auto:
-        # Export once when the command returns, never inside candidate evaluation.
-        # Continuous campaigns can also be inspected with the standalone CLI.
-        from optimization_analytics import build_report
-        campaigns = ([Path(args.output_dir)] if not args.staged else
-                     [path.parent for path in Path(args.output_dir).rglob('auto_state.json')
-                      if 'snapshots' not in path.parts])
-        for campaign in campaigns:
-            try:
-                report = build_report(campaign, excel=bool(args.excel_top))
-                print(f"Research analytics: {report}")
-            except (OSError, ValueError, ImportError) as error:
-                print(f"Analytics export incomplete for {campaign}: {error}. "
-                      "Optimizer checkpoints remain available; rebuild with optimization_analytics.py.")
+        return _export_completed_auto_analytics(args)
+
+
+def _export_completed_auto_analytics(args):
+    root = Path(args.output_dir)
+    state_file = root / ('staged_state.json' if args.staged else 'auto_state.json')
+    state = _load_json(state_file, {}) or {}
+    if state.get('status') == 'interrupted':
+        print('Stopped. Analytics export skipped. Resume with: '
+              f'python optimize.py --resume "{root}"', flush=True)
+        return 130
+    # Export once when the command returns, never inside candidate evaluation.
+    # Continuous campaigns can also be inspected with the standalone CLI.
+    from optimization_analytics import build_report
+    campaigns = ([Path(args.output_dir)] if not args.staged else
+                 [path.parent for path in Path(args.output_dir).rglob('auto_state.json')
+                  if 'snapshots' not in path.parts])
+    for campaign in campaigns:
+        try:
+            report = build_report(campaign, excel=bool(args.excel_top))
+            print(f"Research analytics: {report}")
+        except (OSError, ValueError, ImportError) as error:
+            print(f"Analytics export incomplete for {campaign}: {error}. "
+                  "Optimizer checkpoints remain available; rebuild with optimization_analytics.py.")
+
+
+def main(argv=None):
+    """CLI interrupt boundary, after worker cleanup and workspace lock release."""
+    try:
+        return _main(argv)
+    except KeyboardInterrupt:
+        print('\nStopped by Ctrl+C. Optional reports were not completed. '
+              'Resume from the last saved checkpoint with --resume.', flush=True)
+        return 130
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

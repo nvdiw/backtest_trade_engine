@@ -102,13 +102,14 @@ class RuntimeTests(unittest.TestCase):
                 self.assertEqual(Path(manifest['data_file']), path.resolve())
             self.assertEqual(results[0], results[1])
 
-    def test_focused_grid_contains_only_independent_entry_keys(self):
+    def test_focused_grid_loads_user_editable_values(self):
         grid = optimize.FOCUSED_PARAM_GRID
-        self.assertEqual(len(grid), 24)
-        self.assertEqual(len(optimize.PARAMETER_PROFILES['long_focused']), 12)
-        self.assertEqual(len(optimize.PARAMETER_PROFILES['short_focused']), 12)
-        self.assertTrue(all(key.startswith(('long_', 'short_')) for key in grid))
-        self.assertNotIn('entry_score_cross', grid)
+        path = Path(__file__).resolve().parents[1] / 'param_grids/ma_focused.json'
+        self.assertEqual(grid, json.loads(path.read_text(encoding='utf-8')))
+        for side in ('long', 'short'):
+            for key, values in grid.items():
+                if key.startswith(side + '_'):
+                    self.assertEqual(optimize.PARAMETER_PROFILES[side + '_focused'][key], values)
 
 
 if __name__ == '__main__':

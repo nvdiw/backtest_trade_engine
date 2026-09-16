@@ -60,6 +60,10 @@ class SharedReportingTests(unittest.TestCase):
                 persisted = json.loads((out / 'result.json').read_text())
                 self.assertEqual(persisted['timeframe'], interval)
                 self.assertIn('chart_file', persisted)
+                self.assertEqual(pd.read_csv(out / 'run_summary.csv').iloc[0]['chart_file'], persisted['chart_file'])
+                self.assertIn('trade_profits', persisted)
+                self.assertIn('monthly_returns', persisted)
+                self.assertEqual(persisted['final_balance_dynamic'], persisted['final_balance'])
             self.assertTrue(all(sheets == sheet_sets[0] for sheets in sheet_sets))
             self.assertTrue(all(columns == column_sets[0] for columns in column_sets))
 

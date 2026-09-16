@@ -13,6 +13,7 @@ from indicators import Indicator
 from fetch_calculate_data import DATA_FILE
 from runtime_settings import add_runtime_arguments, configure_runtime, runtime_session, add_chart_arguments, chart_options
 from trade_engine import AccountState, Position, TradeEngine
+from run_reporting import serialize_result
 from generate_reason_text import generate_entry_reason_text, generate_close_reason_text
 from ma_strategy_config import (
     build_ma_strategy_config,
@@ -788,14 +789,8 @@ def ma_strategy(
     def record_month_equity(index):
         marked_equity = balance + save_money
         for position in open_positions:
-            mark_price = close_prices[index] * (
-                1.0 - slippage_rate if position.side == 'long' else 1.0 + slippage_rate)
-            marked_equity += trade_engine.position_equity(position, mark_price)
-            marked_equity -= (
-                position.entry_price * position.position_size * fee_rate
-                + mark_price * position.position_size * fee_rate
-                + trade_engine._funding_cost(position.entry_price * position.position_size,
-                                            position.open_time_value, close_times[index]))
+            marked_equity += trade_engine.position_equity(position, close_prices[index])
+            marked_equity -= trade_engine.accrued_position_costs(position, close_times[index])
         research_month_end_equity[str(open_times[index])[:7]] = marked_equity
 
     # ---- MAIN ----
@@ -2271,6 +2266,18 @@ def ma_strategy(
         )
         previous_research_equity = month_end_equity
 
+    chart_overlays = {}
+    chart_empty = None
+    if render_chart:
+        chart_empty = np.full(len(close_prices), np.nan)
+        for side, side_cfg, arrays in (('Long', long_cfg, long_arrays), ('Short', short_cfg, short_arrays)):
+            if not getattr(cfg, side.lower() + '_enabled'):
+                continue
+            for key, label in (('ema_16', 'EMA'), ('ma_50', 'MA'), ('ma_100', 'MA'), ('ma_200', 'MA')):
+                period = getattr(side_cfg, key + '_period')
+                name = f'{side} {label} {period}' if independent_directions else f'{label} {period}'
+                chart_overlays[name] = arrays[key]
+
     return trade_engine.finalize_backtest(
         optimize=optimize,
         strategy_parameters=asdict(cfg),
@@ -2344,10 +2351,11 @@ def ma_strategy(
             "open_prices": open_prices,
             "high_prices": high_prices,
             "low_prices": low_prices,
-            "ema_16": ema_16,
-            "ma_50": ma_50,
-            "ma_100": ma_100,
-            "ma_200": ma_200,
+            "ema_16": chart_empty,
+            "ma_50": chart_empty,
+            "ma_100": chart_empty,
+            "ma_200": chart_empty,
+            "price_overlays": chart_overlays,
             "rsi_values": rsi_list,
             "long_open_points": long_open_points,
             "long_close_points": long_close_points,
@@ -2511,7 +2519,7 @@ def main(argv=None):
         write_excel=args.excel,
         output_dir=args.output_dir,
     )
-    result_json = json.dumps(result, indent=2, sort_keys=True, default=_json_default)
+    result_json = serialize_result(result)
     if args.result_json:
         result_path = Path(args.result_json)
         result_path.parent.mkdir(parents=True, exist_ok=True)

@@ -170,7 +170,14 @@ def render_backtest_chart(
     window_size_base = max(1, window_size_base)
     step_candles = max(1, int(plot_step_candles))
     
-    fig = plt.figure(figsize=(14.5, 10.2), facecolor=chart_palette["bg"])
+    if chart_show:
+        fig = plt.figure(figsize=(14.5, 10.2), facecolor=chart_palette["bg"])
+    else:
+        # File exports must not initialize a GUI or change the interactive backend.
+        from matplotlib.figure import Figure
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        fig = Figure(figsize=(14.5, 10.2), facecolor=chart_palette["bg"])
+        FigureCanvasAgg(fig)
     grid = fig.add_gridspec(3, 1, height_ratios=[3, 1, 0.8], hspace=0.04)
     ax_price = fig.add_subplot(grid[0])
     ax_equity = fig.add_subplot(grid[1], sharex=ax_price)
@@ -530,7 +537,8 @@ def render_backtest_chart(
                 series = pd.Series(downsample_last(values[plot_start:plot_end], render_step), index=time_index)
                 if has_finite(series):
                     add_plots.append(mpf.make_addplot(series, ax=ax_price,
-                        color=overlay_colors[overlay_index % len(overlay_colors)], width=1.0, label=name))
+                        color=overlay_colors[overlay_index % len(overlay_colors)], width=1.0,
+                        linestyle='--' if overlay_index // len(overlay_colors) % 2 else '-', label=name))
             if has_finite(ema16_series):
                 add_plots.append(
                     mpf.make_addplot(ema16_series, ax=ax_price, color=chart_palette["ema16"], width=1.0)
@@ -771,7 +779,7 @@ def render_backtest_chart(
             ax_rsi.tick_params(labelbottom=True, labelrotation=15, labelsize=8)
             ax_rsi.set_xlabel('Candle time (UTC)', color=chart_palette['muted'])
             if overlays:
-                ax_price.legend(loc='upper right', fontsize=8, ncol=len(overlays),
+                ax_price.legend(loc='upper right', fontsize=8, ncol=min(4, len(overlays)),
                                 facecolor=chart_palette['panel_bg'], labelcolor=chart_palette['text'])
 
             # visual separator between price panel and equity panel

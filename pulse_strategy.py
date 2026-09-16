@@ -371,7 +371,10 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             'funding_model':'fixed_charge_proxy_not_historical' if cfg.funding_rate_per_8h else 'excluded_no_historical_funding',
             'diagnostics':dict(diagnostics),
             **sizing_metrics(diagnostics)})
-    if trace: result['events'] = events
+    if trace:
+        result['events'] = events
+        if engine.write_trades:
+            engine.save_run_metadata(result, {k: v for k, v in asdict(cfg).items() if v is not None})
     if not cfg.optimize:
         output = Path(output_dir)
         if render_chart:

@@ -1,8 +1,33 @@
 """Small console progress renderer shared by optimizer components."""
 
 from collections import Counter
+import sys
+import re
 
 from optimization_ranking import number, rejection_reasons
+
+
+def log_date(value):
+    """Short display only; persisted timestamps and range bounds stay exact."""
+    match = re.search(r'\d{4}-\d{2}-\d{2}', str(value or ''))
+    return match.group() if match else str(value) if value is not None else '-'
+
+
+def log_time(value):
+    match = re.search(r'\d{2}:\d{2}:\d{2}', str(value or ''))
+    return match.group() if match else '-'
+
+
+def log_backtest_bound(value):
+    """Keep dates compact, retaining intraday precision when it is relevant."""
+    date = log_date(value)
+    match = re.search(r'[T ](\d{2}:\d{2})(?::(\d{2})(\.\d+)?)?', str(value or ''))
+    if not match or not any(digit != '0' for digit in re.findall(r'\d', match.group(0))):
+        return date
+    clock = match.group(1)
+    if match.group(2) and (match.group(2) != '00' or match.group(3)):
+        clock += ':' + match.group(2) + (match.group(3) or '')
+    return f'{date} {clock}'
 
 
 class StageProgress:
@@ -13,11 +38,14 @@ class StageProgress:
     Replayed checkpoint rows are counted once on construction by the caller.
     """
 
-    def __init__(self, minimum_trades, maximum_drawdown, base_params=None):
+    def __init__(self, minimum_trades, maximum_drawdown, base_params=None, start=None, end=None):
+        self.start, self.end = start, end
+        self.best_score = None
         self.minimum_trades = minimum_trades
         self.maximum_drawdown = maximum_drawdown
         self.base_params = base_params or {}
         self.eligible = self.rejected = self.errors = 0
+        self.profitable = self.losing = self.flat = 0
         self.reasons = Counter()
         self.best_observed = self.best_eligible = self.current = None
 
@@ -44,7 +72,15 @@ class StageProgress:
         else:
             self.rejected += 1
             self.reasons[reasons[0]] += 1
+        raw_score = number(result.get('score'))
+        if raw_score is not None and (self.best_score is None or raw_score > number(
+                self.best_score['record']['result'].get('score'))):
+            self.best_score = observation
         net_return = number(result.get('total_profit_percent'))
+        if net_return is not None:
+            self.profitable += net_return > 0
+            self.losing += net_return < 0
+            self.flat += net_return == 0
         if net_return is not None and (self.best_observed is None or net_return > number(
                 self.best_observed['record']['result'].get('total_profit_percent'))):
             self.best_observed = observation
@@ -53,46 +89,77 @@ class StageProgress:
     def _selection_score(record):
         return number(record.get('time_normalized_score'), number(record.get('objective_score')))
 
-    def _describe(self, observation):
-        if observation is None:
+    @staticmethod
+    def _metric(observation, key, percent=False):
+        result = (observation['record'].get('result') or {}) if observation else {}
+        if observation and observation['record'].get('error'):
+            return '-'
+        value = number(result.get(key))
+        if value is None:
+            return '-'
+        return f'{value:+.2f}%' if percent else f'{value:.4f}'
+
+    @staticmethod
+    def _identity(observation):
+        return str(observation['record'].get('candidate_id', '-')) if observation else '-'
+
+    def _status(self, observation):
+        if not observation:
             return 'none'
         record = observation['record']
-        result = record.get('result') or {}
-        def show(key, suffix='', precision=2):
-            value = number(result.get(key))
-            return 'unavailable' if value is None else f'{value:.{precision}f}{suffix}'
         if record.get('error'):
-            status = 'ERROR: ' + ' '.join(str(record['error']).split())[:160]
-        else:
-            status = 'ELIGIBLE' if observation['eligible'] else 'REJECTED(' + ','.join(observation['reasons']) + ')'
-        directional = number(record.get('required_directional_trades'), 0)
-        side_counts = (f" long={show('long_trades', precision=0)} short={show('short_trades', precision=0)}"
-                       f" min_per_enabled_side={directional:g}" if directional else '')
-        return (f"{record.get('candidate_id')} return={show('total_profit_percent', '%')} "
-                f"raw_score={show('score', precision=4)} "
-                f"trades={show('closed_trades', precision=0)}/{self.minimum_trades} "
-                f"DD={show('maximum_drawdown', '%')}{side_counts} status={status}")
+            return 'ERROR: ' + ' '.join(str(record['error']).split())[:160]
+        return 'ELIGIBLE' if observation['eligible'] else 'REJECTED: ' + ', '.join(observation['reasons'])
+
+    def _scoreboard(self):
+        return [
+            f"  Current Score : {self._metric(self.current, 'score'):>12}  |  Current Profit : {self._metric(self.current, 'total_profit_percent', True):>12}",
+            f"  Best Score    : {self._metric(self.best_score, 'score'):>12}  |  Best Profit    : {self._metric(self.best_observed, 'total_profit_percent', True):>12}",
+        ]
 
     def render(self, completed, total, speed, elapsed, eta):
-        lines = [f'  [{completed:,}/{total:,}] eligible={self.eligible} rejected={self.rejected} errors={self.errors} | '
-                 f'{speed:.2f} tests/s | elapsed={elapsed:.1f}s eta={eta:.1f}s',
-                 '    current: ' + self._describe(self.current),
-                 '    best_observed_by_return: ' + self._describe(self.best_observed)]
-        if self.best_eligible is None:
-            lines.append('    best_eligible: none (no candidate has passed the stage gates)')
-        else:
-            best = self.best_eligible['record']
-            lines.append(f"    best_eligible: {best['candidate_id']} objective_score={number(best['objective_score']):.4f} "
-                         f"normalized_score={self._selection_score(best):.4f}")
+        lines = ([self.render_test(completed, total)] if self.current else []) + [
+                 f'  SUMMARY [{completed:,}/{total:,}] | {speed:.2f} tests/s | elapsed={elapsed:.1f}s | ETA={eta:.1f}s',
+                 f'  eligible={self.eligible} rejected={self.rejected} errors={self.errors} | '
+                 f'PROFIT={self.profitable} LOSS={self.losing} FLAT={self.flat}',
+                 f'  Best Score test: {self._identity(self.best_score)} | {self._status(self.best_score)}',
+                 f'  Best Profit test: {self._identity(self.best_observed)} | {self._status(self.best_observed)}',
+                 f'  Best Eligible: {self._identity(self.best_eligible)} | '
+                 f"Score {self._metric(self.best_eligible, 'score')} | Profit {self._metric(self.best_eligible, 'total_profit_percent', True)}"]
+        if self.current and self.current['record'].get('error'):
+            lines.append('  ' + self._status(self.current))
         if self.reasons:
-            lines.append('    rejected_by_primary_reason: ' + ', '.join(
+            lines.append('  Rejections: ' + ', '.join(
                 f'{reason}={count}' for reason, count in self.reasons.most_common()))
         return '\n'.join(lines)
+
+    def render_test(self, completed, total):
+        record = self.current['record']
+        result = record.get('result') or {}
+        value = number(result.get('total_profit_percent')) if not record.get('error') else None
+        outcome = ('ERROR' if record.get('error') else 'UNKNOWN' if value is None else
+                   'PROFIT' if value > 0 else 'LOSS' if value < 0 else 'FLAT')
+        cash = number(result.get('total_profit'))
+        cash_text = f' | Net {cash:+.2f} $' if cash is not None else ''
+        dd = number(result.get('maximum_drawdown'))
+        dd_text = f'{abs(dd):.2f}%' if dd is not None else '-'
+        start = result.get('backtest_start') or (self.start if self.start is not None else record.get('range_start'))
+        end = result.get('backtest_end_exclusive') or (self.end if self.end is not None else record.get('range_end'))
+        return '\n'.join([
+            f"[{completed:,}/{total:,}] Test {record.get('candidate_id')} | {outcome} | {self._status(self.current)}",
+            f"  Backtest Start: {log_backtest_bound(start)}  |  Backtest End: {log_backtest_bound(end)} (exclusive)",
+            *self._scoreboard(),
+            f"  Trades: {result.get('closed_trades', '-')} / {self.minimum_trades} | DD: {dd_text}{cash_text}",
+            f"  Run (UTC): {log_time(record.get('evaluation_started_at'))} -> {log_time(record.get('evaluation_finished_at'))} | Duration {record.get('duration', 0):.3f}s",
+            '-' * 72,
+        ])
 
 
 def _show_loading_progress(label, completed, total):
     """Render one in-place startup progress line for potentially large histories."""
     if total < 5:
+        return
+    if not sys.stdout.isatty() and completed < total:
         return
     percent = 100.0 * completed / max(1, total)
     end = "\n" if completed >= total else ""

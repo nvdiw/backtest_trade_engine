@@ -256,7 +256,7 @@ Tips:
     output.add_argument("--resume", nargs="?", const=True, default=False, metavar="FOLDER",
                         help="resume with saved settings; optionally give a campaign path or unique folder name")
     output.add_argument("--log-every", type=int, default=10, metavar="N",
-                        help="print progress every N completed tests (0 is silent)")
+                        help="show latest test and progress every N completed tests and at stage end; 1 shows every test, 0 disables test/progress lines")
     output.add_argument("--top-n", type=int, default=20, metavar="N",
                         help="ranked candidates saved to top_results.json")
     output.add_argument(
