@@ -58,13 +58,12 @@ A candle-by-candle BTC backtesting and parameter-optimization project. It suppor
 
 ## Requirements and data
 
-- Python 3.9+
+- Python 3.12+ (tested with Python 3.14)
 - `pandas`, `numpy`, `matplotlib`, `mplfinance`
 - `openpyxl` for the default formatted Excel reports
 
 ```powershell
-python -m pip install pandas numpy matplotlib mplfinance
-python -m pip install openpyxl
+python -m pip install -r requirements.txt
 ```
 
 The default file is configured in `fetch_calculate_data.py` as `data_candle/btc_15m_data_2018_to_2026.csv`. Required columns are `Open time`, `Open`, `High`, `Low`, `Close`, `Volume`, and `Close time`.

@@ -1,0 +1,11 @@
+# Python >=3.12; verified with Python 3.14.
+# Direct runtime dependencies pinned to the versions used by the test suite.
+# Install: python -m pip install -r requirements.txt
+numpy==2.5.2
+pandas==3.0.5
+matplotlib==3.11.1
+mplfinance==0.12.10b0
+openpyxl==3.1.5
+
+# Tests use Python's built-in unittest (no separate test dependency).
+# Parquet engines are optional: analytics falls back to compressed CSV.

@@ -38,13 +38,12 @@
 
 ## نصب و داده موردنیاز
 
-- Python 3.9 یا جدیدتر
+- Python 3.12 یا جدیدتر (تست‌شده با Python 3.14)
 - `pandas`، `numpy`، `matplotlib` و `mplfinance`
 - `openpyxl` برای گزارش‌های قالب‌بندی‌شده Excel
 
 ```powershell
-python -m pip install pandas numpy matplotlib mplfinance
-python -m pip install openpyxl
+python -m pip install -r requirements.txt
 ```
 
 مسیر پیش‌فرض داده در `fetch_calculate_data.py` تنظیم شده است:
