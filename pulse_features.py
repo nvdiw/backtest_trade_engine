@@ -43,7 +43,9 @@ def quality_features(close, volume, times_ns, trend_long, trend_short, interval_
     relative_volume[count < 21] = np.nan
     result = {'efficiency': efficiency, 'relative_volume': relative_volume}
     for side, period in (('long', trend_long), ('short', trend_short)):
-        average = series.rolling(period, min_periods=period).mean().to_numpy() if period else np.full(len(close), np.nan)
+        # Gap masking mutates this buffer; pandas Copy-on-Write can expose
+        # read-only views unless an owned NumPy copy is requested.
+        average = series.rolling(period, min_periods=period).mean().to_numpy(copy=True) if period else np.full(len(close), np.nan)
         previous = np.r_[np.nan, average[:-1]]
         average[count < period + 1] = np.nan
         previous[count < period + 1] = np.nan

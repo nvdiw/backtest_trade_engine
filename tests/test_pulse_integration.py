@@ -24,9 +24,13 @@ class PulseIntegrationTests(unittest.TestCase):
             frame.to_csv(data,index=False)
             grid=root/'grid.json'
             grid.write_text(json.dumps({**{k: [pulse.side_value(pulse.PulseConfig(), k.split('_',1)[0], k.split('_',1)[1]) if k.startswith(('long_','short_')) else getattr(pulse.PulseConfig(), k)] for k in pulse.SHARED_PARAM_GRID}, 'breakout_lookback_bars':[15,20],
-                                        'stop_atr_mult':[1.5,2.], 'max_hold_bars':[10,15]}))
+                                        'stop_atr_mult':[1.5,2.], 'max_hold_bars':[10,15],
+                                        'long_trend_ma_bars':[20], 'short_trend_ma_bars':[60]}))
+            # Keep local campaign checkpoints from becoming implicit transfer seeds.
+            base = root/'base.json'
+            base.write_text('{}')
             common=['--strategy','pulse','--param-grid',str(grid),'--data-file',str(data),
-                    '--date-policy','fixed','--excel-top','2','--seed','17']
+                    '--base-params',str(base),'--date-policy','fixed','--excel-top','2','--seed','17']
             output=root/'grid_run'
             with contextlib.redirect_stdout(io.StringIO()):
                 optimize.main(common+['--mode','grid','--start','200','--end','900','-w','2',
@@ -50,12 +54,14 @@ class PulseIntegrationTests(unittest.TestCase):
                 optimize.main(args+['--auto-cycles','1','-w','1'])
             state=json.loads((auto/'auto_state.json').read_text())
             self.assertEqual(state['cycles_completed'],1)
+            discovery = pd.read_csv(auto/'cycles/cycle_000001/discovery_results.csv.gz')
+            self.assertTrue(discovery['error'].isna().all())
             with contextlib.redirect_stdout(io.StringIO()):
                 optimize.main(args+['--auto-cycles','2','--resume','--performance','power_saving','-w','2'])
             state=json.loads((auto/'auto_state.json').read_text())
             self.assertEqual(state['cycles_completed'],2)
             self.assertEqual(state['config']['strategy'],pulse.IDENTIFIER)
-            self.assertEqual(len(state['config']['parameter_grid']),len(pulse.SHARED_PARAM_GRID))
+            self.assertEqual(set(state['config']['parameter_grid']), set(json.loads(grid.read_text())))
             snapshot = auto/'snapshots/cycles_000002'
             snapshot_manifest = json.loads((snapshot/'manifest.json').read_text())
             self.assertEqual(snapshot_manifest['cycle'], 2)
