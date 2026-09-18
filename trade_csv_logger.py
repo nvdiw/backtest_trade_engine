@@ -81,7 +81,8 @@ class TradeCSVLogger:
         save_money,
         profit_percent_per_month,
         other_open_positions_at_close,
-        reason
+        reason,
+        metadata=None,
     ):
         if self.optimize:
             # no per-trade allocations during optimization
@@ -124,6 +125,7 @@ class TradeCSVLogger:
             "profit_percent_per_month": profit_percent_per_month,
             "other_open_positions_at_close": bool(other_open_positions_at_close),
             "reason": reason,
+            **({'metadata': metadata} if metadata else {}),
         })
 
     @staticmethod
@@ -228,7 +230,10 @@ class TradeCSVLogger:
             # do not write any files during optimization
             return {"rows_logged": getattr(self, "_count", 0)}
 
-        df = pd.DataFrame(self.rows, columns=self.COLUMNS)
+        from strategy_output import atomic_csv, flatten
+        rows = [flatten(row) for row in self.rows]
+        columns = list(dict.fromkeys([*self.COLUMNS, *(key for row in rows for key in row)]))
+        df = pd.DataFrame(rows, columns=columns)
 
         trades_only = df.copy()
         side_summary = self._build_summary_table(trades_only, first_balance)
@@ -274,11 +279,12 @@ class TradeCSVLogger:
                         df[key] = None
                         df.loc[df['type'] == 'SUMMARY', key] = value
                     stem = os.path.splitext(file_name)[0]
-                    pd.DataFrame([monthly_summary]).to_csv(stem + '_monthly_summary.csv', index=False)
-                    pd.DataFrame(monthly_rows).to_csv(stem + '_monthly_targets.csv', index=False)
-                df.to_csv(file_name, index=False, encoding="utf-8")
+                    atomic_csv(stem + '_monthly_summary.csv', monthly_summary.keys(), [monthly_summary])
+                    month_columns = list(dict.fromkeys(key for row in monthly_rows for key in row))
+                    atomic_csv(stem + '_monthly_targets.csv', month_columns, monthly_rows)
+                atomic_csv(file_name, df.columns, df.to_dict('records'))
                 summary_file_name = os.path.splitext(file_name)[0] + "_summary.csv"
-                side_summary.to_csv(summary_file_name, index=False, encoding="utf-8")
+                atomic_csv(summary_file_name, side_summary.columns, side_summary.to_dict('records'))
                 if self.write_excel:
                     self._save_colored_excel(
                         df, file_name, overview_metrics, side_summary=side_summary,

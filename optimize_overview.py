@@ -52,7 +52,9 @@ def write_overview(output_dir, rows, keys, state):
         lines += [f"- Rank {row['rank']}: {value(row.get('decision_reasons'))}" for row in rows[:5]]
     else:
         lines += ['No fully evaluated finalist yet. Any checkpoint parameters are provisional.']
-    lines += ['', 'Full detail: hall_of_fame.csv, candidate_catalog.json and candidates/.', '']
+    lines += ['', 'All tested candidates, including rejected/error outcomes: '
+              '[evaluation_index.csv](evaluation_index.csv), with CSVs under evaluations/.',
+              'Finalist detail: hall_of_fame.csv, candidate_catalog.json and candidates/.', '']
     path = Path(output_dir) / 'OVERVIEW.md'
     temporary = path.with_suffix('.tmp')
     temporary.write_text('\n'.join(lines), encoding='utf-8')

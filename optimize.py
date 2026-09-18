@@ -53,6 +53,7 @@ from optimizer_progress import (
 )
 
 from excel_charts import add_report_chart
+from strategy_output import result_from_row
 from optimize_overview import OVERVIEW_COLUMNS, comparison_rows, write_overview, print_leaders
 from optimizer_evidence import apply_profit_learning, chronological_probe_indices
 from surrogate_diagnostics import probe_diagnostics, rolling_probe_splits, conservative_trust, selection_metrics
@@ -810,10 +811,15 @@ def _run_research_preflight(args, output_dir, resolved_config):
 
 
 def _json_safe(value):
+    import numpy as np
+    if isinstance(value, np.ndarray):
+        return _json_safe(value.tolist())
     if isinstance(value, dict):
         return {key: _json_safe(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_json_safe(item) for item in value]
+    if isinstance(value, (Path, datetime)):
+        return str(value)
     if isinstance(value, float) and not math.isfinite(value):
         return None
     if hasattr(value, "item"):
@@ -1305,7 +1311,10 @@ def _write_best_files(output_dir, best, mode, requested_tests, completed, elapse
     )
 
 
-def _result_row(keys, index, params, result, duration, objective_score=None):
+def _result_row(keys, index, params, result, duration, objective_score=None, error=None):
+    from strategy_output import dumps
+    payload = result
+    result = result or {}
     row = {"test_index": index, "duration_s": round(duration, 4)}
     row.update({key: params[key] for key in keys})
     row.update({key: result.get(key) for key in RESULT_COLUMNS})
@@ -1315,6 +1324,8 @@ def _result_row(keys, index, params, result, duration, objective_score=None):
         realized_profit = result.get("total_profit", 0)
     realized_profit = float(realized_profit or 0)
     row["objective_score"] = objective_score
+    row.update(error=error, parameters_json=dumps(params), result_json=dumps(payload),
+               evaluation_timestamp=_timestamp_now())
     row["profit_per_trade"] = (
         realized_profit / closed_trades if closed_trades else None
     )
@@ -1331,6 +1342,7 @@ def _result_fieldnames(keys):
         "test_index", "objective_score", "score",
         *IMPORTANT_RESULT_COLUMNS, *metrics,
         "profit_per_trade", "duration_s", *keys,
+        "error", "parameters_json", "result_json", "evaluation_timestamp",
     ]
 
 
@@ -1368,12 +1380,14 @@ def _read_resume_records(path, grid, base_tune):
             selected = {
                 key: _parse_grid_csv_value(row[key], grid[key]) for key in grid
             }
-            result = {key: _parse_metric(row.get(key)) for key in RESULT_COLUMNS}
+            from strategy_output import result_from_row
+            result = result_from_row(row, RESULT_COLUMNS)
             records.append({
                 "index": int(row["test_index"]),
-                "params": {**base_tune, **selected},
+                "params": {**base_tune, **selected, **json.loads(row.get('parameters_json') or '{}')},
                 "result": result,
                 "duration": float(row["duration_s"]),
+                "error": row.get('error') or None,
             })
     return records
 
@@ -2436,11 +2450,8 @@ def _compress_completed_cycle_results(cycle_dir):
     for path in sorted(Path(cycle_dir).glob("*_results.csv")):
         destination = path.with_suffix(path.suffix + ".gz")
         original_size = path.stat().st_size
-        if destination.is_file():
-            path.unlink()
-            compressed_count += 1
-            reclaimed += original_size
-            continue
+        # A resumed live CSV can be newer than an existing archive. Always
+        # replace the archive from the live source before removing that source.
         temporary = destination.with_suffix(destination.suffix + ".tmp")
         try:
             with path.open(newline="", encoding="utf-8") as source:
@@ -2572,6 +2583,7 @@ def _auto_stage_fieldnames(keys):
         "parameters_json", "maximum_allowed_drawdown",
         "all_rejection_reasons",
         "extra_metrics_json",
+        "result_json",
     ]
 
 
@@ -2593,7 +2605,7 @@ def _upgrade_auto_stage_csv(path, keys):
         row["time_normalized_score"] = _time_normalized_score(
             row.get("objective_score"), range_candles
         )
-    _write_rows_atomic(path, _auto_stage_fieldnames(keys), rows)
+    _write_rows_atomic(path, list(dict.fromkeys([*_auto_stage_fieldnames(keys), *existing_fields])), rows)
 
 
 def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
@@ -2601,6 +2613,7 @@ def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
                      time_normalized_score=None, range_candles=None, required_trades=None,
                      required_directional_trades=None, maximum_allowed_drawdown=None,
                      evaluation_started_at=None, evaluation_finished_at=None):
+    from strategy_output import dumps
     row = {
         "candidate_id": candidate_id,
         "cycle": cycle,
@@ -2617,12 +2630,13 @@ def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
         "evaluation_timestamp": _timestamp_now(),
         "evaluation_started_at": evaluation_started_at,
         "evaluation_finished_at": evaluation_finished_at,
-        "parameters_json": json.dumps(params, sort_keys=True),
+        "parameters_json": dumps(params),
+        "result_json": dumps(result),
         "maximum_allowed_drawdown": maximum_allowed_drawdown,
-        "extra_metrics_json": json.dumps(_json_safe({
+        "extra_metrics_json": dumps({
             key: value for key, value in (result or {}).items()
             if key not in RESULT_COLUMNS and isinstance(value, (str, int, float, bool, type(None)))
-        }), sort_keys=True),
+        }),
         "monthly_returns_json": (
             json.dumps(result.get("monthly_returns", []), separators=(",", ":"))
             if result and result.get("monthly_returns") is not None else ""
@@ -2658,7 +2672,8 @@ def _read_auto_stage_records(path, candidates):
             candidate = candidate_map.get(row["candidate_id"])
             if candidate is None:
                 continue
-            result = {key: _parse_metric(row.get(key)) for key in RESULT_COLUMNS}
+            from strategy_output import result_from_row
+            result = result_from_row(row, RESULT_COLUMNS)
             monthly_json = row.get("monthly_returns_json")
             if monthly_json:
                 try:
@@ -2847,7 +2862,8 @@ def _run_auto_stage(
         print(f"{stage.upper()} | COMPLETE (restored from checkpoint) | Run end: {log_time(_timestamp_now())} UTC", flush=True)
         return existing, False
 
-    fieldnames = _auto_stage_fieldnames(keys)
+    from strategy_output import upgrade_csv
+    fieldnames = upgrade_csv(results_path, _auto_stage_fieldnames(keys))
     append = results_path.is_file() and results_path.stat().st_size > 0
     workers = min(max(1, args.workers), len(pending))
     batch_size = args.batch_size or max(32, workers * 8)
@@ -7256,11 +7272,13 @@ def run_optimization(args, grid=None):
                 strategy_adapter, record["params"]
             )
         completed = len(ranked)
+        failed = sum(bool(record.get('error')) for record in ranked)
         resume_signatures = {
             tuple(record["params"][key] for key in keys) for record in ranked
         }
         if ranked:
             next_index = max(record["index"] for record in ranked) + 1
+        ranked = [record for record in ranked if not record.get('error')]
         ranked.sort(key=lambda item: objective(item["result"]), reverse=True)
         best = next(
             (record for record in ranked if math.isfinite(objective(record["result"]))),
@@ -7296,6 +7314,9 @@ def run_optimization(args, grid=None):
     print(f"Range: {start} -> {end}")
 
     append_results = resume and results_path.is_file() and completed > 0
+    if append_results:
+        from strategy_output import upgrade_csv
+        fieldnames = upgrade_csv(results_path, fieldnames)
     with results_path.open("a" if append_results else "w", newline="", encoding="utf-8") as csv_file:
         writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
         if not append_results:
@@ -7338,6 +7359,9 @@ def run_optimization(args, grid=None):
                 completed += 1
                 if error:
                     failed += 1
+                    writer.writerow(_result_row(
+                        keys, index, {**base_tune, **params}, None, duration, error=error))
+                    csv_file.flush()
                     print(f"[{completed}/{requested_tests}] test {index} failed: {error}")
                     continue
                 effective_params = _freeze_strategy_tune(
@@ -7429,6 +7453,8 @@ def run_optimization(args, grid=None):
                     pool.close()
                 pool.join()
 
+    from strategy_output import export_evaluations
+    export_evaluations(output_dir, combined=True)
     if interrupted:
         return best
 

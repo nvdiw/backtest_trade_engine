@@ -170,6 +170,17 @@ class TimeframeContractTests(unittest.TestCase):
                     best=json.loads((output/'best_params.json').read_text())
                     result=resolve_strategy(strategy).function({**best,'optimize':True},300,900,
                                                                data_file=path,timeframe='auto')
+                    from strategy_output import dumps
+                    recorded = pd.read_csv(output/'optimization_results.csv')
+                    payloads = [json.loads(value) for value in recorded['result_json']]
+                    matching = next(value for value in payloads
+                                    if value['total_profit_percent'] == result['total_profit_percent'])
+                    self.assertEqual(set(matching), set(result))
+                    self.assertEqual(matching['monthly_returns'], json.loads(dumps(result['monthly_returns'])))
+                    self.assertEqual(len(pd.read_csv(output/'all_evaluations.csv')), 2)
+                    if strategy == 'pulse':
+                        self.assertIn('diagnostics', matching)
+                        self.assertIn('daily_results', matching)
                     for metric in ('total_profit_percent','closed_trades','maximum_drawdown'):
                         self.assertAlmostEqual(summary['best_metrics'][metric],result[metric])
                     self.assertEqual(summary['best_metrics']['timeframe'], '1h' if minutes==60 else f'{minutes}m')

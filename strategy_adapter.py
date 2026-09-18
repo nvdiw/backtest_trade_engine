@@ -240,6 +240,10 @@ class StrategyAdapter:
             raise TypeError(
                 f"strategy {self.identifier} returned {type(result).__name__}; expected a mapping"
             )
+        # Validate before leaving the worker: an unsupported plug-in value
+        # becomes a recorded evaluation error, not a parent CSV-writer crash.
+        from strategy_output import portable
+        portable(result)
         return result
 
     def discovered_profiles(self) -> dict[str, dict[str, list[Any]]]:

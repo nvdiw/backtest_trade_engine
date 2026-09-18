@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 import pandas as pd
+from strategy_output import export_evaluations
 
 DIRECTION_METRICS = [f'{side}_{metric}' for side in ('long', 'short')
                      for metric in ('trades', 'profit', 'win_rate', 'profit_factor', 'maximum_drawdown')]
@@ -117,6 +118,7 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
     state = state or read_json(directory / 'auto_state.json', {})
     if not state:
         raise ValueError(f'No Auto checkpoint found in {directory}')
+    exports = export_evaluations(directory, cycle=cycle, combined=rebuild)
     evidence = (collect_stage_evidence(directory, cycle, state=state) if rebuild or cycle is not None
                 else read_json(directory / 'stage_evidence.json', {}))
     hall = read_json(directory / 'hall_of_fame.json', [])
@@ -126,6 +128,8 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
                   current_cycle=state.get('cycle'), current_stage=state.get('stage'),
                   evaluations=state.get('total_evaluations', 0), qualified_finalists=len(accepted),
                   observed_finalists=len(hall),
+                  recorded_evaluations=sum(int(entry['rows']) for entry in exports),
+                  evaluation_index='evaluation_index.csv',
                   strategy=state.get('config', {}).get('strategy'), timeframe=state.get('config', {}).get('timeframe'),
                   outcome='QUALIFIED_FINALISTS' if accepted else 'NO_QUALIFIED_FINALIST',
                   recommended_params='best_params.json' if accepted and hall[0] in accepted else None,
@@ -158,7 +162,10 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
     write_json(directory / 'campaign_status.json', result)
     text = '\n'.join(f'{key}: {value}' for key, value in result.items()) + '\n\n' + aggregate.to_string(index=False) + '\n'
     (directory / 'campaign.log').write_text(text, encoding='utf-8')
-    (directory / 'CAMPAIGN.md').write_text('# Campaign result\n\n```text\n' + text + '```\n', encoding='utf-8')
+    (directory / 'CAMPAIGN.md').write_text('# Campaign result\n\n```text\n' + text + '```\n\n'
+        'Every test (including rejected and failed tests): [evaluation_index.csv](evaluation_index.csv).\n'
+        'The index links to readable per-stage CSVs under evaluations/. '
+        'Winner tables may be empty when no candidate qualifies.\n', encoding='utf-8')
     if excel:
         from openpyxl.styles import Font, PatternFill
         path = directory / 'campaign_report.xlsx'

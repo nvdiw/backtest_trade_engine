@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+from strategy_output import result_from_row
 
 from optimization_ranking import enabled, number, rejection_reasons, research_metrics
 
@@ -92,7 +93,14 @@ def load_candidates(directory, analysis_config):
                     params.update(json.loads(raw['parameters_json']))
                 row = {key: scalar(value) for key, value in raw.items()}
                 if raw.get('extra_metrics_json'):
-                    row.update(json.loads(raw['extra_metrics_json']))
+                    row.update({key: value for key, value in json.loads(raw['extra_metrics_json']).items()
+                                if key not in raw})
+                if raw.get('result_json'):
+                    # Keep evaluation identity/gates separate from arbitrary
+                    # strategy keys while exposing its metrics to analysis.
+                    for key, value in result_from_row(raw, ()).items():
+                        if key not in raw or key in ('score', 'closed_trades', 'total_profit_percent'):
+                            row[key] = value
                 # Preserve every original field, including infinities and blanks.
                 row['raw_result_json'] = json.dumps(raw, ensure_ascii=False)
                 row.update(run_id=run_id, strategy=config.get('strategy'),

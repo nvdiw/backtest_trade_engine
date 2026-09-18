@@ -25,11 +25,10 @@ def write_metadata(directory, result, parameters):
         temporary.write_text(json.dumps(_portable_numbers(payload), indent=2, allow_nan=False,
             default=lambda value: value.item() if isinstance(value, np.generic) else str(value)) + '\n', encoding='utf-8')
         temporary.replace(directory / name)
-    numeric = {key: value for key, value in result.items() if not isinstance(value, (dict, list, tuple))}
+    from strategy_output import flatten, atomic_csv
+    numeric = flatten(result)
     summary_path = directory / 'run_summary.csv'
-    temporary = directory / 'run_summary.csv.tmp'
-    pd.DataFrame([numeric]).to_csv(temporary, index=False)
-    temporary.replace(summary_path)
+    atomic_csv(summary_path, numeric.keys(), [numeric])
 
 
 def serialize_result(result):
@@ -40,6 +39,8 @@ def serialize_result(result):
 
 def _portable_numbers(value):
     """Keep unbounded ratios explicit without emitting non-standard JSON tokens."""
+    if isinstance(value, np.ndarray):
+        return _portable_numbers(value.tolist())
     if isinstance(value, np.generic):
         value = value.item()
     if isinstance(value, dict):
