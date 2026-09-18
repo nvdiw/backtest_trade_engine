@@ -50,6 +50,22 @@ class MarketDataAuditTests(unittest.TestCase):
         )
         self.assertFalse(report.passed)
 
+    def test_early_close_warns_and_can_be_rejected_by_policy(self):
+        frame = candles()
+        frame.loc[1, 'Close time'] = frame.loc[1, 'Open time'] + pd.Timedelta(seconds=581.646)
+        report = audit_market_data(frame)
+        self.assertTrue(report.passed)
+        self.assertEqual(report.issue('nonstandard_close_time').count, 1)
+        self.assertFalse(audit_market_data(frame, AuditConfig(
+            policies={'nonstandard_close_time': 'fail'})).passed)
+
+    def test_close_outside_interval_fails(self):
+        frame = candles()
+        frame.loc[1, 'Close time'] = frame.loc[1, 'Open time'] + pd.Timedelta(minutes=15)
+        report = audit_market_data(frame)
+        self.assertFalse(report.passed)
+        self.assertEqual(report.issue('invalid_candle_time_range').count, 1)
+
     def test_csv_malformed_or_missing_tail_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "candles.csv"

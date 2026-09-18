@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+import warnings
 from unittest.mock import patch
 
 import numpy as np
@@ -72,6 +73,46 @@ class TimeframeContractTests(unittest.TestCase):
         for strategy in ('ma','pulse'):
             with self.assertRaisesRegex(ValueError, 'Close time'):
                 resolve_strategy(strategy).function({'optimize':True}, 0, 100, data_file=path, timeframe='auto')
+
+    def test_early_close_normalizes_without_changing_strategy_results_or_gaps(self):
+        for strategy in ('ma', 'pulse'):
+            for minutes in (1, 5, 15, 60):
+                with self.subTest(strategy=strategy, minutes=minutes):
+                    path = self.write_frame(minutes, rows=600)
+                    frame = pd.read_csv(path)
+                    for column in ('Open time', 'Close time'):
+                        frame[column] = pd.to_datetime(frame[column], format='mixed')
+                        frame.loc[351:, column] += pd.Timedelta(minutes=minutes * 5)
+                    frame.to_csv(path, index=False)
+                    function = resolve_strategy(strategy).function
+                    baseline = function({'optimize': True}, 300, 600, data_file=path, timeframe='auto')
+                    expected = MarketDataSource(path, 'auto').load(300, 600)
+                    frame.loc[350, 'Close time'] = frame.loc[350, 'Open time'] + pd.Timedelta(seconds=1.646)
+                    frame.to_csv(path, index=False)
+                    clear_market_data_cache(); TradeEngine.load_market_data.cache_clear()
+                    with self.assertWarnsRegex(UserWarning, 'nonstandard Close time'):
+                        actual = MarketDataSource(path, 'auto').load(300, 600)
+                    self.assertEqual(actual['close_times'], expected['close_times'])
+                    for key in ('open_time_ns', 'open_prices', 'high_prices', 'low_prices', 'close_prices', 'volume_prices'):
+                        np.testing.assert_array_equal(actual[key], expected[key])
+                    with warnings.catch_warnings():
+                        warnings.simplefilter('ignore', UserWarning)
+                        result = function({'optimize': True}, 300, 600, data_file=path, timeframe='auto')
+                    for key in ('total_profit', 'closed_trades'):
+                        self.assertEqual(result[key], baseline[key])
+                    clear_market_data_cache(); TradeEngine.load_market_data.cache_clear()
+
+    def test_invalid_close_times_are_not_repaired(self):
+        for offset in (-1, 0, 60, 61, None):
+            with self.subTest(offset=offset):
+                path = self.write_frame(1)
+                frame = pd.read_csv(path)
+                frame.loc[10, 'Close time'] = (None if offset is None else str(
+                    pd.Timestamp(frame.loc[10, 'Open time']) + pd.Timedelta(seconds=offset)))
+                frame.to_csv(path, index=False)
+                with self.assertRaisesRegex(ValueError, 'Close time.*CSV row 12'):
+                    MarketDataSource(path, 'auto').load(0, 100)
+                clear_market_data_cache()
 
     def test_mixed_iso_timezones_and_precise_subminute_bounds(self):
         path = self.root/'times.csv'
@@ -156,6 +197,10 @@ class TimeframeContractTests(unittest.TestCase):
             for minutes in (1,5,15,60):
                 with self.subTest(strategy=strategy, minutes=minutes):
                     path = self.write_frame(minutes, frame=frame)
+                    interrupted = pd.read_csv(path)
+                    interrupted.loc[350, 'Close time'] = str(
+                        pd.Timestamp(interrupted.loc[350, 'Open time']) + pd.Timedelta(seconds=1.646))
+                    interrupted.to_csv(path, index=False)
                     clear_market_data_cache(); TradeEngine.load_market_data.cache_clear()
                     key = 'breakout_lookback_bars' if strategy=='pulse' else 'long_ema_16_period'
                     grid=self.root/f'{strategy}_grid.json'; grid.write_text(json.dumps({key:[14,20]}))

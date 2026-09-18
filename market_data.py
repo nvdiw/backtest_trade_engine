@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -204,16 +205,8 @@ def _load_market_window(
     if frame.empty:
         raise ValueError("the selected start/end range contains no candles")
 
-    open_time_values = frame["Open time"].astype(str).tolist()
-    close_timestamps = (
-        pd.to_datetime(frame["Close time"], utc=True, format="mixed", errors="raise")
-        + pd.Timedelta(milliseconds=1)
-    )
-    # NumPy formats the same microsecond-resolution UTC strings in bulk;
-    # Python strftime per candle is costly for multi-year minute histories.
-    close_time_values = np.char.replace(np.datetime_as_string(
-        close_timestamps.dt.tz_localize(None).to_numpy(dtype='datetime64[us]'),
-        unit='us'), 'T', ' ').tolist()
+    close_timestamps = pd.to_datetime(
+        frame["Close time"], utc=True, format="mixed", errors="raise")
     open_time_ns = np.asarray(
         pd.to_datetime(
             frame["Open time"], utc=True, format="mixed", errors="raise"
@@ -223,8 +216,29 @@ def _load_market_window(
     expected_close = open_time_ns + _timeframe_delta(timeframe).value
     # asi8 uses the array's native unit (microseconds with pandas 3), so
     # normalize both sides before comparing against a nanosecond interval.
-    if not np.array_equal(close_timestamps.dt.as_unit('ns').array.asi8, expected_close):
-        raise ValueError('Close time must equal Open time + timeframe - 1 millisecond (inclusive CSV convention)')
+    close_ns = close_timestamps.dt.as_unit('ns').array.asi8
+    invalid = (close_ns <= open_time_ns) | (close_ns >= expected_close)
+    if invalid.any():
+        row = int(np.flatnonzero(invalid)[0])
+        raise ValueError(
+            f'Close time must be after Open time and before Open time + timeframe '
+            f'({timeframe}); CSV row {data_start + row + 2} in {path_key}: '
+            f'{frame["Open time"].iloc[row]!r} -> {frame["Close time"].iloc[row]!r}')
+    early = close_ns != expected_close - 1_000_000
+    if early.any():
+        row = int(np.flatnonzero(early)[0])
+        warnings.warn(
+            f'{int(early.sum())} nonstandard Close time value(s) in {path_key}; '
+            f'first at CSV row {data_start + row + 2} '
+            f'({frame["Open time"].iloc[row]} -> {frame["Close time"].iloc[row]}). '
+            f'Using Open time + {timeframe} as the completed-candle boundary. '
+            'OHLCV and data gaps are unchanged; review the source data.',
+            UserWarning, stacklevel=2)
+    # Interrupted historical candles can close early. Never make their OHLC
+    # available before the nominal boundary or extend a candle across a gap.
+    # NumPy bulk formatting avoids Python strftime per candle.
+    close_time_values = np.char.replace(np.datetime_as_string(
+        expected_close.astype('datetime64[ns]'), unit='us'), 'T', ' ').tolist()
     # Reporting and execution use the same normalized UTC timestamps.
     open_time_values = np.char.replace(np.datetime_as_string(
         open_time_ns.astype('datetime64[ns]'), unit='us'), 'T', ' ').tolist()

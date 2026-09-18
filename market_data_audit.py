@@ -52,6 +52,7 @@ DEFAULT_ISSUE_POLICIES: Mapping[str, str] = {
     # remain visible, but are warnings unless a campaign elects to reject them.
     "time_gaps": "warn",
     "zero_volume": "warn",
+    "nonstandard_close_time": "warn",
 }
 
 _VALID_ACTIONS = frozenset(("fail", "warn", "ignore"))
@@ -428,7 +429,8 @@ def _audit_timestamps(
     close_times = parsed.get(config.close_time_column)
     if open_times is not None and close_times is not None:
         valid_pair = open_times.notna() & close_times.notna()
-        invalid_range = valid_pair & (close_times <= open_times)
+        boundary = open_times + config.interval
+        invalid_range = valid_pair & ((close_times <= open_times) | (close_times >= boundary))
         bad_rows = frame.index[invalid_range].tolist()
         if bad_rows:
             _append_issue(
@@ -436,13 +438,24 @@ def _audit_timestamps(
                 config,
                 "invalid_candle_time_range",
                 len(bad_rows),
-                "Candle close time is not later than its open time.",
+                "Candle close time must be after open time and before the next timeframe boundary.",
                 examples=_row_examples(
                     frame,
                     bad_rows,
                     (config.open_time_column, config.close_time_column),
                     config.max_examples,
                 ),
+            )
+        nonstandard = valid_pair & ~invalid_range & (
+            close_times != boundary - pd.Timedelta(milliseconds=1))
+        rows = frame.index[nonstandard].tolist()
+        if rows:
+            _append_issue(
+                report, config, "nonstandard_close_time", len(rows),
+                "Close time is inside its candle but differs from the inclusive millisecond convention; "
+                "the shared loader uses the nominal completed-candle boundary without changing OHLCV.",
+                examples=_row_examples(frame, rows,
+                    (config.open_time_column, config.close_time_column), config.max_examples),
             )
 
 
