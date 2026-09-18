@@ -540,3 +540,5 @@ Git tracks source code, tests, documentation and parameter grids. Generated file
 Pulse intraday research: [Persian guide, editable presets and measured results](docs/PULSE_INTRADAY_V2_FA.md).
 
 Timeframe accuracy and unified backtests: [Persian guide](docs/TIMEFRAME_ACCURACY_FA.md).
+
+Pulse 5m signals / 1m execution experiment: [rules, commands and failed validation results](docs/PULSE_MULTIFRAME_RESEARCH_FA.md).

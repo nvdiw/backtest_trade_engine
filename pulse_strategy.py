@@ -38,6 +38,9 @@ MINUTE_NS = 60_000_000_000
 
 def required_indicator_warmup(config):
     cfg = config if isinstance(config,PulseConfig) else build_strategy_config(config)
+    if cfg.signal_timeframe_minutes:
+        return (max(cfg.signal_ema_period, side_value(cfg,'long',SIGNAL_KEYS[0]),
+                    side_value(cfg,'short',SIGNAL_KEYS[0]),20)+1)*cfg.signal_timeframe_minutes
     return max(side_value(cfg,'long',SIGNAL_KEYS[0]),side_value(cfg,'short',SIGNAL_KEYS[0]),20,
                80 if any(side_value(cfg, side, 'max_atr_expansion') for side in ('long', 'short')) else 0,
                side_value(cfg,'long','trend_ma_bars'),side_value(cfg,'short','trend_ma_bars')) + 1
@@ -65,6 +68,8 @@ def _prepare(market,cfg,now,interval_ns=MINUTE_NS):
            side_value(cfg,'long','breakout_channel_wick_weight'),side_value(cfg,'short','breakout_channel_wick_weight'),
            side_value(cfg,'long',SIGNAL_KEYS[0]),side_value(cfg,'short',SIGNAL_KEYS[0]),
            side_value(cfg,'long','trend_ma_bars'),side_value(cfg,'short','trend_ma_bars'))
+    if cfg.signal_timeframe_minutes:
+        key += (cfg.signal_timeframe_minutes, cfg.signal_ema_period)
     if key not in _FEATURE_CACHE:
         if (np.diff(ns) <= 0).any() or (np.diff(ns) % interval_ns != 0).any():
             raise ValueError('Pulse requires increasing timestamps aligned to the selected timeframe')
@@ -77,10 +82,14 @@ def _prepare(market,cfg,now,interval_ns=MINUTE_NS):
         volume = market['history_volume_prices'][:length]
         if not np.isfinite(volume).all() or (volume < 0).any():
             raise ValueError('Pulse requires finite nonnegative volume')
-        _FEATURE_CACHE[key] = (*rolling_features(high,low,close,ns,key[-4],key[-3],interval_ns,key[-6],key[-5]),
-                              quality_features(close,volume,ns,key[-2],key[-1],interval_ns))
-        _FEATURE_CACHE[key][4]['atr_expansion'] = atr_expansion(_FEATURE_CACHE[key][2], ns, interval_ns)
-        if len(_FEATURE_CACHE) > 8:
+        if cfg.signal_timeframe_minutes:
+            from pulse_multiframe import signal_features
+            _FEATURE_CACHE[key] = signal_features(prices, ns, interval_ns, cfg)
+        else:
+            _FEATURE_CACHE[key] = (*rolling_features(high,low,close,ns,key[-4],key[-3],interval_ns,key[-6],key[-5]),
+                                  quality_features(close,volume,ns,key[-2],key[-1],interval_ns))
+            _FEATURE_CACHE[key][4]['atr_expansion'] = atr_expansion(_FEATURE_CACHE[key][2], ns, interval_ns)
+        while len(_FEATURE_CACHE) > (2 if cfg.signal_timeframe_minutes else 8):
             _FEATURE_CACHE.popitem(last=False)
     _FEATURE_CACHE.move_to_end(key)
     return prices,ns,_FEATURE_CACHE[key],offset
@@ -104,10 +113,18 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
     interval = source.interval()
     interval_ns = interval.value
     label = timeframe_label(interval)
+    if cfg.signal_timeframe_minutes:
+        signal_ns = cfg.signal_timeframe_minutes * MINUTE_NS
+        if interval_ns < MINUTE_NS or signal_ns <= interval_ns or signal_ns % interval_ns:
+            raise ValueError('Signal timeframe must be a whole multiple of execution timeframe and strictly larger (execution >= 1 minute)')
     if end == 'latest':
         end = source.coverage()['end_exclusive']
+    # A recursively seeded EMA must see the same prefix for optimizer and
+    # replay, regardless of candidate period or a larger optimizer warmup.
+    warmup = (source.resolve_index(start) if cfg.signal_timeframe_minutes else
+              max(required_indicator_warmup(cfg),int(indicator_warmup_candles or 0))) if use_indicator_warmup else 0
     market = TradeEngine.load_market_data(start,end,
-        warmup_candles=max(required_indicator_warmup(cfg),int(indicator_warmup_candles or 0)) if use_indicator_warmup else 0,
+        warmup_candles=warmup,
         data_file=selected,timeframe=label)
     now = pd.Timestamp.now(tz='UTC') if now is None else pd.Timestamp(now)
     now = now.tz_localize('UTC') if now.tzinfo is None else now.tz_convert('UTC')
@@ -213,7 +230,13 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                 exit_position(i,opens[i],stop_reason,times[i])
                 exited = True
         if pending and pending['kind'] == 'exit' and position:
-            exit_position(i,opens[i],pending.get('reason', 'time_exit'),times[i],pending.get('chart_context'))
+            reference, reason = opens[i], pending.get('reason', 'time_exit')
+            if cfg.signal_timeframe_minutes:
+                direction = 1 if position.side == 'long' else -1
+                target_price = position.entry_price + direction * initial_risk * side_settings[position.side]['take_profit_r']
+                if direction * (reference-target_price) >= 0:
+                    reference, reason = target_price, 'fixed_target_exit'
+            exit_position(i,reference,reason,times[i],pending.get('chart_context'))
             exited = True
         elif pending and pending['kind'] == 'entry' and position is None:
             daily.observe(account.balance)
@@ -224,6 +247,12 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             if daily_rejection:
                 diagnostics[daily_rejection] += 1
                 emit('entry_rejected', i, side=side, reason=daily_rejection)
+                pending = None
+            elif (cfg.signal_timeframe_minutes and side_settings[side]['min_reward_cost_ratio']
+                  and pending['distance'] * side_settings[side]['take_profit_r'] <
+                      side_settings[side]['min_reward_cost_ratio'] * opens[i] * 2 * (cfg.fee_rate + cfg.slippage_rate)):
+                diagnostics['entry_reward_cost_filter'] += 1
+                emit('entry_rejected', i, side=side, reason='entry_reward_cost_filter')
                 pending = None
             elif gap_limit and adverse_gap > gap_limit * pending['atr']:
                 diagnostics['entry_gap_filter'] += 1
@@ -272,6 +301,15 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             if reference is not None:
                 exit_position(i,reference,stop_reason,closes_at[i])
                 exited = True
+            elif cfg.signal_timeframe_minutes:
+                direction = 1 if position.side == 'long' else -1
+                target_price = position.entry_price + direction * initial_risk * side_settings[position.side]['take_profit_r']
+                touched = high[i] >= target_price if direction == 1 else low[i] <= target_price
+                if touched:
+                    # Pessimistic same-candle ordering: stop was checked first.
+                    # Cap favorable gaps at the target; modeled costs still apply.
+                    exit_position(i,target_price,'fixed_target_exit',closes_at[i])
+                    exited = True
         equity = account.balance + (engine.position_equity(position,close[i]) - engine.accrued_position_costs(position,closes_at[i]) if position else 0)
         engine.update_account_drawdown(account,equity)
         daily_exit = daily.observe(equity)
@@ -340,7 +378,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             if trend_exit_bars and trend_exit_count >= trend_exit_bars:
                 pending = {'kind': 'exit', 'reason': 'trend_reversal_exit'}
                 emit('trend_exit_signal', i, side=position.side, confirmation_bars=trend_exit_count)
-            elif target and gain >= initial_risk * target:
+            elif target and not cfg.signal_timeframe_minutes and gain >= initial_risk * target:
                 pending = {'kind': 'exit', 'reason': 'take_profit_exit'}
                 emit('take_profit_signal', i, side=position.side, gain_r=float(gain / initial_risk), target_r=target)
             elif giveback and best_close_gain >= initial_risk * protect_at and best_close_gain - gain >= initial_risk * giveback:
@@ -356,7 +394,8 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                 pending = {'kind': 'exit', 'reason': 'stagnation_exit'}
                 emit('stagnation_signal', i, side=position.side,
                      best_progress_r=float(best_close_gain / initial_risk), held_bars=held_bars)
-            elif held_bars >= side_settings[position.side]['max_hold_bars']:
+            elif ((cfg.max_hold_minutes and ns[i]+interval_ns-ns[position.entry_index] >= cfg.max_hold_minutes*MINUTE_NS)
+                  or (not cfg.max_hold_minutes and held_bars >= side_settings[position.side]['max_hold_bars'])):
                 pending = {'kind':'exit'}
                 emit('time_signal',i,side=position.side)
             if render_chart and pending:
@@ -390,7 +429,11 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
         else:
             side = 'long' if long_raw else 'short' if short_raw else None
         if side and (armed[side] or retest_setup) and getattr(cfg,f'enable_{side}'):
-            rejection = daily.entry_block() or ('cooldown' if i < next_signal_index[side] else
+            direction = 1 if side == 'long' else -1
+            trend_rejection = (cfg.signal_timeframe_minutes and
+                (direction*(close[i]-quality[side+'_trend'][i]) <= 0 or
+                 direction*(quality[side+'_trend'][i]-quality[side+'_trend_previous'][i]) <= 0))
+            rejection = daily.entry_block() or ('signal_ema_filter' if trend_rejection else None) or ('cooldown' if i < next_signal_index[side] else
                          entry_filter_reason(cfg,side,i,close,high,low,upper,lower,atr,quality,opens=opens,settings=side_settings[side],boundary_override=retest_boundary))
             if rejection:
                 confirmations[side] = 0
@@ -419,7 +462,9 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             retest_setup = None
             if render_chart:
                 cost = close[i]*2*(cfg.fee_rate+cfg.slippage_rate)
-                pending['chart_signal'] = {**pending, 'signal_time':str(times[i]), 'confirmed_at':str(closes_at[i]),
+                signal_time = (str(pd.Timestamp(ns[i]+interval_ns-cfg.signal_timeframe_minutes*MINUTE_NS))
+                               if cfg.signal_timeframe_minutes else str(times[i]))
+                pending['chart_signal'] = {**pending, 'signal_time':signal_time, 'confirmed_at':str(closes_at[i]),
                     'efficiency':float(quality['efficiency'][i]),
                     'relative_volume':float(quality['relative_volume'][i]),
                     'trend':float(quality[side+'_trend'][i]),
@@ -440,6 +485,9 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
         monthly_return_months=monthly_return_months,
         report_metadata={'Name':DISPLAY_NAME, **{k:v for k,v in asdict(cfg).items() if v is not None}},
         extra_metrics={'strategy_name':DISPLAY_NAME,'timeframe':label,
+            'signal_timeframe':f'{cfg.signal_timeframe_minutes}m' if cfg.signal_timeframe_minutes else label,
+            'signal_model':'closed_htf_breakout_ema' if cfg.signal_timeframe_minutes else 'legacy_breakout',
+            'target_execution':'intrabar_stop_first_target_capped' if cfg.signal_timeframe_minutes else 'close_confirmed_next_open',
             'terminal_accounting':'mark_to_market_no_synthetic_exit',
             'funding_model':'fixed_charge_proxy_not_historical' if cfg.funding_rate_per_8h else 'excluded_no_historical_funding',
             'diagnostics':dict(diagnostics),
@@ -463,7 +511,8 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                 chart_state=chart_state, account=account, result=result,
                 price_overlays={'Upper channel': np.where(ready, upper, np.nan),
                                 'Lower channel': np.where(ready, lower, np.nan), 'Active stop': stop_line},
-                oscillator_values=np.where(ready, atr, np.nan), oscillator_label='ATR20 SMA',
+                oscillator_values=np.where(ready, atr, np.nan),
+                oscillator_label=f'ATR20 SMA ({cfg.signal_timeframe_minutes}m signal)' if cfg.signal_timeframe_minutes else 'ATR20 SMA',
                 title=DISPLAY_NAME, show=show_chart, save_path=chart_file, max_candles=plot_max_candles)
     return result
 

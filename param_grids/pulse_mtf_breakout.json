@@ -1,0 +1,36 @@
+{
+  "breakout_lookback_bars": [
+    10,
+    20,
+    30
+  ],
+  "signal_ema_period": [
+    30,
+    50,
+    80
+  ],
+  "stop_atr_mult": [
+    1.5,
+    2,
+    2.5
+  ],
+  "take_profit_r": [
+    1.5,
+    2,
+    3
+  ],
+  "max_hold_minutes": [
+    60,
+    120,
+    180
+  ],
+  "min_reward_cost_ratio": [
+    3,
+    4,
+    5
+  ],
+  "leverage": [
+    5,
+    10
+  ]
+}

@@ -14,6 +14,9 @@ AUTO_DATE_DEFAULTS = {
 
 @dataclass(frozen=True)
 class PulseConfig:
+    signal_timeframe_minutes: int = 0  # 0 preserves the original single-timeframe strategy.
+    signal_ema_period: int = 50
+    max_hold_minutes: int = 0  # Wall-clock limit; 0 uses the legacy candle limit.
     breakout_lookback_bars: int = 30
     stop_atr_mult: float = 2.0
     max_hold_bars: int = 30
@@ -203,6 +206,7 @@ FULL_PARAM_GRID = {f'{side}_{key}': list(values)
                    for side in ('long', 'short') for key, values in SHARED_PARAM_GRID.items()}
 FULL_PARAM_GRID.update(enable_long=[True], enable_short=[True])
 PARAMETER_PROFILES = {
+    'mtf_breakout': json.loads((Path(__file__).parent / 'param_grids/pulse_mtf_breakout.json').read_text(encoding='utf-8')),
     'intraday': json.loads((Path(__file__).parent / 'param_grids/pulse_intraday.json').read_text(encoding='utf-8')),
     'quality': json.loads((Path(__file__).parent / 'param_grids/pulse_quality_1m.json').read_text(encoding='utf-8')),
     'focused': FOCUSED_PARAM_GRID,
@@ -267,6 +271,23 @@ def build_strategy_config(tune=None):
                 raise ValueError(f'{key} must be finite and use the declared type')
             values[key] = int(number) if isinstance(default,int) else number
     cfg = PulseConfig(**values)
+    if cfg.signal_timeframe_minutes < 0 or cfg.signal_ema_period < 2 or cfg.max_hold_minutes < 0:
+        raise ValueError('Invalid signal timeframe, EMA period or holding minutes')
+    if cfg.signal_timeframe_minutes:
+        # Keep the experimental hypothesis small and explicit. These legacy
+        # filters/exits are not silently applied on the wrong candle clock.
+        disabled = ('breakout_buffer_atr','trend_ma_bars','min_efficiency_ratio','min_volume_ratio',
+                    'min_atr_cost_ratio','max_signal_range_atr','trailing_stop_atr_mult','cooldown_bars',
+                    'entry_score_min','failed_breakout_bars','breakeven_activation_r','max_atr_expansion',
+                    'stagnation_exit_bars','min_close_location','min_body_ratio','max_breakout_distance_atr',
+                    'profit_giveback_r','entry_retest_bars','trend_exit_confirm_bars','loss_cooldown_bars')
+        for side in ('long','short'):
+            if any(side_value(cfg,side,key) != 0 for key in disabled):
+                raise ValueError('Multi-timeframe Pulse requires legacy optional filters/exits disabled; use pulse_mtf_breakout.json')
+            if (side_value(cfg,side,'entry_confirmation_bars') != 1
+                    or side_value(cfg,side,'breakout_channel_wick_weight') != 1
+                    or side_value(cfg,side,'take_profit_r') <= 0 or cfg.max_hold_minutes <= 0):
+                raise ValueError('Multi-timeframe Pulse requires one confirmation, wick channels, positive target R and max_hold_minutes')
     if (not 0 <= cfg.daily_loss_limit_percent < 100 or cfg.daily_profit_target_percent < 0
             or cfg.max_entries_per_day < 0 or cfg.activity_min_entries_per_day < 0
             or cfg.activity_max_entries_per_day < cfg.activity_min_entries_per_day):
@@ -324,7 +345,7 @@ def is_valid_candidate(params):
         return False
 
 def validate_parameter_grid(grid):
-    allowed = {'enable_long', 'enable_short'} | set(SIGNAL_KEYS) | set(ENHANCEMENT_KEYS) | set(SIZING_KEYS) | {f'{side}_{key}' for side in ('long','short') for key in (*SIGNAL_KEYS, *ENHANCEMENT_KEYS, *SIZING_KEYS)}
+    allowed = {'enable_long', 'enable_short', 'signal_ema_period', 'max_hold_minutes'} | set(SIGNAL_KEYS) | set(ENHANCEMENT_KEYS) | set(SIZING_KEYS) | {f'{side}_{key}' for side in ('long','short') for key in (*SIGNAL_KEYS, *ENHANCEMENT_KEYS, *SIZING_KEYS)}
     defaults = asdict(PulseConfig())
     if set(grid) - set(defaults):
         raise ValueError('Unknown Pulse grid parameters: ' + ', '.join(sorted(set(grid) - set(defaults))))

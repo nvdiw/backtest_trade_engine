@@ -158,7 +158,7 @@ def _strategy_staged_phases(args):
     return tuple(phases)
 
 RESULT_COLUMNS = [
-    "strategy_name", "symbol", "timeframe", "backtest_start", "backtest_end_exclusive",
+    "strategy_name", "symbol", "timeframe", "signal_timeframe", "signal_model", "target_execution", "backtest_start", "backtest_end_exclusive",
     "daily_complete_days", "daily_target_close_ratio", "daily_positive_ratio",
     "daily_average_return_percent", "daily_median_return_percent",
     "daily_average_entries", "daily_activity_in_range_ratio",
