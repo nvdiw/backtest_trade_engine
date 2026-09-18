@@ -71,7 +71,7 @@ def _prepare(market,cfg,now,interval_ns=MINUTE_NS):
         if (not all(np.isfinite(x).all() and (x > 0).all() for x in prices) or
             (high < np.maximum(opens,close)).any() or (low > np.minimum(opens,close)).any() or (high < low).any()):
             raise ValueError('Invalid positive finite OHLC geometry')
-        close_ns = pd.to_datetime(market['history_close_times'][:length],utc=True).asi8
+        close_ns = pd.to_datetime(market['history_close_times'][:length],utc=True).as_unit('ns').asi8
         if not np.array_equal(close_ns,ns + interval_ns):
             raise ValueError('Close time must use the inclusive millisecond convention for the selected timeframe')
         volume = market['history_volume_prices'][:length]

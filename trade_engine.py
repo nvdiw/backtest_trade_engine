@@ -310,7 +310,7 @@ class TradeEngine:
             open_time_ns = np.asarray(
                 pd.to_datetime(
                     all_data["Open time"], utc=True, format="mixed", errors="raise"
-                ).asi8,
+                ).as_unit('ns').asi8,
                 dtype=np.int64,
             )
         except (TypeError, ValueError):

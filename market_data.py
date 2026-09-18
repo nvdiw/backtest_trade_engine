@@ -217,11 +217,13 @@ def _load_market_window(
     open_time_ns = np.asarray(
         pd.to_datetime(
             frame["Open time"], utc=True, format="mixed", errors="raise"
-        ).array.asi8,
+        ).dt.as_unit('ns').array.asi8,
         dtype=np.int64,
     )
     expected_close = open_time_ns + _timeframe_delta(timeframe).value
-    if not np.array_equal(close_timestamps.array.asi8, expected_close):
+    # asi8 uses the array's native unit (microseconds with pandas 3), so
+    # normalize both sides before comparing against a nanosecond interval.
+    if not np.array_equal(close_timestamps.dt.as_unit('ns').array.asi8, expected_close):
         raise ValueError('Close time must equal Open time + timeframe - 1 millisecond (inclusive CSV convention)')
     # Reporting and execution use the same normalized UTC timestamps.
     open_time_values = np.char.replace(np.datetime_as_string(
