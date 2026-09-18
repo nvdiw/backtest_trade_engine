@@ -51,10 +51,12 @@ def quality_features(close, volume, times_ns, trend_long, trend_short, interval_
         result[side + '_trend_previous'] = previous
     return result
 
-def entry_quality_score(side, i, close, high, low, upper, lower, atr, quality):
+def entry_quality_score(side, i, close, high, low, upper, lower, atr, quality, boundary_override=None):
     """0..100, four equal closed-bar confirmations; a heuristic, not a probability."""
     direction = 1 if side == 'long' else -1
     boundary = upper[i] if side == 'long' else lower[i]
+    if boundary_override is not None:
+        boundary = boundary_override
     span = high[i] - low[i]
     location = ((close[i] - low[i]) if side == 'long' else (high[i] - close[i])) / span if span > 0 else 0.
     strength = direction * (close[i] - boundary) / atr[i] if atr[i] > 0 else 0.
@@ -64,11 +66,13 @@ def entry_quality_score(side, i, close, high, low, upper, lower, atr, quality):
         return 0.
     return float(np.clip(components, 0., 1.).sum() * 25.)
 
-def entry_filter_reason(cfg, side, i, close, high, low, upper, lower, atr, quality, opens=None, settings=None):
+def entry_filter_reason(cfg, side, i, close, high, low, upper, lower, atr, quality, opens=None, settings=None, boundary_override=None):
     """Return one explainable rejection, using information available at signal close."""
     setting = settings.__getitem__ if settings is not None else lambda key: side_value(cfg, side, key)
     direction = 1 if side == 'long' else -1
     boundary = upper[i] if side == 'long' else lower[i]
+    if boundary_override is not None:
+        boundary = boundary_override
     if direction * (close[i] - boundary) <= setting('breakout_buffer_atr') * atr[i]:
         return 'breakout_buffer'
     distance_limit = setting('max_breakout_distance_atr')
@@ -90,11 +94,17 @@ def entry_filter_reason(cfg, side, i, close, high, low, upper, lower, atr, quali
         if setting(key) and (not np.isfinite(quality[feature][i]) or quality[feature][i] < setting(key)):
             return key
     estimated_cost = close[i] * 2 * (cfg.fee_rate + cfg.slippage_rate)
+    reward_ratio = setting('min_reward_cost_ratio')
+    if reward_ratio:
+        target = setting('take_profit_r')
+        projected_reward = target * setting('stop_atr_mult') * atr[i]
+        if not target or projected_reward < reward_ratio * estimated_cost:
+            return 'reward_cost_filter'
     if atr[i] < setting('min_atr_cost_ratio') * estimated_cost:
         return 'cost_filter'
     if setting('max_signal_range_atr') and high[i] - low[i] > setting('max_signal_range_atr') * atr[i]:
         return 'signal_spike_filter'
-    if setting('entry_score_min') and entry_quality_score(side, i, close, high, low, upper, lower, atr, quality) < setting('entry_score_min'):
+    if setting('entry_score_min') and entry_quality_score(side, i, close, high, low, upper, lower, atr, quality, boundary_override) < setting('entry_score_min'):
         return 'entry_score_filter'
     expansion_limit = setting('max_atr_expansion')
     if expansion_limit and (not np.isfinite(quality['atr_expansion'][i]) or quality['atr_expansion'][i] > expansion_limit):

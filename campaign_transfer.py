@@ -25,7 +25,8 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
         raise ValueError('Seed campaign belongs to another strategy')
     if previous.get('timeframe') != config.get('timeframe'):
         raise ValueError('Seed campaign timeframe differs from the new campaign')
-    if Path(previous.get('data_file', '')).resolve() != Path(config.get('data_file', '')).resolve():
+    market_path = lambda value: Path(value).resolve() if value else None
+    if market_path(previous.get('data_file')) != market_path(config.get('data_file')):
         raise ValueError('Seed campaign market/data file differs from the new campaign')
     hall = read_json(source / 'hall_of_fame.json', [])
     cache = read_json(source / 'surrogate_history_cache.json.gz', {})
@@ -64,18 +65,27 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
     sample = [ordered[round(i * (len(ordered)-1) / max(1, sample_count-1))]
               for i in range(sample_count)] if ordered else []
     proposals, seen = [], set()
+    previous_grid = previous.get('parameter_grid', {})
+    def old_options(key):
+        if key in previous_grid:
+            return previous_grid[key]
+        return previous_grid.get(key.split('_', 1)[1], ()) if key.startswith(('long_', 'short_')) else ()
+    new_keys = [key for key, values in grid.items() if len(values) > 1 and previous_grid
+                and len(old_options(key)) <= 1]
+    defaults = adapter.default_values(config.get('base_tune', {})) if hasattr(adapter, 'default_values') else {}
     random.Random(0).shuffle(sample)
     candidates = [record for pair in zip_longest(hall[:limit // 2], sample) for record in pair if record is not None]
     for record in candidates:
         original = {**previous.get('base_tune', {}), **(record.get('effective_params') or record.get('params', {}))}
         params = {}
         for key, values in grid.items():
-            value = original.get(key)
+            value = original.get(key, defaults.get(key))
             if value is None and key.startswith(('long_', 'short_')):
                 value = original.get(key.split('_', 1)[1])
             if value in values:
                 params[key] = value
-            elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            elif (isinstance(value, (int, float)) and not isinstance(value, bool)
+                  and all(isinstance(item, (int, float)) and not isinstance(item, bool) for item in values)):
                 params[key] = min(values, key=lambda candidate: abs(candidate-value))
             else:
                 params[key] = values[0]
@@ -83,6 +93,22 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
         if signature not in seen and adapter.validate_candidate({**config.get('base_tune', {}), **params}):
             seen.add(signature)
             proposals.append(params)
+    # Retain old configurations, but give newly unlocked dimensions explicit
+    # trials rather than mapping every transferred candidate to one default.
+    if new_keys and proposals:
+        anchors = list(proposals)
+        rng = random.Random(0)
+        options = {key: rng.sample(list(grid[key]), len(grid[key])) for key in new_keys}
+        variants = []
+        for index in range(max(0, limit - len(anchors))):
+            params = dict(anchors[index % len(anchors)])
+            for key in new_keys:
+                params[key] = options[key][index % len(options[key])]
+            signature = tuple(params.values())
+            if signature not in seen and adapter.validate_candidate({**config.get('base_tune', {}), **params}):
+                seen.add(signature)
+                variants.append(params)
+        proposals = [record for pair in zip_longest(anchors, variants) for record in pair if record is not None][:limit]
     old_fp = read_json(source / 'research_manifest.json', {}).get('fingerprints', {})
     same_fingerprints = all(fingerprints.get(key) and fingerprints[key] == old_fp.get(key)
                             for key in ('data_sha256', 'code_sha256'))
@@ -93,6 +119,7 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
                    history_through_cycle=cache.get('latest_cycle'),
                    source_hall_candidates=len(hall), source_history_samples=len(history),
                    proposal_count=len(proposals), training_samples=len(usable_history) if compatible else 0,
+                   newly_unlocked_parameters=new_keys,
                    mode='compatible_history' if compatible else 'retest_proposals',
                    explanation='Old scores are never copied into the new Hall of Fame; proposals run through the new funnel.')
     return dict(summary=summary, proposals=proposals, history=usable_history if compatible else [],

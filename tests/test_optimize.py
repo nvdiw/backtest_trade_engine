@@ -333,13 +333,15 @@ class OptimizerSearchTests(unittest.TestCase):
     def test_help_explains_modes_and_includes_runnable_examples(self):
         help_text = build_parser().format_help()
 
-        self.assertIn("Choose one search path:", help_text)
+        self.assertIn("START HERE", help_text)
         self.assertIn("search mode and parameter scope:", help_text)
         self.assertIn("standard search ranges and robustness:", help_text)
         self.assertIn("auto campaign (used only with --auto):", help_text)
-        self.assertIn("recommended examples:", help_text)
-        self.assertIn("--validation-start 2024-01-01", help_text)
-        self.assertIn("--auto --auto-cycles 2", help_text)
+        self.assertIn("EVERYDAY RECIPES", help_text)
+        self.assertIn("--mode smart --profile focused --tests 500", help_text)
+        self.assertIn("--auto-block-search --cycles 12", help_text)
+        self.assertIn("python optimize.py audit", help_text)
+        self.assertIn("python optimize.py evolve", help_text)
         self.assertIn("--resume", help_text)
 
     def test_planning_and_output_options_are_available(self):

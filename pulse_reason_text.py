@@ -21,9 +21,11 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
     def floor(label, value, minimum):
         return f'{label}: {number(value)} >= {number(minimum)} (passed)' if minimum else f'{label}: {number(value)} (filter disabled)'
     lines = [f'PULSE {side.upper()} ENTRY - channel breakout',
+             f"Entry mode: {signal.get('entry_mode', 'breakout')}; retest wait limit: {setting('entry_retest_bars')} bars",
              f"Signal candle: {signal['signal_time']} | bar {signal['signal_bar']}",
              f"Confirmed at: {signal['confirmed_at']} (candle close boundary)",
              'Signal confirmed at candle close; filled at the next candle open.',
+             f"Required consecutive qualifying breakout closes: {setting('entry_confirmation_bars')}",
              f"Channel wick weight: {number(setting('breakout_channel_wick_weight'))} (0=close, 1=extreme)",
              f"Channel lookback: {setting('breakout_lookback_bars')} bars",
              f"Signal close: {number(signal['signal_close'])} | boundary: {number(boundary)}",
@@ -67,6 +69,9 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
 
 
 EXIT_DESCRIPTIONS = {
+    'trend_reversal_exit': 'Consecutive closes lost the configured trend MA; exit at next open.',
+    'daily_loss_exit': 'Daily marked-to-market loss budget crossed; exit at next open and pause entries until next UTC day.',
+    'daily_target_exit': 'Daily target touched at a close; optional target lock exits at next open and pauses entries. Final return can differ.',
     'take_profit_exit': 'Profit target confirmed at the prior close; exit at next open, subject to gaps and costs.',
     'profit_giveback_exit': 'Close-price profit retraced after protection activation; exit at next open.',
     'stop_exit': 'Initial protective stop reached; gaps can fill beyond the stop.',

@@ -70,6 +70,15 @@ class ReportingAccuracyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize_monthly(frame)
 
+    def test_monthly_mixed_timestamp_precision_keeps_stop_and_next_open_exits(self):
+        frame = pd.DataFrame([
+            dict(type='LONG', profit=10, open_time='2025-01-01 00:00:00', close_time='2025-01-02 00:00:00'),
+            dict(type='SHORT', profit=-2, open_time='2025-01-01 00:00:00.000000', close_time='2025-01-02 00:01:00.000000'),
+        ])
+        result = summarize_monthly(frame).iloc[0]
+        self.assertEqual(result.total_trades, 2)
+        self.assertEqual(result.monthly_profit, 8)
+
     def test_campaign_prefers_plain_csv_and_rebuild_removes_stale_stages(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); stage=root/'cycles/cycle_000001';stage.mkdir(parents=True)

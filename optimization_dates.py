@@ -1,6 +1,16 @@
 """Timeframe-owned defaults for new automatic campaigns only."""
 
 
+def apply_activity_defaults(args, arguments, strategy_identifier):
+    """Resolve activity gates after data inference, never from CLI spelling."""
+    if not args.auto or args.resume or getattr(args, '_resume_state', None):
+        return
+    if any(item.split('=', 1)[0] == '--auto-min-trades-per-day' for item in arguments):
+        return
+    if strategy_identifier == 'pulse_strategy:pulse_strategy':
+        args.auto_min_trades_per_day = 10.0 if args._detected_timeframe == '1m' else 0.0
+
+
 def apply_timeframe_defaults(args, arguments):
     if args.date_policy != 'auto' or getattr(args, '_resume_state', None):
         return

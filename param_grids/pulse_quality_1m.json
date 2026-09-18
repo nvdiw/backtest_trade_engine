@@ -410,5 +410,83 @@
     0.5,
     1.0,
     1.5
+  ],
+  "long_entry_confirmation_bars": [
+    1,
+    2,
+    3
+  ],
+  "long_trend_exit_confirm_bars": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "long_loss_cooldown_bars": [
+    0,
+    5,
+    15,
+    30
+  ],
+  "long_min_reward_cost_ratio": [
+    0.0,
+    1.5,
+    2.0,
+    3.0
+  ],
+  "short_entry_confirmation_bars": [
+    1,
+    2,
+    3
+  ],
+  "short_trend_exit_confirm_bars": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "short_loss_cooldown_bars": [
+    0,
+    5,
+    15,
+    30
+  ],
+  "short_min_reward_cost_ratio": [
+    0.0,
+    1.5,
+    2.0,
+    3.0
+  ],
+  "long_entry_retest_bars": [
+    0,
+    3,
+    6,
+    12
+  ],
+  "long_retest_tolerance_atr": [
+    0.1,
+    0.25,
+    0.5
+  ],
+  "long_retest_failure_atr": [
+    0.25,
+    0.5,
+    1.0
+  ],
+  "short_entry_retest_bars": [
+    0,
+    3,
+    6,
+    12
+  ],
+  "short_retest_tolerance_atr": [
+    0.1,
+    0.25,
+    0.5
+  ],
+  "short_retest_failure_atr": [
+    0.25,
+    0.5,
+    1.0
   ]
 }

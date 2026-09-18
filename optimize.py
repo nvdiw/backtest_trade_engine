@@ -157,8 +157,12 @@ def _strategy_staged_phases(args):
     return tuple(phases)
 
 RESULT_COLUMNS = [
+    "strategy_name", "symbol", "timeframe", "backtest_start", "backtest_end_exclusive",
+    "daily_complete_days", "daily_target_close_ratio", "daily_positive_ratio",
+    "daily_average_return_percent", "daily_median_return_percent",
+    "daily_average_entries", "daily_activity_in_range_ratio",
     *[f"{side}_{metric}" for side in ("long", "short") for metric in
-      ("filled_entries", "average_gross_exposure", "average_margin_fraction",
+      ("filled_entries", "average_gross_exposure", "average_margin_fraction", "average_entry_leverage", "maximum_entry_leverage",
        "sizing_risk_entries", "sizing_exposure_entries", "sizing_margin_entries", "sizing_cash_entries")],
     *MONTHLY_COLUMNS,
     "final_balance_static", "final_balance_dynamic", "final_balance",
@@ -271,7 +275,12 @@ def _profiles_from_args(args):
         profiles = load_grid_source(grid_source)
     else:
         profile_builder = getattr(adapter.module, 'optimizer_parameter_profiles', None)
-        profiles = (profile_builder(getattr(args, 'timeframe', None) or adapter.timeframe)
+        selected_timeframe = getattr(args, '_detected_timeframe', None)
+        if callable(profile_builder) and selected_timeframe is None:
+            source = adapter.market_data_source(getattr(args, 'data_file', None))
+            if source is not None:
+                selected_timeframe = source.coverage()['timeframe']
+        profiles = (profile_builder(selected_timeframe or getattr(args, 'timeframe', None) or adapter.timeframe)
                     if callable(profile_builder) else adapter.discovered_profiles())
         if not profiles:
             raise ValueError(
@@ -1370,6 +1379,8 @@ def _read_resume_records(path, grid, base_tune):
 
 
 def _load_base_tune(args):
+    if getattr(args, '_scope_base_tune', None) is not None:
+        return dict(args._scope_base_tune), 'direction-scoped baseline'
     if getattr(args, '_resume_base_tune', None) is not None:
         return dict(args._resume_base_tune), 'frozen campaign baseline'
     source = getattr(args, "base_source", "config")
@@ -1573,6 +1584,7 @@ def _auto_feature_configuration(args):
     """Settings for the version-2 search engine, stored outside legacy config."""
     return {
         "direction_focus": bool(getattr(args, 'auto_direction_focus', False)),
+        "block_search": bool(getattr(args, 'auto_block_search', False)),
         "learning_target": getattr(args, 'auto_learning_target', 'rank'),
         "minimum_trades_per_day": float(getattr(args, "auto_min_trades_per_day", 0.0)),
         "minimum_trades_policy": getattr(args, 'auto_trade_count_policy', 'fixed'),
@@ -1649,6 +1661,7 @@ def _restore_auto_resume_args(args, state):
 
     features = state.get("optimizer_features") or {}
     args.auto_direction_focus = features.get('direction_focus', False)
+    args.auto_block_search = features.get('block_search', False)
     feature_mapping = {
         "learning_target": "auto_learning_target",
         "advanced_min_candidates": "auto_advanced_min_candidates",
@@ -4081,6 +4094,8 @@ def run_auto_optimization(args, grid=None):
             grid, initial_tune, _adapter_from_args(args).identifier)
         if args.auto_direction_focus:
             grid, base_tune = expanded_grid, expanded_base
+    if getattr(args, 'auto_block_search', False):
+        args.auto_direction_focus = False
     keys = tuple(grid)
     resolved_end = _latest_market_end() if args.auto_end == "latest" else args.auto_end
     config = _auto_configuration(
@@ -4146,6 +4161,7 @@ def run_auto_optimization(args, grid=None):
             )
         saved_features = state.get("optimizer_features")
         if saved_features is not None:
+            saved_features.setdefault('block_search', False)
             saved_features.setdefault('direction_focus', False)
             saved_features.setdefault('learning_target', 'rank')
             saved_features.setdefault('minimum_trades_policy', 'fixed')
@@ -4249,6 +4265,9 @@ def run_auto_optimization(args, grid=None):
             "advanced_from_cycle": 1,
             "bootstrap": bootstrap,
         }
+        if focus_seed:
+            from campaign_search_space import lineage_state
+            state.update(lineage_state(focus_seed))
     if transfer:
         state['campaign_transfer'] = transfer['summary']
         if transfer['summary']['mode'] == 'compatible_history' and not resume_existing:
@@ -4430,6 +4449,16 @@ def run_auto_optimization(args, grid=None):
                 )
                 generator.seen.update(seen_cache)
                 focus_plan, focused = {}, []
+                block_plan = {}
+                if optimizer_features.get('block_search'):
+                    from optimizer_blocks import parameter_blocks, plan_block
+                    from directional_focus import generate_focused
+                    block_plan = plan_block(parameter_blocks(_adapter_from_args(args), grid),
+                                            state.get('block_search'))
+                    if block_plan:
+                        anchor = {**base_tune, **continuation_base, **generator.baseline}
+                        focused = generate_focused(generator, int(args.auto_tests * block_plan['fraction']),
+                                                   block_plan, anchor)
                 if optimizer_features.get('direction_focus'):
                     from directional_focus import plan_focus, generate_focused
                     focus_plan = plan_focus(eligible_parents or focus_seed.get('hall', []), grid,
@@ -4475,13 +4504,15 @@ def run_auto_optimization(args, grid=None):
                 imported = []
                 if transfer:
                     imported = [params for params in transfer.get('proposals', [])
-                                if _candidate_signature(params, keys) not in seen_cache][:max(1, args.auto_tests // 2)]
+                                if _candidate_signature(params, keys) not in seen_cache][:max(1, (args.auto_tests - len(focused)) // 2)]
                     chosen = {_candidate_signature(params, keys) for params in imported}
                     generated = (imported + [params for params in generated
                                  if _candidate_signature(params, keys) not in chosen])[:args.auto_tests]
                     surrogate_metadata['transferred_for_retest'] = len(imported)
                 if focused:
-                    generated = focused + generated[:args.auto_tests - len(focused)]
+                    focused_signatures = {_candidate_signature(params, keys) for params in focused}
+                    generated = focused + [params for params in generated
+                                           if _candidate_signature(params, keys) not in focused_signatures][:args.auto_tests - len(focused)]
                 seen_cache.update(
                     _candidate_signature(params, keys) for params in generated
                 )
@@ -4492,13 +4523,19 @@ def run_auto_optimization(args, grid=None):
                     }
                     for index, params in enumerate(generated, start=1)
                 ]
+                if block_plan:
+                    block_plan.update(candidate_ids=[row['candidate_id'] for row in discovery_pool[:len(focused)]],
+                                      actual_tests=len(focused), cycle=cycle)
+                    _write_json(cycle_dir / 'block_search.json', block_plan)
+                    print(f"Parameter group: {block_plan['group']} | {len(focused)} local tests | global exploration retained")
                 if focus_plan:
                     reference_id = f'c{cycle:06d}-{len(discovery_pool)+1:06d}'
                     discovery_pool.append({'candidate_id': reference_id,
                                            'params': {key: anchor[key] for key in keys}})
                     focus_plan['reference_candidate_id'] = reference_id
                 bind_selection_provenance(surrogate_metadata, selected_before_transfer, discovery_pool, keys, imported, focused,
-                                          focus_plan.get('reference_candidate_id'))
+                                          focus_plan.get('reference_candidate_id'),
+                                          focus_source='parameter_block' if block_plan else 'direction_focus')
                 if focus_plan:
                     focus_plan.update(cycle=cycle, requested_tests=int(args.auto_tests * focus_plan['fraction']),
                         actual_tests=len(focused), total_tests=len(discovery_pool),
@@ -4779,6 +4816,12 @@ def run_auto_optimization(args, grid=None):
                     return hall[0] if hall else None
 
             finalists = _combine_auto_stage_records(stage_results, average_ties=optimizer_features.get('direction_focus', False))
+            block_path = cycle_dir / 'block_search.json'
+            if block_path.is_file():
+                from optimizer_blocks import update_block
+                state['block_search'] = update_block(_load_json(block_path), stage_results.get('final', []), cycle)
+                _write_json(block_path, state['block_search'])
+                _write_json(output_dir / 'block_search.json', state['block_search'])
             focus_path = cycle_dir / 'direction_focus.json'
             if focus_path.is_file():
                 from directional_focus import focus_outcomes, guard_finalists
@@ -4835,6 +4878,7 @@ def run_auto_optimization(args, grid=None):
                 "status": "running",
                 "updated_at": _timestamp_now(),
             })
+            state['local_cycles_completed'] = int(state['cycles_completed']) - int(state.get('inherited_cycles_completed', 0))
             _write_json(state_path, state)
             _write_auto_reports(
                 output_dir, hall, importance, state, keys,
@@ -7003,6 +7047,7 @@ def run_staged_optimization(args):
             _write_json(baseline_path, baseline)
 
         phase_args = argparse.Namespace(**vars(args))
+        phase_args.__dict__.pop('_scope_base_tune', None)
         phase_args.staged = False
         phase_args.profile = profile_name
         phase_args.output_dir = str(phase_dir)
@@ -7461,6 +7506,17 @@ def _main(argv=None):
     from optimize_commands import expand_arguments, report_command
     parser = build_parser()
     arguments = sys.argv[1:] if argv is None else list(argv)
+    if arguments and arguments[0] == 'backtest':
+        from optimizer_backtest import main as backtest_main
+        return backtest_main(arguments[1:])
+    if arguments and arguments[0] == 'audit':
+        from evaluate_params import main as audit_main
+        return audit_main(arguments[1:], integrated=True)
+    if arguments and arguments[0] == 'evolve':
+        from campaign_evolution import evolution_command
+        arguments = evolution_command(arguments[1:], parser)
+        if arguments is None:
+            return
     if arguments and arguments[0] == 'focus':
         from directional_focus_campaign import focus_command
         arguments = focus_command(arguments[1:], parser)
@@ -7483,8 +7539,6 @@ def _main(argv=None):
     if args.auto and not args.resume:
         module = _adapter_from_spec(args.strategy).module
         strategy_defaults = dict(getattr(module, 'OPTIMIZER_DEFAULTS', {}))
-        if getattr(module, 'IDENTIFIER', None) == 'pulse_strategy:pulse_strategy':
-            strategy_defaults['auto_min_trades_per_day'] = 10.0 if (args.timeframe or module.TIMEFRAME) == '1m' else 0.0
         if args.param_grid:
             # External grids define their own profiles; a strategy-owned name
             # such as Pulse's "quality" may not exist in the supplied file.
@@ -7533,6 +7587,9 @@ def _main(argv=None):
             f"unknown profile {args.profile!r}; available profiles: "
             + ", ".join(args._parameter_profiles)
         )
+    if args.resume and any(token.split('=', 1)[0] in ('--trade-side', '--optimize-side')
+                           for token in (sys.argv[1:] if argv is None else argv)):
+        raise SystemExit('Direction changes require a new campaign: use evolve SOURCE --trade-side/--optimize-side ...')
     explicit = lambda flag: any(a == flag or a.startswith(flag + '=') for a in arguments)
     _apply_strategy_date_defaults(args, args._strategy_adapter.module, arguments)
     workflow = 'research' if args.research else 'holdout' if args.sealed_holdout else 'optimize'
@@ -7543,6 +7600,16 @@ def _main(argv=None):
         args.base_params = str(output_path(identifier, 'optimize') / 'best_params.json')
     assert_strategy_path(args.output_dir, identifier)
     assert_strategy_path(args.base_params, identifier)
+    if not args.resume and (getattr(args, 'trade_side', None) or getattr(args, 'optimize_side', None)):
+        from optimizer_blocks import scope_search
+        tune, _ = _load_base_tune(args)
+        scoped = {}
+        for name, profile_grid in args._parameter_profiles.items():
+            scoped[name], scoped_base = scope_search(profile_grid, tune, args._strategy_adapter,
+                                                   args.trade_side, args.optimize_side)
+            if name == args.profile:
+                args._scope_base_tune = scoped_base
+        args._parameter_profiles = scoped
     if getattr(args, 'auto_direction_focus', False) and not args.resume:
         seed = _load_json(Path(args.output_dir) / 'direction_focus_seed.json', {})
         if seed:
@@ -7559,6 +7626,8 @@ def _main(argv=None):
         return
     try:
         _activate_strategy_market_data(args, args._strategy_adapter)
+        from optimization_dates import apply_activity_defaults
+        apply_activity_defaults(args, arguments, args._strategy_adapter.identifier)
         print(f'Performance: {args.performance} | workers: {args.workers} | timeframe: {getattr(args, "_detected_timeframe", "unknown")}')
         frozen_protocol = (
             _load_frozen_date_protocol(args.output_dir)
@@ -7944,6 +8013,9 @@ def _main(argv=None):
         key: value for key, value in vars(args).items() if not key.startswith("_")
     }
     resolved_cli_config["resolved_strategy"] = args._strategy_adapter.identifier
+    resolved_cli_config["timeframe"] = getattr(args, '_detected_timeframe', args.timeframe)
+    if getattr(args, '_market_data_source', None) is not None:
+        resolved_cli_config['data_file'] = str(args._market_data_source.data_file)
     resolved_cli_config["resolved_parameter_profiles"] = args._parameter_profiles
     campaign_config_path = Path(args.output_dir) / 'campaign_config.json'
     if not campaign_config_path.exists():

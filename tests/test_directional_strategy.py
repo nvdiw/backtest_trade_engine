@@ -59,7 +59,7 @@ class DirectionalStrategyTests(unittest.TestCase):
             path = Path(directory) / 'candles.csv'
             times = pd.date_range('2025-01-01', periods=1800, freq='15min')
             price = 100 + 8 * np.sin(np.arange(len(times)) / 18)
-            pd.DataFrame({'Open time': times, 'Close time': times + pd.Timedelta(minutes=15),
+            pd.DataFrame({'Open time': times, 'Close time': times + pd.Timedelta(minutes=15) - pd.Timedelta(milliseconds=1),
                           'Open': price, 'Close': price, 'High': price+1, 'Low': price-1,
                           'Volume': np.full(len(times), 100)}).to_csv(path, index=False)
             base = {'optimize': True, 'atr_filter': False, 'volume_filter': False,

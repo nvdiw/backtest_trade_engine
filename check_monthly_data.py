@@ -44,8 +44,10 @@ def summarize_monthly(df: pd.DataFrame) -> pd.DataFrame:
     df = df[~df['type'].astype(str).str.upper().str.startswith('SUMMARY')].copy()
 
     # parse close_time
-    df['close_time'] = pd.to_datetime(df['close_time'], errors='coerce')
-    df['open_time'] = pd.to_datetime(df['open_time'], errors='coerce')
+    # Next-open exits and protective stops can serialize the same ISO date
+    # with different fractional-second precision in one orders file.
+    df['close_time'] = pd.to_datetime(df['close_time'], format='mixed', errors='coerce')
+    df['open_time'] = pd.to_datetime(df['open_time'], format='mixed', errors='coerce')
     if df['close_time'].isna().any():
         raise ValueError('Cannot assign trades with missing or invalid close_time to a month')
 

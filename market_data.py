@@ -43,18 +43,17 @@ def _timeframe_delta(timeframe: str | None) -> pd.Timedelta | None:
     if text[-1:] in aliases and text[:-1].isdigit():
         text = text[:-1] + aliases[text[-1]]
     delta = pd.Timedelta(text)
-    if delta <= pd.Timedelta(0):
+    if pd.isna(delta) or delta <= pd.Timedelta(0):
         raise ValueError("TIMEFRAME must be a positive pandas-compatible interval")
     return delta
 
 
 @lru_cache(maxsize=16)
 def _open_times(path_key: str) -> pd.Series:
-    values = pd.read_csv(
-        path_key,
-        usecols=["Open time"],
-        parse_dates=["Open time"],
-    )["Open time"]
+    raw = pd.read_csv(path_key, usecols=["Open time"])["Open time"]
+    # One UTC convention for indexing, inference and the execution arrays.
+    # CSV rows can mix ISO strings with/without fractional seconds or offsets.
+    values = pd.to_datetime(raw, format='mixed', utc=True, errors='raise').dt.tz_localize(None)
     if values.empty:
         raise ValueError(f"market-data file contains no candles: {path_key}")
     if values.isna().any():
@@ -148,7 +147,7 @@ class MarketDataSource:
     def resolve_index(self, value: Any) -> int:
         if isinstance(value, (int, np.integer)):
             return int(value)
-        target = pd.to_datetime(value)
+        target = pd.to_datetime(value, utc=True).tz_localize(None)
         return int(self.open_times().searchsorted(target))
 
     def format_bound(self, value: Any) -> str:
@@ -160,7 +159,7 @@ class MarketDataSource:
             timestamp = times.iloc[-1] + self.interval()
         else:
             return str(value)
-        return timestamp.strftime("%Y-%m-%d %H:%M")
+        return timestamp.isoformat(sep=' ')
 
     def month_start_indices(self, start: int, end: int) -> list[int]:
         window = self.open_times().iloc[int(start):int(end)]
@@ -221,6 +220,12 @@ def _load_market_window(
         ).array.asi8,
         dtype=np.int64,
     )
+    expected_close = open_time_ns + _timeframe_delta(timeframe).value
+    if not np.array_equal(close_timestamps.array.asi8, expected_close):
+        raise ValueError('Close time must equal Open time + timeframe - 1 millisecond (inclusive CSV convention)')
+    # Reporting and execution use the same normalized UTC timestamps.
+    open_time_values = np.char.replace(np.datetime_as_string(
+        open_time_ns.astype('datetime64[ns]'), unit='us'), 'T', ' ').tolist()
     warmup_offset = start_index - data_start
     history = {
         "open_prices": frame["Open"].to_numpy(dtype=float),

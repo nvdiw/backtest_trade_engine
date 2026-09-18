@@ -93,6 +93,33 @@ class PulseConfig:
     long_profit_giveback_r: float | None = None
     short_profit_giveback_r: float | None = None
     atr_period: int = 20
+    entry_confirmation_bars: int = 1
+    entry_retest_bars: int = 0
+    long_entry_retest_bars: int | None = None
+    short_entry_retest_bars: int | None = None
+    retest_tolerance_atr: float = 0.25
+    long_retest_tolerance_atr: float | None = None
+    short_retest_tolerance_atr: float | None = None
+    retest_failure_atr: float = 0.5
+    long_retest_failure_atr: float | None = None
+    short_retest_failure_atr: float | None = None
+    long_entry_confirmation_bars: int | None = None
+    short_entry_confirmation_bars: int | None = None
+    trend_exit_confirm_bars: int = 0
+    long_trend_exit_confirm_bars: int | None = None
+    short_trend_exit_confirm_bars: int | None = None
+    loss_cooldown_bars: int = 0
+    long_loss_cooldown_bars: int | None = None
+    short_loss_cooldown_bars: int | None = None
+    min_reward_cost_ratio: float = 0.0
+    long_min_reward_cost_ratio: float | None = None
+    short_min_reward_cost_ratio: float | None = None
+    daily_profit_target_percent: float = 1.0  # Measurement target, not promised return.
+    stop_after_daily_target: bool = False
+    daily_loss_limit_percent: float = 0.0
+    max_entries_per_day: int = 0
+    activity_min_entries_per_day: int = 3  # Reporting only; never forces entries.
+    activity_max_entries_per_day: int = 10
     enable_long: bool = True
     enable_short: bool = True
     balance: float = 1000.0
@@ -123,8 +150,17 @@ SIGNAL_KEYS = ('breakout_lookback_bars', 'stop_atr_mult', 'max_hold_bars')
 ENHANCEMENT_KEYS = ('breakout_buffer_atr', 'trend_ma_bars', 'min_efficiency_ratio', 'min_volume_ratio', 'min_atr_cost_ratio', 'max_signal_range_atr', 'trailing_stop_atr_mult', 'trailing_activation_r', 'cooldown_bars', 'max_entry_gap_atr', 'entry_score_min', 'failed_breakout_bars', 'breakeven_activation_r')
 ENHANCEMENT_KEYS += ('breakout_channel_wick_weight', 'max_atr_expansion', 'stagnation_exit_bars', 'stagnation_min_progress_r')
 ENHANCEMENT_KEYS += ('min_close_location', 'min_body_ratio', 'max_breakout_distance_atr', 'take_profit_r', 'profit_protect_activation_r', 'profit_giveback_r')
+ENHANCEMENT_KEYS += ('entry_confirmation_bars', 'trend_exit_confirm_bars', 'loss_cooldown_bars', 'min_reward_cost_ratio')
+ENHANCEMENT_KEYS += ('entry_retest_bars', 'retest_tolerance_atr', 'retest_failure_atr')
 # Search only trading decisions. Capital, costs and exchange constraints live above.
 SHARED_PARAM_GRID = {
+    'entry_retest_bars': [0, 3, 6, 12],
+    'retest_tolerance_atr': [0.1, 0.25, 0.5],
+    'retest_failure_atr': [0.25, 0.5, 1.],
+    'entry_confirmation_bars': [1, 2, 3],
+    'trend_exit_confirm_bars': [0, 1, 2, 3],
+    'loss_cooldown_bars': [0, 5, 15, 30],
+    'min_reward_cost_ratio': [0., 1.5, 2., 3.],
     'min_close_location': [0.0, 0.5, 0.65, 0.8],
     'min_body_ratio': [0.0, 0.2, 0.4, 0.6],
     'max_breakout_distance_atr': [0.0, 0.5, 1.0, 2.0],
@@ -167,6 +203,7 @@ FULL_PARAM_GRID = {f'{side}_{key}': list(values)
                    for side in ('long', 'short') for key, values in SHARED_PARAM_GRID.items()}
 FULL_PARAM_GRID.update(enable_long=[True], enable_short=[True])
 PARAMETER_PROFILES = {
+    'intraday': json.loads((Path(__file__).parent / 'param_grids/pulse_intraday.json').read_text(encoding='utf-8')),
     'quality': json.loads((Path(__file__).parent / 'param_grids/pulse_quality_1m.json').read_text(encoding='utf-8')),
     'focused': FOCUSED_PARAM_GRID,
     'full': FULL_PARAM_GRID,
@@ -188,7 +225,20 @@ OPTIMIZER_DEFAULTS = {
     'auto_halving_rungs': 0, 'auto_learning_target': 'profit-evidence',
     'auto_trade_count_policy': 'duration', 'min_trades': 30, 'max_drawdown': 25,
 }
+for _profile, _keys in {'filters': ('min_reward_cost_ratio',), 'exits': ('trend_exit_confirm_bars', 'loss_cooldown_bars')}.items():
+    PARAMETER_PROFILES[_profile].update({key: SHARED_PARAM_GRID[key] for key in _keys})
 STAGED_PHASES = (('signal','signal'), ('filters','filters'), ('exits','exits'), ('sizing','sizing'))
+# Independent side fields prevent a frozen directional incumbent from masking
+# shared parameter changes in subsequent staged phases.
+for _name, _profile in STAGED_PHASES:
+    PARAMETER_PROFILES[_profile] = {
+        f'{side}_{key}': list(values)
+        for side in ('long', 'short') for key, values in PARAMETER_PROFILES[_profile].items()
+    }
+OPTIMIZER_PARAMETER_GROUPS = {name: tuple(PARAMETER_PROFILES[profile]) for name, profile in STAGED_PHASES}
+OPTIMIZER_PARAMETER_GROUPS['signal'] += tuple(f'{side}_{key}' for side in ('long', 'short') for key in ('entry_confirmation_bars', 'entry_retest_bars', 'retest_tolerance_atr', 'retest_failure_atr'))
+OPTIMIZER_MUTATION_BUNDLES = tuple(tuple(f'{side}_{key}' for key in SIZING_KEYS)
+                                 for side in ('long', 'short'))
 EXECUTION_SCENARIOS = {'base': {}, 'adverse': {'fee_rate': .0007, 'slippage_rate': .0002},
                        'severe': {'fee_rate': .001, 'slippage_rate': .0005}}
 
@@ -217,6 +267,10 @@ def build_strategy_config(tune=None):
                 raise ValueError(f'{key} must be finite and use the declared type')
             values[key] = int(number) if isinstance(default,int) else number
     cfg = PulseConfig(**values)
+    if (not 0 <= cfg.daily_loss_limit_percent < 100 or cfg.daily_profit_target_percent < 0
+            or cfg.max_entries_per_day < 0 or cfg.activity_min_entries_per_day < 0
+            or cfg.activity_max_entries_per_day < cfg.activity_min_entries_per_day):
+        raise ValueError('Invalid daily risk, target or activity limits')
     if cfg.monthly_profit_target_percent < 0:
         raise ValueError('monthly_profit_target_percent must be nonnegative')
     if cfg.atr_period != 20:
@@ -225,6 +279,8 @@ def build_strategy_config(tune=None):
         if any(side_value(cfg,side,key) <= 0 for key in SIGNAL_KEYS):
             raise ValueError('Lookback, hold bars and ATR multiplier must be positive')
     for side in ('long', 'short'):
+        if side_value(cfg, side, 'entry_confirmation_bars') < 1:
+            raise ValueError('entry_confirmation_bars must be at least 1')
         if any(side_value(cfg, side, key) < 0 for key in ENHANCEMENT_KEYS):
             raise ValueError('Pulse filters, trailing settings and cooldown must be nonnegative')
         if not 0 <= side_value(cfg, side, 'breakout_channel_wick_weight') <= 1:

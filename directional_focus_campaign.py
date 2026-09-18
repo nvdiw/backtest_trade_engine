@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 
-def prepare(source, output, parser):
+def prepare(source, output, parser, grid_override=None, managed_builtin_grid=None, grid_source_override=None):
     from directional_focus import materialize_ma, plan_focus
     from optimize import _adapter_from_spec, _restore_auto_resume_args, _json_safe
     source, output = Path(source).resolve(), Path(output).resolve()
@@ -23,7 +23,7 @@ def prepare(source, output, parser):
         raise ValueError('Source needs a qualified finalist before creating a focused campaign')
     adapter = _adapter_from_spec(config['strategy'])
     tune = {**config.get('base_tune', {}), **(hall[0].get('effective_params') or hall[0]['params'])}
-    grid, base = materialize_ma(config['parameter_grid'], tune)
+    grid, base = materialize_ma(grid_override or config['parameter_grid'], tune)
     if not adapter.validate_candidate(base):
         raise ValueError('Source incumbent is invalid under the current strategy')
     args = parser.parse_args([])
@@ -50,7 +50,9 @@ def prepare(source, output, parser):
     for key in ('resume', 'staged', 'directional', 'autopilot', 'research', 'sealed_holdout',
                 'dry_run', 'refresh_auto_report', 'list_params', 'list_profiles'):
         setattr(args, key, False)
-    args.seed_campaign = None
+    # Carry representative previous configurations as proposals, not old scores.
+    # Only a bounded subset is re-evaluated under the expanded search space.
+    args.seed_campaign = str(source)
     args.auto_cycles = 0
     arguments = []
     for action in parser._actions:
@@ -71,7 +73,14 @@ def prepare(source, output, parser):
     # Validate the serialized command before creating any output artifacts.
     parser.parse_args(arguments)
     signal = plan_focus(hall, grid, adapter.identifier, base=base)
-    payload = dict(version=1, source=str(source), source_cycle=state.get('cycles_completed'),
+    parent_seed_path = source / 'direction_focus_seed.json'
+    parent_seed = json.loads(parent_seed_path.read_text(encoding='utf-8')) if parent_seed_path.is_file() else {}
+    payload = dict(version=2, source=str(source), source_cycle=state.get('cycles_completed'),
+                   source_total_evaluations=int(state.get('inherited_evaluations', 0)) + int(state.get('total_evaluations', 0)),
+                   source_incomplete_cycle=state.get('cycle'), source_stage=state.get('stage'),
+                   search_profile=parent_seed.get('search_profile', config.get('profile', 'full')),
+                   search_grid_source=grid_source_override or parent_seed.get('search_grid_source', config.get('parameter_grid_source')),
+                   managed_builtin_grid=(not config.get('parameter_grid_source') if managed_builtin_grid is None else managed_builtin_grid),
                    anchor_candidate_id=hall[0].get('candidate_id'),
                    indicator_warmup=config.get('indicator_warmup', False),
                    hall=hall[:5], initial_signal=signal,
@@ -118,20 +127,28 @@ def automatic_continuation(args, arguments, parser):
     """
     from directional_focus import auto_search_space
     state = getattr(args, '_resume_state', None)
+    if state and (state.get('optimizer_features') or {}).get('block_search'):
+        return None  # Group campaigns preserve their own schedule; evolve upgrades their grid.
     if not state or not args.auto or any(getattr(args, key, False) for key in
             ('staged', 'research', 'sealed_holdout', 'dry_run', 'list_params', 'list_profiles', 'refresh_auto_report')):
-        return None
-    if (state.get('optimizer_features') or {}).get('direction_focus'):
         return None
     config = state['config']
     if not auto_search_space(config.get('parameter_grid') or {}, config.get('base_tune', {}),
                              config.get('strategy', 'ma_strategy:ma_strategy'))[2]:
         return None
     source = Path(args.output_dir).resolve()
+    from campaign_search_space import upgraded_grid, grid_signature
+    from optimize import _adapter_from_spec
+    grid_override = getattr(args, 'param_grid', None)
+    desired, managed = upgraded_grid(state, source, _adapter_from_spec(config.get('strategy', 'ma')), grid_override)
+    already_adaptive = (state.get('optimizer_features') or {}).get('direction_focus')
+    if already_adaptive and desired == config['parameter_grid']:
+        return None
     hall_path = source / 'hall_of_fame.json'
     if not hall_path.is_file() or not json.loads(hall_path.read_text(encoding='utf-8')):
         return None
-    target = source.with_name(source.name + '_adaptive_auto')
+    suffix = '_space_' + grid_signature(desired) if already_adaptive else '_adaptive_auto'
+    target = source.with_name(source.name + suffix)
     marker = target / 'direction_focus_seed.json'
     if marker.is_file():
         origin = json.loads(marker.read_text(encoding='utf-8')).get('source')
@@ -142,12 +159,13 @@ def automatic_continuation(args, arguments, parser):
         else:
             command = json.loads((target / 'focus_arguments.json').read_text(encoding='utf-8'))
     else:
-        command, _ = prepare(source, target, parser)
+        command, _ = prepare(source, target, parser, grid_override=desired, managed_builtin_grid=managed,
+                             grid_source_override=grid_override)
     for names, dest in ((('--workers', '-w'), 'workers'), (('--performance',), 'performance'),
                         (('--auto-cycles', '--cycles'), 'auto_cycles')):
         if any(token.split('=', 1)[0] in names for token in arguments):
             command.extend([names[0], str(getattr(args, dest))])
-    print('Auto: enabling adaptive Long/Short search from the saved winner. '
+    print(f"Auto: continuing at cycle {int(state.get('cycles_completed', 0)) + 1} with upgraded Long/Short parameters. "
           'Historical results remain in ' + str(source))
     print('Auto continuation: ' + str(target))
     return command

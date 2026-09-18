@@ -169,28 +169,62 @@ def write_workbook(path, frame, summary, params, plan, records):
     temporary.replace(path)
 
 
+def build_parser(integrated=False):
+    parser = argparse.ArgumentParser(
+        prog='python optimize.py audit' if integrated else None,
+        description='Evaluate ONE frozen configuration on reproducible random calendar windows.\n'
+                    'No parameter search, optimizer feedback, or replacement of the source winner.',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='''Examples:
+  python optimize.py audit outputs/pulse/run1 --tests 100 --min-months 1 --max-months 3 --dry-run
+  python optimize.py audit outputs/pulse/run1 --tests 100 --min-months 1 --max-months 3 --output-dir outputs/pulse/audit1
+  python optimize.py audit outputs/pulse/run1 --tests 100 --min-months 1 --max-months 3 --output-dir outputs/pulse/audit1 --resume
+  python optimize.py audit winner.json --strategy pulse --data-file candles.csv --timeframe 1m --tests 50
+
+Campaign input: strategy/data/timeframe and default date limits come from saved metadata.
+Plain JSON input: specify --strategy and, if needed, --data-file/--timeframe/start/end.
+Resume: repeat the same settings with --resume; completed windows are not rerun.
+Output: evaluation_report.xlsx, summary.json, window_results.csv and per-window checkpoints.
+Windows may overlap. PASS describes the configured gates; it is not independent OOS proof.
+These are different DATE WINDOWS on the same candle timeframe, not automatic 1m/15m conversion.
+For different candle intervals, supply the corresponding dataset and --timeframe in a separate audit.
+''' if integrated else None)
+    if integrated:
+        parser.add_argument('params', metavar='FOLDER|PARAMS.json', help='campaign/snapshot containing best_params.json, or a parameter JSON')
+    else:
+        parser.add_argument('--params', required=True, help='best_params.json or its containing directory')
+    parser.add_argument('--strategy', default=None if integrated else 'ma', help='ma, pulse or module:function; inferred for campaign input')
+    parser.add_argument('--tests', type=int, default=1000, help='number of random windows, NOT optimization candidates (default: 1000)')
+    parser.add_argument('--start', help='earliest window start; campaign search start for audit, dataset start for plain JSON')
+    parser.add_argument('--end', default=None if integrated else 'latest', help='exclusive upper bound; campaign end for audit, latest for plain JSON')
+    parser.add_argument('--min-months', type=int, default=6, help='shortest window in calendar months (default: 6)')
+    parser.add_argument('--max-months', type=int, default=12, help='longest window in calendar months (default: 12)')
+    parser.add_argument('--seed', type=int, default=42, help='same seed/settings reproduce the windows (default: 42)')
+    parser.add_argument('-w', '--workers', type=int, default=8, help='parallel evaluations; otherwise derived from --performance')
+    parser.add_argument('--min-trades', type=int, default=5, help='minimum closed trades per window (default: 5)')
+    parser.add_argument('--max-drawdown', type=float, default=30, help='maximum absolute drawdown percent per window (default: 30)')
+    parser.add_argument('--min-positive-ratio', type=float, default=.7, help='required fraction of profitable windows, 0..1 (default: 0.7)')
+    parser.add_argument('--min-pass-ratio', type=float, default=.7, help='required fraction passing all window gates, 0..1 (default: 0.7)')
+    parser.add_argument('--output-dir', help='separate report directory; integrated audit defaults to a sibling FOLDER_audit')
+    parser.add_argument('--resume', action='store_true', help='continue matching saved evaluation; keep all other settings the same')
+    parser.add_argument('--dry-run', action='store_true', help='show resolved windows and paths; write nothing and run no backtests')
+    add_runtime_arguments(parser)
+    if integrated:
+        parser.set_defaults(timeframe=None)
+    return parser
+
+
 @runtime_session
 @output_session
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--params', required=True, help='best_params.json or its containing directory')
-    parser.add_argument('--strategy', default='ma')
-    parser.add_argument('--tests', type=int, default=1000)
-    parser.add_argument('--start', help='Earliest window start; defaults to dataset start')
-    parser.add_argument('--end', default='latest', help='Exclusive upper bound')
-    parser.add_argument('--min-months', type=int, default=6)
-    parser.add_argument('--max-months', type=int, default=12)
-    parser.add_argument('--seed', type=int, default=42)
-    parser.add_argument('-w', '--workers', type=int, default=8)
-    parser.add_argument('--min-trades', type=int, default=5)
-    parser.add_argument('--max-drawdown', type=float, default=30)
-    parser.add_argument('--min-positive-ratio', type=float, default=.7)
-    parser.add_argument('--min-pass-ratio', type=float, default=.7)
-    parser.add_argument('--output-dir', help='default: outputs/<strategy>/evaluate')
-    parser.add_argument('--resume', action='store_true')
-    parser.add_argument('--dry-run', action='store_true')
-    add_runtime_arguments(parser)
+def main(argv=None, *, integrated=False):
+    parser = build_parser(integrated)
     args = parser.parse_args(argv)
+    if integrated:
+        from optimizer_audit import resolve_audit_input
+        try:
+            resolve_audit_input(args)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
     try:
         configure_runtime(args, argv)
     except (ValueError, OSError) as exc:
@@ -206,6 +240,11 @@ def main(argv=None):
     source = adapter.market_data_source()
     if source is None:
         parser.error('Strategy must declare DATA_FILE')
+    if integrated:
+        for name in ('start', 'end'):
+            value = getattr(args, name)
+            if isinstance(value, int) or (isinstance(value, str) and value.isdigit()):
+                setattr(args, name, source.format_bound(int(value)))
     params_path = Path(args.params).resolve()
     if params_path.is_dir():
         params_path /= 'best_params.json'
@@ -216,14 +255,17 @@ def main(argv=None):
     windows = generate_windows(source, args.start, args.end, args.tests, args.min_months, args.max_months, args.seed)
     provenance_path = params_path.parent / 'manifest.json'
     provenance = json.loads(provenance_path.read_text(encoding='utf-8')) if provenance_path.exists() else {}
-    selection_end = provenance.get('development_end_exclusive')
+    selection_end = provenance.get('development_end_exclusive') or getattr(args, '_selection_end', None)
+    if isinstance(selection_end, int) or (isinstance(selection_end, str) and selection_end.isdigit()):
+        selection_end = source.format_bound(int(selection_end))
     for window in windows:
         window['selection_history'] = ('overlaps_selection' if pd.Timestamp(window['start_date']) < pd.Timestamp(selection_end)
                                        else 'after_selection') if selection_end else 'unknown'
-    plan = {k: v for k, v in vars(args).items() if k not in ('workers', 'performance', 'resume', 'dry_run', 'output_dir')}
+    plan = {k: v for k, v in vars(args).items() if not k.startswith('_') and k not in ('workers', 'performance', 'resume', 'dry_run', 'output_dir')}
     plan.update(params=params, source_params=str(params_path), strategy=adapter.identifier,
                 windows=windows, coverage=source.coverage(), selection_end_exclusive=selection_end)
     print(f'Fixed configuration | {len(windows)} windows | {args.min_months}-{args.max_months} calendar months', flush=True)
+    print(f'Strategy: {adapter.identifier} | parameters: {params_path}\nReports: {args.output_dir}', flush=True)
     print(f"Dataset: {source.coverage()['first_candle']} -> {source.coverage()['end_exclusive']}", flush=True)
     if args.dry_run:
         print(json.dumps(windows[:3], indent=2))

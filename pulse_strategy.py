@@ -17,10 +17,13 @@ from runtime_settings import add_runtime_arguments, configure_runtime, market_se
 from strategy_workspace import claim_output, output_session
 from trade_engine import AccountState, TradeEngine
 from pulse_diagnostics import sizing_metrics
+from pulse_daily import DailySession
+from pulse_entries import retest_status
 from pulse_features import rolling_features, raw_breakouts, atr_expansion, quality_features, entry_quality_score, entry_filter_reason
 from pulse_strategy_config import (
     PulseConfig, SIGNAL_KEYS, ENHANCEMENT_KEYS, SIZING_KEYS, SHARED_PARAM_GRID, FULL_PARAM_GRID, FOCUSED_PARAM_GRID, PHASE_A_GRID,
     PARAMETER_PROFILES, param_grid, STAGED_PHASES, EXECUTION_SCENARIOS,
+    OPTIMIZER_PARAMETER_GROUPS, OPTIMIZER_MUTATION_BUNDLES,
     AUTO_DATE_DEFAULTS, OPTIMIZER_DEFAULTS, IDENTIFIER, side_value, build_strategy_config,
     load_strategy_tune, is_valid_candidate, validate_parameter_grid, search_parameter_bounds, optimizer_parameter_profiles,
 )
@@ -132,6 +135,10 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
     position,stop,pending = None,None,None
     initial_risk, entry_boundary, stop_reason = 0.0, 0.0, 'stop_exit'
     best_close_gain = 0.0
+    confirmations = {'long': 0, 'short': 0}
+    retest_setup = None
+    trend_exit_count = 0
+    daily = DailySession(cfg, interval_ns)
     next_signal_index = {'long': 0, 'short': 0}
     armed = {'long':True,'short':True}
     events,diagnostics = [],Counter()
@@ -160,10 +167,14 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
         emit('exit',i,side=position.side,price=result['close_price'],reason=reason,
              reference=float(reference),stop=float(stop),fees=result['total_fee'],reason_text=text)
         diagnostics[reason] += 1
-        next_signal_index[position.side] = i + side_settings[position.side]['cooldown_bars']
+        cooldown = side_settings[position.side]['cooldown_bars']
+        if result.get('profit', 0) < 0:
+            cooldown = max(cooldown, side_settings[position.side]['loss_cooldown_bars'])
+        next_signal_index[position.side] = i + cooldown
         position = None
     equity = cfg.balance
     for i in range(len(ns)):
+        daily.begin(ns[i], equity)
         current_month = str(times[i])[:7]
         if current_month != month:
             # Reporting only: monthly returns never gate Pulse entries/exits.
@@ -184,9 +195,11 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                 emit('exit', i, side=position.side, price=liquidation['close_price'],
                      reason='liquidation_exit', stop=float(stop), fees=liquidation['total_fee'],reason_text=text)
                 diagnostics['liquidation_exit'] += 1
-                next_signal_index[position.side] = i + side_settings[position.side]['cooldown_bars']
+                next_signal_index[position.side] = i + max(side_settings[position.side]['cooldown_bars'], side_settings[position.side]['loss_cooldown_bars'])
                 position, pending, exited = None, None, True
         if gap:
+            retest_setup = None
+            confirmations = {'long': 0, 'short': 0}
             diagnostics['data_gap'] += 1
             pending = None
             armed = {'long':True,'short':True}
@@ -203,10 +216,16 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             exit_position(i,opens[i],pending.get('reason', 'time_exit'),times[i],pending.get('chart_context'))
             exited = True
         elif pending and pending['kind'] == 'entry' and position is None:
+            daily.observe(account.balance)
             side = pending['side']
             gap_limit = side_settings[side]['max_entry_gap_atr']
             adverse_gap = (opens[i] - pending['signal_close']) * (1 if side == 'long' else -1)
-            if gap_limit and adverse_gap > gap_limit * pending['atr']:
+            daily_rejection = daily.entry_block()
+            if daily_rejection:
+                diagnostics[daily_rejection] += 1
+                emit('entry_rejected', i, side=side, reason=daily_rejection)
+                pending = None
+            elif gap_limit and adverse_gap > gap_limit * pending['atr']:
                 diagnostics['entry_gap_filter'] += 1
                 emit('entry_rejected', i, side=side, reason='entry_gap_filter')
                 pending = None
@@ -226,10 +245,16 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                 diagnostics[side + '_' + rejected] += 1
             else:
                 sizing = engine.last_risk_sizing
+                daily.row['entries'] += 1
+                confirmations = {'long': 0, 'short': 0}
+                trend_exit_count = 0
                 diagnostics[side + '_filled_entries'] += 1
                 diagnostics[side + '_sizing_' + sizing['binding_limit']] += 1
                 diagnostics[side + '_gross_exposure_sum'] += position.position_size * position.entry_price / sizing['account_equity']
                 diagnostics[side + '_margin_fraction_sum'] += position.margin / sizing['account_equity']
+                diagnostics[side + '_leverage_sum'] += position.leverage
+                diagnostics[side + '_maximum_entry_leverage'] = max(
+                    diagnostics[side + '_maximum_entry_leverage'], position.leverage)
                 initial_risk, entry_boundary, stop_reason = pending['distance'], pending['boundary'], 'stop_exit'
                 best_close_gain = 0.0
                 stop_context = {}
@@ -249,6 +274,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                 exited = True
         equity = account.balance + (engine.position_equity(position,close[i]) - engine.accrued_position_costs(position,closes_at[i]) if position else 0)
         engine.update_account_drawdown(account,equity)
+        daily_exit = daily.observe(equity)
         if render_chart:
             chart_state['chart_data'].append([i, account.balance + (position.margin if position else 0), equity])
             if position:
@@ -261,9 +287,16 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                         diagnostics[direction + '_blocked_by_open_position_bars'] += 1
             if close[i] <= upper[i]: armed['long'] = True
             if close[i] >= lower[i]: armed['short'] = True
+        if not ready[i] or position:
+            confirmations = {'long': 0, 'short': 0}
         next_exists = i+1 < len(ns) and ns[i+1]-ns[i] == interval_ns
         if not next_exists: continue
         if position:
+            if daily_exit:
+                pending = {'kind': 'exit', 'reason': daily_exit}
+                emit('daily_limit_signal', i, side=position.side, reason=daily_exit,
+                     daily_return_percent=daily.row['return_percent'])
+                continue
             # New stop is effective only from the NEXT candle. Never test it against
             # the current candle's already-observed extremes.
             multiplier = side_settings[position.side]['trailing_stop_atr_mult']
@@ -293,13 +326,21 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                                             multiplier=multiplier,effective_from=str(times[i+1]))
                     emit('stop_update',i,side=position.side,stop=float(stop),effective_bar=int(market['start']+i+1))
             held_bars = i - position.entry_index + 1
+            trend_exit_bars = side_settings[position.side]['trend_exit_confirm_bars']
+            trend = quality[position.side + '_trend'][i]
+            lost_trend = (side_settings[position.side]['trend_ma_bars'] and np.isfinite(trend)
+                          and direction * (close[i] - trend) < 0)
+            trend_exit_count = trend_exit_count + 1 if lost_trend else 0
             failure_window = side_settings[position.side]['failed_breakout_bars']
             target = side_settings[position.side]['take_profit_r']
             giveback = side_settings[position.side]['profit_giveback_r']
             protect_at = side_settings[position.side]['profit_protect_activation_r']
             # Close-confirmed decisions fill at next open. Intrabar highs/lows
             # never imply a favorable target fill that the engine cannot prove.
-            if target and gain >= initial_risk * target:
+            if trend_exit_bars and trend_exit_count >= trend_exit_bars:
+                pending = {'kind': 'exit', 'reason': 'trend_reversal_exit'}
+                emit('trend_exit_signal', i, side=position.side, confirmation_bars=trend_exit_count)
+            elif target and gain >= initial_risk * target:
                 pending = {'kind': 'exit', 'reason': 'take_profit_exit'}
                 emit('take_profit_signal', i, side=position.side, gain_r=float(gain / initial_risk), target_r=target)
             elif giveback and best_close_gain >= initial_risk * protect_at and best_close_gain - gain >= initial_risk * giveback:
@@ -328,22 +369,54 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             continue
         if not ready[i] or not np.isfinite(atr[i]) or atr[i] <= 0: continue
         long_raw,short_raw = raw_breakouts(close[i],upper[i],lower[i])
+        for direction, raw in (('long', long_raw), ('short', short_raw)):
+            if not raw:
+                confirmations[direction] = 0
         if long_raw and short_raw:
             diagnostics['invalid_dual_signal'] += 1
             continue
-        side = 'long' if long_raw else 'short' if short_raw else None
-        if side and armed[side] and getattr(cfg,f'enable_{side}'):
-            rejection = ('cooldown' if i < next_signal_index[side] else
-                         entry_filter_reason(cfg,side,i,close,high,low,upper,lower,atr,quality,opens=opens,settings=side_settings[side]))
+        retest_boundary = None
+        if retest_setup:
+            status = retest_status(retest_setup, i, opens[i], high[i], low[i], close[i])
+            if status in ('expired', 'invalidated'):
+                diagnostics['retest_' + status] += 1
+                emit('retest_cancelled', i, side=retest_setup['side'], reason=status)
+                retest_setup = None
+                continue
+            if status == 'waiting':
+                continue
+            side = retest_setup['side']
+            retest_boundary = retest_setup['boundary']
+        else:
+            side = 'long' if long_raw else 'short' if short_raw else None
+        if side and (armed[side] or retest_setup) and getattr(cfg,f'enable_{side}'):
+            rejection = daily.entry_block() or ('cooldown' if i < next_signal_index[side] else
+                         entry_filter_reason(cfg,side,i,close,high,low,upper,lower,atr,quality,opens=opens,settings=side_settings[side],boundary_override=retest_boundary))
             if rejection:
+                confirmations[side] = 0
                 diagnostics[rejection] += 1
                 diagnostics[side + '_' + rejection] += 1
                 emit('entry_rejected',i,side=side,reason=rejection)
                 continue
+            if retest_setup is None:
+                confirmations[side] += 1
+                if confirmations[side] < side_settings[side]['entry_confirmation_bars']:
+                    diagnostics[side + '_awaiting_confirmation'] += 1
+                    continue
+                if side_settings[side]['entry_retest_bars']:
+                    retest_setup = dict(side=side, bar=i, boundary=float(upper[i] if side == 'long' else lower[i]),
+                                        atr=float(atr[i]), bars=side_settings[side]['entry_retest_bars'],
+                                        tolerance_atr=side_settings[side]['retest_tolerance_atr'],
+                                        failure_atr=side_settings[side]['retest_failure_atr'])
+                    diagnostics[side + '_retest_setups'] += 1
+                    emit('retest_setup', i, side=side, boundary=retest_setup['boundary'])
+                    continue
             pending = dict(kind='entry',side=side,atr=float(atr[i]),
-                boundary=float(upper[i] if side == 'long' else lower[i]),
+                boundary=float(retest_boundary if retest_boundary is not None else upper[i] if side == 'long' else lower[i]),
+                entry_mode='retest' if retest_setup else 'breakout',
                 signal_close=float(close[i]),
                 distance=side_settings[side]['stop_atr_mult']*float(atr[i]),signal_bar=int(market['start']+i))
+            retest_setup = None
             if render_chart:
                 cost = close[i]*2*(cfg.fee_rate+cfg.slippage_rate)
                 pending['chart_signal'] = {**pending, 'signal_time':str(times[i]), 'confirmed_at':str(closes_at[i]),
@@ -354,9 +427,9 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                     'atr_expansion':float(quality['atr_expansion'][i]),
                     'range_atr':float((high[i]-low[i])/atr[i]),
                     'atr_cost_ratio':float(atr[i]/cost) if cost else None,
-                    'entry_score':entry_quality_score(side,i,close,high,low,upper,lower,atr,quality)}
+                    'entry_score':entry_quality_score(side,i,close,high,low,upper,lower,atr,quality,retest_boundary)}
             diagnostics[side + '_entry_signals'] += 1
-            score_details = ({'entry_score': entry_quality_score(side, i, close, high, low, upper, lower, atr, quality)}
+            score_details = ({'entry_score': entry_quality_score(side, i, close, high, low, upper, lower, atr, quality, retest_boundary)}
                              if side_settings[side]['entry_score_min'] and trace else {})
             emit('signal',i,side=side,upper=float(upper[i]),lower=float(lower[i]),atr=float(atr[i]), **score_details)
     monthly_returns.append(equity/month_equity-1 if month_equity > 0 else 0)
@@ -370,6 +443,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             'terminal_accounting':'mark_to_market_no_synthetic_exit',
             'funding_model':'fixed_charge_proxy_not_historical' if cfg.funding_rate_per_8h else 'excluded_no_historical_funding',
             'diagnostics':dict(diagnostics),
+            **daily.metrics(),
             **sizing_metrics(diagnostics)})
     if trace:
         result['events'] = events
@@ -377,6 +451,8 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             engine.save_run_metadata(result, {k: v for k, v in asdict(cfg).items() if v is not None})
     if not cfg.optimize:
         output = Path(output_dir)
+        output.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(result['daily_results']).to_csv(output / 'daily_report.csv', index=False)
         if render_chart:
             chart_file = Path(chart_file) if chart_file else output / 'chart.png'
             result['chart_file'] = str(chart_file)

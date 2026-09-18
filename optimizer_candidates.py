@@ -300,6 +300,17 @@ class SmartCandidateGenerator:
         else:
             candidate[key] = self.random.choice(values)
 
+    def _coupled_mutation_keys(self, selected):
+        """Occasionally vary strategy-declared interactions together within scope."""
+        selected = list(selected)
+        module = self.strategy_adapter.module if self.strategy_adapter else None
+        bundles = getattr(module, 'OPTIMIZER_MUTATION_BUNDLES', ())
+        allowed = set(self.mutable_keys)
+        for bundle in bundles:
+            if set(selected).intersection(bundle) and self.random.random() < .35:
+                selected.extend(key for key in bundle if key in allowed and key not in selected)
+        return selected
+
     def _elite_choice(self, elites):
         # Rank weighting prevents one early lucky candidate from monopolizing search.
         weights = list(range(len(elites), 0, -1))
@@ -326,7 +337,7 @@ class SmartCandidateGenerator:
         mutation_count = min(len(self.mutable_keys), mutation_count)
         if wide:
             mutation_count = max(1, math.ceil(len(self.mutable_keys) * .35))
-        for key in self._weighted_mutation_keys(mutation_count):
+        for key in self._coupled_mutation_keys(self._weighted_mutation_keys(mutation_count)):
             if wide:
                 self._wide_mutation(candidate, key)
             else:

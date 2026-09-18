@@ -2,6 +2,7 @@
 import argparse
 import os
 from runtime_settings import add_runtime_arguments
+from optimizer_help import DESCRIPTION, EXAMPLES, organize_help
 from optimizer_defaults import (
     DEFAULT_DEVELOPMENT_START,
     DEFAULT_AUTO_VALIDATION_START,
@@ -32,6 +33,8 @@ class _OptimizerHelpFormatter(
         help_text = action.help
         if (
             "%(default)" not in help_text
+            and "(default:" not in help_text
+            and action.dest not in ('output_dir', 'base_params', 'workers')
             and action.default not in (None, False, argparse.SUPPRESS)
         ):
             help_text += " (default: %(default)s)"
@@ -41,70 +44,16 @@ def build_parser():
     parser = argparse.ArgumentParser(
         prog="optimize.py",
         formatter_class=_OptimizerHelpFormatter,
-        description="""Search and validate robust strategy parameters.
-
-Choose one search path:
-  smart  Budgeted adaptive search (recommended for normal experiments).
-  grid   Every combination in a profile; usually only practical for tiny grids.
-  auto   Continuous model-guided development search with successive halving,
-         walk-forward validation, stress tests, and development-period finalists. Existing state is
-         resumed automatically. It runs until Ctrl+C unless --auto-cycles is set.
-
-Dates are inclusive at START and exclusive at END. A candle index may be used
-instead of a YYYY-MM-DD date.""",
-        epilog="""recommended examples:
-  Inspect profiles and estimate a run without starting it:
-    python optimize.py --list-profiles
-    python optimize.py --mode smart --profile focused --tests 5000 --dry-run
-
-  Start a fast adaptive search from ma_strategy_config.py:
-    python optimize.py --mode smart --profile focused --base-source config `
-      --tests 5000 -w 8 --output-dir outputs/optimize/focused_run
-
-  Train on one period and use the next period as inner validation:
-    python optimize.py --mode smart --profile signal --tests 10000 -w 8 --date-policy fixed `
-      --start 2023-01-01 --end 2024-01-01 `
-      --validation-start 2024-01-01 --validation-end 2025-04-01 `
-      --validation-top 30 --min-trades 50 --max-drawdown 35 `
-      --output-dir outputs/optimize/validated_signal
-
-  Refine an existing winner, then resume the same interrupted run:
-    python optimize.py --mode smart --profile exit --base-source best `
-      --base-params outputs/optimize/best_params.json --tests 5000 -w 8 `
-      --output-dir outputs/optimize/refine_exit
-    python optimize.py --mode smart --profile exit --base-source best `
-      --base-params outputs/optimize/best_params.json --tests 5000 -w 8 `
-      --output-dir outputs/optimize/refine_exit --resume
-
-  Run two auto cycles (omit --auto-cycles to run until Ctrl+C):
-    python optimize.py --auto --auto-cycles 2 -w 16 `
-      --output-dir outputs/optimize/auto_two_cycles
-
-  Resume the auto campaign with exactly the same settings (--resume is optional
-  when the checkpoint already exists):
-    python optimize.py --auto --auto-cycles 2 -w 16 `
-      --output-dir outputs/optimize/auto_two_cycles --resume
-
-Tips:
-  * Start with --dry-run. Full built-in grids can contain enormous combinations.
-  * Use a new --output-dir for a new experiment; use --resume only for the same run.
-  * Plain --auto detects and resumes a compatible checkpoint in --output-dir.
-  * A new campaign warm-starts from a compatible existing --base-params winner.
-  * --date-policy auto derives recent leak-resistant ranges from the latest candle.
-  * Use --date-policy fixed when explicit date flags must be preserved exactly.
-  * For trustworthy selection, use --research, freeze its recommendation, then peek once with --sealed-holdout.
-  * Raw score is preserved; cross-range comparisons use a candle-count annualized score.
-  * Auto learns from normalized Discovery ranks and later funnel outcomes, not raw scale.
-  * Candidate selection balances predicted quality, uncertainty, diversity, and randomness.
-  * Numeric mutations learn a preferred direction and local step inside the configured bounds.
-  * Auto mode defaults to profile=full; non-auto mode defaults to profile=focused.""",
+        usage="%(prog)s [COMMAND] [OPTIONS]",
+        description=DESCRIPTION,
+        epilog=EXAMPLES,
     )
 
     search = parser.add_argument_group("search mode and parameter scope")
     search.add_argument(
         "--strategy", default="ma", metavar="NAME|MODULE:FUNCTION",
         help=(
-            "strategy callable (built-in alias 'ma', or module:function; the callable "
+            "strategy callable (ma, pulse, rsi, or module:function; the callable "
             "must accept tune/start/end and return result metrics)"
         ),
     )
@@ -117,7 +66,7 @@ Tips:
     )
     search.add_argument(
         "--auto", action="store_true",
-        help="use the resumable staged auto campaign (overrides --mode)",
+        help="run the resumable Auto campaign (overrides --mode); positional ma/pulse enables this automatically",
     )
     search.add_argument(
         "--mode", choices=("smart", "grid"), default="smart",
@@ -129,7 +78,7 @@ Tips:
     )
     search.add_argument(
         "--profile", default=None, metavar="NAME",
-        help="parameter profile name (default: full in auto mode, focused otherwise)",
+        help="search scope, e.g. focused or full; Pulse Auto defaults to quality; use --list-profiles",
     )
     search.add_argument(
         "--base-source", "--params-source", choices=("config", "best", "file"), default="config",
@@ -137,13 +86,13 @@ Tips:
     )
     search.add_argument(
         "--base-params", "--params-file", default=os.path.join("outputs", "optimize", "best_params.json"),
-        metavar="PATH", help="JSON read when --base-source is best or file",
+        metavar="PATH", help="saved parameter JSON; --params-file selects file source automatically; default path follows strategy",
     )
 
     execution = parser.add_argument_group("execution and reproducibility")
     execution.add_argument(
         "-w", "--workers", type=int, default=min(8, os.cpu_count() or 1), metavar="N",
-        help="parallel worker processes",
+        help="parallel worker processes; when omitted, --performance sets the count",
     )
     execution.add_argument(
         "--batch-size", type=int, default=0, metavar="N",
@@ -164,8 +113,7 @@ Tips:
     execution.add_argument(
         "--data-file", metavar="PATH",
         help=(
-            "fallback market CSV for audit/date discovery when a strategy does not "
-            "expose DATA_FILE; strategy-owned DATA_FILE is authoritative"
+            "market OHLCV CSV override for this run; otherwise use the strategy's DATA_FILE"
         ),
     )
     execution.add_argument(
@@ -403,12 +351,12 @@ Tips:
     auto.add_argument(
         "--auto-tests", type=int, default=2000,
         metavar="N",
-        help="new discovery candidates generated in every auto cycle",
+        help="new candidates per Auto cycle; later stages add backtests; Pulse default: 256",
     )
     auto.add_argument(
         "--auto-validation-top", type=int, default=500,
         metavar="N",
-        help="discovery finalists sent to the independent validation range",
+        help="Discovery finalists sent to development validation (not independent OOS)",
     )
     auto.add_argument(
         "--auto-stress-top", type=int, default=250,
@@ -428,7 +376,7 @@ Tips:
     auto.add_argument(
         "--auto-cycles", "--cycles", type=int, default=0,
         metavar="N",
-        help="stop after N completed cycles (0 runs until Ctrl+C)",
+        help="TOTAL completed Auto cycles, including prior cycles on resume; 0 runs until Ctrl+C",
     )
     auto.add_argument(
         "--auto-discovery-start", default=DEFAULT_AUTO_DISCOVERY_START,
@@ -498,6 +446,12 @@ Tips:
         help=argparse.SUPPRESS)
     search.add_argument('--seed-campaign', metavar='FOLDER',
                         help='seed a NEW Auto campaign with prior finalists and representative history; incompatible scores are reevaluated')
+    search.add_argument('--trade-side', choices=('both', 'long', 'short'),
+                        help='lock enabled trading directions in a new campaign')
+    search.add_argument('--optimize-side', choices=('long', 'short'),
+                        help='only mutate this side; preserve other settings and trading switches')
+    auto.add_argument('--auto-block-search', action='store_true',
+                      help='adaptively rotate parameter groups; reserve 40%% of proposals for global search')
     auto.add_argument(
         '--auto-learning-target', choices=('rank', 'profit-evidence'), default='rank',
         help='profit-evidence learns net return, monthly downside and failed candidates; persists across resume',
@@ -521,7 +475,7 @@ Tips:
     )
     auto.add_argument(
         "--staged", action="store_true",
-        help="optimize Signal, Exit, Risk, RSI, and Scale in consecutive phases",
+        help="fixed-length strategy-defined phases; for adaptive groups use --auto-block-search",
     )
     auto.add_argument(
         "--stage-cycles", type=int, default=10, metavar="N",
@@ -537,7 +491,7 @@ Tips:
     )
     auto.add_argument(
         "--random-audit-tests", type=int, default=500, metavar="N",
-        help="total random-window backtests after every staged snapshot",
+        help="STAGED snapshots only: random-window backtest budget; standalone evaluation: optimize.py audit --help",
     )
     auto.add_argument(
         "--random-audit-top", type=int, default=10, metavar="N",
@@ -568,4 +522,5 @@ Tips:
     parser.add_argument('--autopilot', action='store_true',
                         help='MA: start staged directional Auto with automatic snapshot and audit workbooks')
     add_runtime_arguments(parser, data_file=False)
+    organize_help(parser)
     return parser

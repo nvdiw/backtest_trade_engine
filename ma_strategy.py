@@ -22,8 +22,14 @@ from ma_strategy_config import (
     directional_config,
     DIRECTIONAL_FIELDS,
     FULL_PARAM_GRID, FOCUSED_PARAM_GRID, PARAMETER_PROFILES, param_grid,
+    STAGED_AUTO_PHASES,
 )
 
+OPTIMIZER_PARAMETER_GROUPS = {
+    'moving_averages': tuple(key for key in FULL_PARAM_GRID if key.startswith(('ema_', 'ma_'))),
+    'atr_adx': tuple(key for key in FULL_PARAM_GRID if 'atr' in key or 'adx' in key),
+    **{name: tuple(PARAMETER_PROFILES[profile]) for name, profile in STAGED_AUTO_PHASES},
+}
 
 DEFAULT_BEST_PARAMS_PATH = output_path("ma_strategy:ma_strategy", "optimize") / "best_params.json"
 TIMEFRAME = "auto"
@@ -2275,7 +2281,8 @@ def ma_strategy(
                 continue
             for key, label in (('ema_16', 'EMA'), ('ma_50', 'MA'), ('ma_100', 'MA'), ('ma_200', 'MA')):
                 period = getattr(side_cfg, key + '_period')
-                name = f'{side} {label} {period}' if independent_directions else f'{label} {period}'
+                role = {'ema_16': 'EMA', 'ma_50': 'MA50', 'ma_100': 'MA100', 'ma_200': 'MA200'}[key]
+                name = f'{side} {role} ({period})'
                 chart_overlays[name] = arrays[key]
 
     return trade_engine.finalize_backtest(

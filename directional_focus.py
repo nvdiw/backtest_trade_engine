@@ -31,7 +31,7 @@ def materialize_ma(grid, tune):
             # An explicit direction-specific search range takes precedence.
             options = list(grid.get(target, values))
             value = base[target]
-            if value not in options:
+            if len(options) > 1 and value not in options:
                 options.append(value)
             expanded[target] = options
     return expanded, base
@@ -119,7 +119,7 @@ def generate_focused(generator, count, plan, anchor):
             roll = generator.random.random()
             n = 1 if roll < .70 else generator.random.randint(1, min(3, width)) if roll < .95 else width
             wide = generator.random.random() < .15
-            for key in generator._weighted_mutation_keys(n):
+            for key in generator._coupled_mutation_keys(generator._weighted_mutation_keys(n)):
                 if wide:
                     generator._wide_mutation(candidate, key)
                 else:

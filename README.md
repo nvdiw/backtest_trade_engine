@@ -37,6 +37,10 @@ Shared balance, costs and portfolio stop controls still couple economic results 
 
 [Research workflow: nested walk-forward, sealed holdout, Top 100 snapshots, and strategy plug-ins](docs/RESEARCH_GUIDE_FA.md)
 
+[Evolving campaigns, focused-to-full transfer, adaptive parameter groups, and short-only search (فارسی)](docs/EVOLVING_OPTIMIZER_FA.md)
+
+[Everyday optimize commands and integrated random-window audit, with examples (فارسی)](docs/OPTIMIZE_COMMANDS_FA.md)
+
 [راهنمای فارسی](docs/README_FA.md)
 
 A candle-by-candle BTC backtesting and parameter-optimization project. It supports long/short positions, leverage, fees, liquidation, scale-ins, monthly controls, MA/EMA/ADX/ATR/volume/RSI scoring, interactive chart review, multiprocessing optimization, checkpoints, and out-of-sample validation.
@@ -532,3 +536,8 @@ Outputs now default to `outputs/<strategy>/backtest`, `optimize`, `evaluate`, `r
 Git tracks source code, tests, documentation and parameter grids. Generated files in `outputs/`, local candle datasets in `data_candle/`, Python caches, environments and scratch files are ignored. Supply an OHLCV CSV through `--data-file`; ignoring an existing local file does not delete it.
 
 `--performance power_saving|normal|boost` controls worker count and process priority without changing test budgets or numerical precision. Explicit `-w` overrides the suggested worker count. `--data-file PATH --timeframe auto` selects and detects a consistent candle interval, including 1m and 15m, across the optimizer and workers. See [focus, resources and timeframe guide](docs/RUNTIME_FOCUS_GUIDE_FA.md).
+
+
+Pulse intraday research: [Persian guide, editable presets and measured results](docs/PULSE_INTRADAY_V2_FA.md).
+
+Timeframe accuracy and unified backtests: [Persian guide](docs/TIMEFRAME_ACCURACY_FA.md).

@@ -9,6 +9,22 @@ from matplotlib import transforms as mtransforms
 from matplotlib.backend_bases import MouseButton
 
 
+def price_overlay_style(name, index):
+    """Keep direction recognizable even when periods or enabled lines change."""
+    label = str(name).lower()
+    if label.startswith('long '):
+        palette, style = ('#35d3ae', '#50b8f5', '#a1e786', '#b9a6ff'), '-'
+    elif label.startswith('short '):
+        palette, style = ('#ffac55', '#ff6e88', '#e1b858', '#f59fe2'), '--'
+    else:
+        palette, style = ('#50b8f5', '#ffac55', '#35d3ae', '#b9a6ff'), '-'
+    # The MA slot, rather than its value or list position, owns the color.
+    slot = (next((i for i, role in enumerate(('EMA', 'MA50', 'MA100', 'MA200'))
+                  if role in str(name).split()), index)
+            if label.startswith(('long ', 'short ')) else index)
+    return {'color': palette[slot % len(palette)], 'linestyle': style, 'width': 1.0}
+
+
 def nearest_marker_in_pixels(transform, hover_points, mouse_x, mouse_y, max_distance=18.0):
     """Return the closest marker inside a screen-space hover radius."""
     nearest_point = None
@@ -532,13 +548,11 @@ def render_backtest_chart(
     
             preview_mode = bool(nav_state.get("preview_mode"))
             add_plots = []
-            overlay_colors = ('#66C7FF', '#FFC774', '#FF6B7A', '#BA9CFF')
             for overlay_index, (name, values) in enumerate(overlays.items()):
                 series = pd.Series(downsample_last(values[plot_start:plot_end], render_step), index=time_index)
                 if has_finite(series):
                     add_plots.append(mpf.make_addplot(series, ax=ax_price,
-                        color=overlay_colors[overlay_index % len(overlay_colors)], width=1.0,
-                        linestyle='--' if overlay_index // len(overlay_colors) % 2 else '-', label=name))
+                        **price_overlay_style(name, overlay_index), label=name))
             if has_finite(ema16_series):
                 add_plots.append(
                     mpf.make_addplot(ema16_series, ax=ax_price, color=chart_palette["ema16"], width=1.0)
