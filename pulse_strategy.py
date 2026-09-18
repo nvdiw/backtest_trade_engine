@@ -18,7 +18,7 @@ from strategy_workspace import claim_output, output_session
 from trade_engine import AccountState, TradeEngine
 from pulse_diagnostics import sizing_metrics
 from pulse_daily import DailySession
-from pulse_entries import retest_status
+from pulse_entries import retest_status, entry_execution_reason
 from pulse_features import rolling_features, raw_breakouts, atr_expansion, quality_features, entry_quality_score, entry_filter_reason
 from pulse_strategy_config import (
     PulseConfig, SIGNAL_KEYS, ENHANCEMENT_KEYS, SIZING_KEYS, SHARED_PARAM_GRID, FULL_PARAM_GRID, FOCUSED_PARAM_GRID, PHASE_A_GRID,
@@ -241,22 +241,15 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
         elif pending and pending['kind'] == 'entry' and position is None:
             daily.observe(account.balance)
             side = pending['side']
-            gap_limit = side_settings[side]['max_entry_gap_atr']
-            adverse_gap = (opens[i] - pending['signal_close']) * (1 if side == 'long' else -1)
             daily_rejection = daily.entry_block()
-            if daily_rejection:
-                diagnostics[daily_rejection] += 1
-                emit('entry_rejected', i, side=side, reason=daily_rejection)
-                pending = None
-            elif (cfg.signal_timeframe_minutes and side_settings[side]['min_reward_cost_ratio']
-                  and pending['distance'] * side_settings[side]['take_profit_r'] <
-                      side_settings[side]['min_reward_cost_ratio'] * opens[i] * 2 * (cfg.fee_rate + cfg.slippage_rate)):
-                diagnostics['entry_reward_cost_filter'] += 1
-                emit('entry_rejected', i, side=side, reason='entry_reward_cost_filter')
-                pending = None
-            elif gap_limit and adverse_gap > gap_limit * pending['atr']:
-                diagnostics['entry_gap_filter'] += 1
-                emit('entry_rejected', i, side=side, reason='entry_gap_filter')
+            rejection = daily_rejection or entry_execution_reason(
+                pending, opens[i], side_settings[side], cfg.fee_rate, cfg.slippage_rate)
+            if rejection:
+                diagnostics[rejection] += 1
+                diagnostics[side + '_' + rejection] += 1
+                emit('entry_rejected', i, side=side, reason=rejection,
+                     signal_bar=pending['signal_bar'], opening=float(opens[i]),
+                     boundary=pending['boundary'])
                 pending = None
                 # No fill is made; normal close-of-bar signal handling still runs.
             else:
@@ -294,6 +287,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                     text = entry_reason(cfg,position,pending['chart_signal'],balance=account.balance,fill_open=opens[i])
                 emit('entry',i,side=side,price=position.entry_price,stop=stop,signal_atr=pending['atr'],
                      quantity=position.position_size,margin=position.margin,leverage=position.leverage,
+                     entry_mode=pending['entry_mode'],boundary=pending['boundary'],
                      signal_bar=pending['signal_bar'],reason_text=text)
         pending = None
         if position:
@@ -485,6 +479,7 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
         monthly_return_months=monthly_return_months,
         report_metadata={'Name':DISPLAY_NAME, **{k:v for k,v in asdict(cfg).items() if v is not None}},
         extra_metrics={'strategy_name':DISPLAY_NAME,'timeframe':label,
+            'entry_execution_model':'next_open_revalidated_v2',
             'signal_timeframe':f'{cfg.signal_timeframe_minutes}m' if cfg.signal_timeframe_minutes else label,
             'signal_model':'closed_htf_breakout_ema' if cfg.signal_timeframe_minutes else 'legacy_breakout',
             'target_execution':'intrabar_stop_first_target_capped' if cfg.signal_timeframe_minutes else 'close_confirmed_next_open',

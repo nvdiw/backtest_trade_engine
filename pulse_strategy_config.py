@@ -206,6 +206,7 @@ FULL_PARAM_GRID = {f'{side}_{key}': list(values)
                    for side in ('long', 'short') for key, values in SHARED_PARAM_GRID.items()}
 FULL_PARAM_GRID.update(enable_long=[True], enable_short=[True])
 PARAMETER_PROFILES = {
+    'entries': json.loads((Path(__file__).parent / 'param_grids/pulse_entries.json').read_text(encoding='utf-8')),
     'mtf_breakout': json.loads((Path(__file__).parent / 'param_grids/pulse_mtf_breakout.json').read_text(encoding='utf-8')),
     'intraday': json.loads((Path(__file__).parent / 'param_grids/pulse_intraday.json').read_text(encoding='utf-8')),
     'quality': json.loads((Path(__file__).parent / 'param_grids/pulse_quality_1m.json').read_text(encoding='utf-8')),

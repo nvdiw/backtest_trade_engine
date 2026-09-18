@@ -45,7 +45,8 @@ class PulseIntegrationTests(unittest.TestCase):
                 text=''.join(archive.read(n).decode('utf-8') for n in archive.namelist() if n.endswith('.xml'))
                 self.assertIn('breakout_lookback_bars',text)
             auto=root/'auto'
-            args=common+['--auto','--auto-stress-start','200','--auto-validation-start','400',
+            # Exercise the public `python optimize.py pulse` shortcut too.
+            args=['pulse', *common[2:], '--auto-stress-start','200','--auto-validation-start','400',
                 '--auto-discovery-start','600','--auto-end','1000','--auto-tests','4',
                 '--auto-validation-top','3','--auto-stress-top','2','--auto-final-top','1',
                 '--auto-hall-size','4','--snapshot-cycles','1','--snapshot-top','1',

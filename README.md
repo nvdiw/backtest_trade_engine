@@ -542,3 +542,5 @@ Pulse intraday research: [Persian guide, editable presets and measured results](
 Timeframe accuracy and unified backtests: [Persian guide](docs/TIMEFRAME_ACCURACY_FA.md).
 
 Pulse 5m signals / 1m execution experiment: [rules, commands and failed validation results](docs/PULSE_MULTIFRAME_RESEARCH_FA.md).
+
+Pulse entry execution: [next-open validation, entry-only optimization and measured limitations](docs/PULSE_ENTRY_EXECUTION_FA.md).

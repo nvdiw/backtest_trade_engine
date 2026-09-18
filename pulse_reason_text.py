@@ -25,6 +25,8 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
              f"Signal candle: {signal['signal_time']} | bar {signal['signal_bar']}",
              f"Confirmed at: {signal['confirmed_at']} (candle close boundary)",
              'Signal confirmed at candle close; filled at the next candle open.',
+             'Entry revalidated at open: channel boundary, extension and enabled cost limits passed.',
+             f"Executable fill distance / ATR: {number(direction * (position.entry_price-boundary)/atr)}",
              f"Required consecutive qualifying breakout closes: {setting('entry_confirmation_bars')}",
              f"Channel wick weight: {number(setting('breakout_channel_wick_weight'))} (0=close, 1=extreme)",
              f"Channel lookback: {setting('breakout_lookback_bars')} bars",
@@ -49,7 +51,7 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
     for label, value, limit in (
         ('Signal range / ATR', signal['range_atr'], setting('max_signal_range_atr')),
         ('ATR expansion', signal['atr_expansion'], setting('max_atr_expansion')),
-        ('Adverse opening gap / ATR', direction*(fill_open-signal['signal_close'])/atr,
+        ('Adverse fill gap / ATR (including slippage)', direction*(position.entry_price-signal['signal_close'])/atr,
          setting('max_entry_gap_atr'))):
         lines += [f'{label}: {number(value)} <= {number(limit)} (passed)' if limit else f'{label}: {number(value)} (filter disabled)']
     lines += ['', 'RISK AND EXIT PLAN',
