@@ -128,8 +128,11 @@ class EvolutionTests(unittest.TestCase):
             frame['High']=wave+.2; frame['Low']=wave-.2
             frame.to_csv(data,index=False)
             grid.write_text(json.dumps({'breakout_lookback_bars':[5,10,20], 'stop_atr_mult':[1.,2.,3.],
-                                        'max_hold_bars':[5,10,20], 'leverage':[1.,3.,5.]}))
+                                        'max_hold_bars':[5,10,20], 'leverage':[5.,10.,20.]}))
+            base = root/'base.json'
+            base.write_text(json.dumps({'leverage':5., 'trade_amount_percent':.5}))
             arguments=['pulse','--param-grid',str(grid),'--data-file',str(data),'--output-dir',str(output),
+                '--params-file',str(base),
                 '--date-policy','fixed','--auto-stress-start','200','--auto-validation-start','400',
                 '--auto-discovery-start','600','--auto-end','1000','--auto-tests','6',
                 '--auto-validation-top','4','--auto-stress-top','3','--auto-final-top','2',

@@ -192,24 +192,67 @@ SHARED_PARAM_GRID = {
     'stagnation_min_progress_r': [0.25, 0.5, 1.0],
     'risk_per_trade': [0.001, 0.0025, 0.005],
     'max_gross_exposure': [1.0, 2.0, 3.0, 5.0],
-    'leverage': [1.0, 2.0, 3.0, 5.0, 8.0, 10.0, 20.0, 30.0, 50.0, 75.0, 100.0],
-    'trade_amount_percent': [0.05, 0.1, 0.25, 0.5, 1.0],
+    'leverage': [5.0, 8.0, 10.0, 20.0, 30.0, 50.0, 75.0, 100.0],
+    'trade_amount_percent': [0.05, 0.1, 0.25, 0.5],
 }
 SIZING_KEYS = ('risk_per_trade', 'max_gross_exposure', 'leverage', 'trade_amount_percent')
+# Canonical profile domains are independent of search presets. Explicitly permit
+# the established entry/intraday/15m signal specializations without widening the
+# default full search grid. JSON must never define or extend these domains.
+_PROFILE_DOMAIN_EXTENSIONS = {
+    'entry_retest_bars': [4, 8],
+    'breakout_lookback_bars': [14, 240],
+    'stop_atr_mult': [0.75, 1.0, 1.8, 4.0],
+    'max_hold_bars': [3, 4, 5, 8, 16, 32],
+    'trend_ma_bars': [10, 16, 20, 30, 32, 60, 64, 120, 240],
+    'min_efficiency_ratio': [0.15, 0.3],
+    'min_volume_ratio': [0.8, 1.2],
+    'min_atr_cost_ratio': [0.5, 1.5],
+    'min_reward_cost_ratio': [1.0, 4.0, 5.0],
+    'min_close_location': [0.55, 0.7],
+    'max_breakout_distance_atr': [0.75, 1.5],
+    'max_signal_range_atr': [1.5],
+    'trailing_activation_r': [1.2],
+    'stagnation_exit_bars': [3, 5, 12],
+    'stagnation_min_progress_r': [0.35],
+    'cooldown_bars': [1, 2, 4, 8],
+    'loss_cooldown_bars': [60],
+    'risk_per_trade': [0.004, 0.01, 0.02],
+}
+CANONICAL_PARAMETER_DOMAINS = {
+    key: list(dict.fromkeys([*values, *_PROFILE_DOMAIN_EXTENSIONS.get(key, ())]))
+    for key, values in SHARED_PARAM_GRID.items()
+}
+CANONICAL_PARAMETER_DOMAINS.update({
+    f'{side}_{key}': list(values)
+    for side in ('long', 'short')
+    for key, values in list(CANONICAL_PARAMETER_DOMAINS.items())
+})
+CANONICAL_PARAMETER_DOMAINS.update(
+    enable_long=[False, True], enable_short=[False, True],
+    signal_ema_period=[30, 50, 80], max_hold_minutes=[60, 120, 180])
+
+
+def _load_parameter_profile(filename):
+    from strategy_adapter import normalize_grid, validate_profile_domains
+    path = Path(__file__).parent / 'param_grids' / filename
+    grid = normalize_grid(json.loads(path.read_text(encoding='utf-8')))
+    validate_profile_domains(grid, CANONICAL_PARAMETER_DOMAINS, profile_name=path.stem)
+    return grid
+
+
 # Same file-based focused workflow as MA; independent from the full grid.
-FOCUSED_PARAM_GRID = json.loads(
-    (Path(__file__).parent / 'param_grids' / 'pulse_focused.json').read_text(encoding='utf-8')
-)
+FOCUSED_PARAM_GRID = _load_parameter_profile('pulse_focused.json')
 PHASE_A_GRID = {key: list(SHARED_PARAM_GRID[key]) for key in SIGNAL_KEYS}
 PHASE_A_GRID['breakout_lookback_bars'] = [15, 20, 30, 45, 60, 90, 120]
 FULL_PARAM_GRID = {f'{side}_{key}': list(values)
                    for side in ('long', 'short') for key, values in SHARED_PARAM_GRID.items()}
 FULL_PARAM_GRID.update(enable_long=[True], enable_short=[True])
 PARAMETER_PROFILES = {
-    'entries': json.loads((Path(__file__).parent / 'param_grids/pulse_entries.json').read_text(encoding='utf-8')),
-    'mtf_breakout': json.loads((Path(__file__).parent / 'param_grids/pulse_mtf_breakout.json').read_text(encoding='utf-8')),
-    'intraday': json.loads((Path(__file__).parent / 'param_grids/pulse_intraday.json').read_text(encoding='utf-8')),
-    'quality': json.loads((Path(__file__).parent / 'param_grids/pulse_quality_1m.json').read_text(encoding='utf-8')),
+    'entries': _load_parameter_profile('pulse_entries.json'),
+    'mtf_breakout': _load_parameter_profile('pulse_mtf_breakout.json'),
+    'intraday': _load_parameter_profile('pulse_intraday.json'),
+    'quality': _load_parameter_profile('pulse_quality_1m.json'),
     'focused': FOCUSED_PARAM_GRID,
     'full': FULL_PARAM_GRID,
     'signal': PHASE_A_GRID,
@@ -355,6 +398,8 @@ def validate_parameter_grid(grid):
             raise ValueError('Pulse grids tune signal and sizing parameters only; capital and execution costs are fixed policies')
         if not values or any(not is_valid_candidate({key:value}) for value in values):
             raise ValueError(f'Invalid Pulse grid: {key}')
+    from strategy_adapter import validate_profile_domains
+    validate_profile_domains(grid, CANONICAL_PARAMETER_DOMAINS, profile_name='Pulse')
 
 
 
@@ -390,4 +435,9 @@ def optimizer_parameter_profiles(timeframe='1m'):
         for side in ('long', 'short'):
             for key, values in settings.items():
                 profiles['quality'][f'{side}_{key}'] = values
+    for name, grid in profiles.items():
+        try:
+            validate_parameter_grid(grid)
+        except ValueError as exc:
+            raise ValueError(f'Parameter profile {name!r}: {exc}') from exc
     return profiles

@@ -195,9 +195,71 @@ class PulseTests(unittest.TestCase):
                     frame[col] = 200 - frame[col]
                 frame[['High', 'Low']] = frame[['Low', 'High']].to_numpy()
             frame.loc[23:, ['Open', 'High', 'Low', 'Close']] = 50. if side == 'long' else 200.
-            result = self.run_frame(frame, tune={'leverage':3., 'max_gross_exposure':3.})
+            with patch.object(TradeEngine, 'resolve_intrabar_exit', autospec=True,
+                              side_effect=TradeEngine.resolve_intrabar_exit) as resolve, patch.object(
+                    TradeEngine, 'execute_protective_exit', autospec=True,
+                    side_effect=TradeEngine.execute_protective_exit) as execute:
+                result = self.run_frame(frame, tune={'leverage':3., 'max_gross_exposure':3.})
+            candle = resolve.call_args.kwargs
+            self.assertEqual((candle['open_price'], candle['high_price'], candle['low_price']),
+                             tuple(frame.loc[23, ['Open', 'High', 'Low']]))
+            event = execute.call_args.args[1]
+            self.assertEqual((event.kind, event.execution_phase), ('liquidation', 'open'))
+            self.assertIn('00:23:00', execute.call_args.args[4])
             self.assertEqual(result['liquidations'], 1)
             self.assertEqual(self.events(result, 'exit')[0]['reason'], 'liquidation_exit')
+            self.assertEqual(self.events(result, 'exit')[0]['execution_phase'], 'open')
+            self.assertEqual(result['diagnostics']['liquidation_exit'], 1)
+
+    def test_leveraged_stop_wins_even_when_candle_touches_liquidation(self):
+        for mirrored in (False, True):
+            for bar, opening, phase in [(22, 110., 'intrabar'), (23, 110., 'intrabar'),
+                                         (23, 100., 'open')]:
+                with self.subTest(mirrored=mirrored, bar=bar, phase=phase):
+                    frame = candles()
+                    frame.loc[bar, ['Open', 'High', 'Low', 'Close']] = [opening, 111., 50., 110.]
+                    if mirrored:
+                        old = frame.copy()
+                        frame['Open'], frame['Close'] = 200-old.Open, 200-old.Close
+                        frame['High'], frame['Low'] = 200-old.Low, 200-old.High
+                    with patch.object(TradeEngine, 'execute_protective_exit', autospec=True,
+                                      side_effect=TradeEngine.execute_protective_exit) as execute:
+                        result = self.run_frame(frame, tune={'leverage':3., 'max_gross_exposure':3.})
+                    exit = self.events(result, 'exit')[0]
+                    self.assertEqual((exit['bar'], exit['reason'], exit['execution_phase']),
+                                     (bar, 'stop_exit', phase))
+                    self.assertEqual(exit['price'], 100. if phase == 'open' else exit['stop'])
+                    minute = bar if phase == 'open' else bar + 1
+                    self.assertIn(f'00:{minute:02d}:00', execute.call_args_list[0].args[4])
+                    self.assertEqual(result['liquidations'], 0)
+                    self.assertEqual(result['diagnostics']['stop_exit'], 1)
+
+    def test_pending_next_open_exit_precedes_intrabar_protection(self):
+        for mirrored in (False, True):
+            frame = candles()
+            frame.loc[25, 'Low'] = 50.
+            if mirrored:
+                old = frame.copy()
+                frame['Open'], frame['Close'] = 200-old.Open, 200-old.Close
+                frame['High'], frame['Low'] = 200-old.Low, 200-old.High
+            result = self.run_frame(frame, tune={'leverage':3.})
+            exit = self.events(result, 'exit')[0]
+            self.assertEqual((exit['bar'], exit['reason']), (25, 'time_exit'))
+            self.assertEqual(exit['price'], 90. if mirrored else 110.)
+            self.assertEqual(result['liquidations'], 0)
+
+    def test_pulse_explicitly_supplies_entry_reason(self):
+        positions = []
+        original = TradeEngine.open_risk_position
+        def capture(engine, *args, **kwargs):
+            self.assertEqual(kwargs['entry_reason'], 'range_breakout')
+            result = original(engine, *args, **kwargs)
+            positions.append(result[0])
+            return result
+        with patch.object(TradeEngine, 'open_risk_position', capture):
+            self.run_frame()
+        self.assertTrue(positions)
+        self.assertTrue(all(position.reason == 'range_breakout' for position in positions))
 
     def test_reject_stop_beyond_leveraged_liquidation(self):
         engine = TradeEngine(first_balance=1000, tactical_balance=1000, optimize=True)

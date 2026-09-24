@@ -1,11 +1,12 @@
 import json
+import copy
 import sys
 import tempfile
 import types
 import unittest
 from pathlib import Path
 
-from strategy_adapter import load_grid_source, normalize_grid, resolve_strategy
+from strategy_adapter import load_grid_source, normalize_grid, resolve_strategy, validate_profile_domains
 
 
 class StrategyAdapterTests(unittest.TestCase):
@@ -44,6 +45,46 @@ class StrategyAdapterTests(unittest.TestCase):
     def test_grid_rejects_empty_values(self):
         with self.assertRaises(ValueError):
             normalize_grid({"x": []})
+
+    def test_profile_subset_is_valid_without_mutating_inputs(self):
+        canonical = {'leverage': [5, 10, 20]}
+        profile = {'leverage': [5, 20]}
+        before = copy.deepcopy((canonical, profile))
+        validate_profile_domains(profile, canonical, profile_name='narrow')
+        self.assertEqual((canonical, profile), before)
+
+    def test_profile_rejects_unsupported_values_with_domain_details(self):
+        with self.assertRaises(ValueError) as error:
+            validate_profile_domains({'leverage': [3, 5, 10]},
+                                     {'leverage': [5, 10, 20]}, profile_name='narrow')
+        for detail in ("'narrow'", "'leverage'", 'unsupported: [3]', 'allowed: [5, 10, 20]'):
+            self.assertIn(detail, str(error.exception))
+
+    def test_profile_checks_directions_independently(self):
+        canonical = {side + '_leverage': [5, 10, 20] for side in ('long', 'short')}
+        with self.assertRaisesRegex(ValueError, "'short_leverage'.*unsupported: \\[3\\]"):
+            validate_profile_domains({'long_leverage': [5, 20], 'short_leverage': [3, 5]}, canonical)
+
+    def test_json_and_module_loaders_validate_against_selected_strategy(self):
+        module = types.ModuleType('temporary_domain_strategy')
+        module.param_grid = {'leverage': [5, 10, 20]}
+        module.demo = lambda **kwargs: {}
+        module.profiles = {'narrow': {'leverage': [5, 20]}}
+        sys.modules[module.__name__] = module
+        try:
+            adapter = resolve_strategy(module.__name__ + ':demo')
+            before = copy.deepcopy(module.param_grid)
+            loaded = load_grid_source(module.__name__ + ':profiles', strategy_adapter=adapter)
+            loaded['narrow']['leverage'].append(10)
+            self.assertEqual(module.profiles['narrow']['leverage'], [5, 20])
+            self.assertEqual(module.param_grid, before)
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / 'invalid.json'
+                path.write_text(json.dumps({'leverage': [3, 5]}))
+                with self.assertRaisesRegex(ValueError, 'invalid.json.*leverage.*unsupported'):
+                    load_grid_source(path, strategy_adapter=adapter)
+        finally:
+            sys.modules.pop(module.__name__, None)
 
 
 if __name__ == "__main__":

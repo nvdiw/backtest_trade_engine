@@ -1,4 +1,5 @@
 import ast
+import copy
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -239,6 +240,132 @@ class TradeEngineStateTests(unittest.TestCase):
         )
         self.assertTrue(result["liquidated"])
         self.assertAlmostEqual(result["close_price"], 6.0)
+
+
+class ProtectiveExitTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = TradeEngine(optimize=True, verbose=False, maintenance_margin_rate=.01)
+
+    def position(self, side, **kwargs):
+        account = AccountState(balance=1000.)
+        position, stop, rejected = self.engine.open_risk_position(
+            0, [100.], [OPEN_TIME], account, side=side, stop_distance=5.,
+            risk_per_trade=.01, max_gross_exposure=3., trade_id='protective',
+            leverage=10., **kwargs)
+        self.assertIsNone(rejected)
+        return position, stop, account
+
+    def resolve(self, side, opening, adverse, stop=True):
+        position, stop_price, account = self.position(side)
+        before = copy.deepcopy((position, account))
+        # Mirror all prices around 100, including high/low, stop and liquidation.
+        opening = opening if side == 'long' else 200 - opening
+        if opening in (91., 109.):
+            opening = self.engine.liquidation_price(side, position.entry_price, position.leverage)
+        high, low = (101., adverse) if side == 'long' else (200 - adverse, 99.)
+        event = self.engine.resolve_intrabar_exit(
+            position=position, open_price=opening, high_price=high, low_price=low,
+            stop_price=stop_price if stop else None, stop_reason='trailing_stop_exit')
+        self.assertEqual((position, account), before)
+        return event
+
+    def test_gap_liquidation_both_sides(self):
+        for side, price in [('long', 91.), ('short', 109.)]:
+            for opening in (89., 91.):
+                with self.subTest(side=side, opening=opening):
+                    event = self.resolve(side, opening, 89.)
+                    self.assertEqual((event.kind, event.execution_phase), ('liquidation', 'open'))
+                    self.assertAlmostEqual(event.reference_price, price)
+                    self.assertEqual(event.reason, 'liquidation_exit')
+
+    def test_gap_stop_both_sides(self):
+        for side, price in [('long', 93.), ('short', 107.)]:
+            with self.subTest(side=side):
+                event = self.resolve(side, 93., 89.)
+                self.assertEqual((event.kind, event.execution_phase), ('stop', 'open'))
+                self.assertEqual(event.reference_price, price)
+
+    def test_intrabar_stop_precedes_liquidation_both_sides(self):
+        for side, price in [('long', 95.), ('short', 105.)]:
+            with self.subTest(side=side):
+                event = self.resolve(side, 100., 89.)
+                self.assertEqual((event.kind, event.execution_phase), ('stop', 'intrabar'))
+                self.assertEqual(event.reference_price, price)
+                self.assertEqual(event.reason, 'trailing_stop_exit')
+
+    def test_intrabar_liquidation_without_stop_both_sides(self):
+        for side in ('long', 'short'):
+            with self.subTest(side=side):
+                event = self.resolve(side, 100., 89., stop=False)
+                self.assertEqual((event.kind, event.execution_phase), ('liquidation', 'intrabar'))
+
+    def test_no_event_both_sides(self):
+        for side in ('long', 'short'):
+            self.assertIsNone(self.resolve(side, 100., 96.))
+            self.assertIsNone(self.resolve(side, 100., 96., stop=False))
+
+    def test_long_short_symmetry_including_exact_stop_touch(self):
+        for opening, adverse, stop in [(89., 89., True), (95., 89., True),
+                                       (100., 95., True), (100., 89., False)]:
+            long = self.resolve('long', opening, adverse, stop)
+            short = self.resolve('short', opening, adverse, stop)
+            self.assertEqual((long.kind, long.execution_phase, long.reason),
+                             (short.kind, short.execution_phase, short.reason))
+            self.assertAlmostEqual(long.reference_price + short.reference_price, 200.)
+
+    def test_invalid_stop_does_not_mask_liquidation(self):
+        for side in ('long', 'short'):
+            position, _, _ = self.position(side)
+            liq = self.engine.liquidation_price(side, 100., 10.)
+            for stop in (liq, liq - 1 if side == 'long' else liq + 1, float('nan')):
+                event = self.engine.resolve_intrabar_exit(
+                    position=position, open_price=100., high_price=111., low_price=89., stop_price=stop)
+                self.assertEqual((event.kind, event.execution_phase), ('liquidation', 'intrabar'))
+
+    def test_entry_reason_default_and_caller_override(self):
+        for side in ('long', 'short'):
+            self.assertEqual(self.position(side)[0].reason, 'strategy_entry')
+            self.assertEqual(self.position(side, entry_reason='range_breakout')[0].reason, 'range_breakout')
+
+    def test_stop_at_or_beyond_liquidation_rejected_without_account_mutation(self):
+        for side in ('long', 'short'):
+            for distance in (10., 11.):
+                account = AccountState(balance=1000.)
+                before = copy.deepcopy(account)
+                engine = TradeEngine(optimize=True, verbose=False)
+                position, stop, rejected = engine.open_risk_position(
+                    0, [100.], [OPEN_TIME], account, side=side, stop_distance=distance,
+                    risk_per_trade=.01, max_gross_exposure=3., trade_id='invalid', leverage=10.)
+                self.assertEqual((position, stop, rejected), (None, None, 'stop_beyond_liquidation'))
+                self.assertEqual(account, before)
+
+    def test_execution_reuses_stop_and_liquidation_ledgers(self):
+        self.engine.fee_rate = .001
+        self.engine.slippage_rate = .001
+        self.engine.funding_rate_per_8h = .001
+        self.engine.liquidation_fee_rate = .002
+        for side in ('long', 'short'):
+            for opening, stop_enabled in [(100., True), (100., False),
+                                          (80. if side == 'long' else 120., True)]:
+                position, stop, account = self.position(side)
+                expected_account = copy.deepcopy(account)
+                expected_position = copy.deepcopy(position)
+                event = self.engine.resolve_intrabar_exit(
+                    position=position, open_price=opening, high_price=120., low_price=80.,
+                    stop_price=stop if stop_enabled else None)
+                time = '2026-01-01 08:00:00'
+                if event.kind == 'stop':
+                    expected = self.engine.close_at_reference(expected_position, expected_account,
+                        event.reference_price, time, reason=event.reason)
+                else:
+                    check = self.engine.check_liquidation_long if side == 'long' else self.engine.check_liquidation_short
+                    expected = check(0, [80. if side == 'long' else 120.], [time],
+                                     expected_position, expected_account, reason_to_close=event.reason)
+                actual = self.engine.execute_protective_exit(event, position, account, time)
+                self.assertEqual(actual, expected)
+                self.assertEqual(account, expected_account)
+                self.assertEqual(account.count_closed_orders, 1)
+                self.assertEqual(account.total_liquids, int(event.kind == 'liquidation'))
 
 
 class MarketDataWarmupTests(unittest.TestCase):

@@ -7,7 +7,8 @@ from pathlib import Path
 from datetime import datetime, timezone
 from functools import lru_cache
 from dataclasses import dataclass, field, fields
-from typing import Optional
+from typing import Literal, Optional
+from financial_accounting import positive, rate, gross_pnl, execution_fee, adverse_fill, funding_charge, transfer_savings, round_quantity, linear_close
 
 import numpy as np
 import pandas as pd
@@ -62,6 +63,16 @@ class Position(_DataclassMapping):
     open_time_value: str
     target_close_price_loss: Optional[float]
     reason: str
+    closed: bool = False
+
+    @property
+    def reserved_margin(self):
+        """Historical margin stays on the trade record; closed collateral is zero."""
+        return 0.0 if self.closed else self.margin
+
+    @property
+    def reserved_margin_no_fee(self):
+        return 0.0 if self.closed else self.margin_no_fee
 
     @classmethod
     def from_open_result(
@@ -95,6 +106,16 @@ class Position(_DataclassMapping):
             target_close_price_loss=entry_price,
             reason=reason,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionEvent:
+    """A protective exit decision; applying it is a separate ledger operation."""
+
+    kind: Literal['stop', 'liquidation']
+    reason: str
+    reference_price: float
+    execution_phase: Literal['open', 'intrabar']
 
 
 @dataclass(slots=True)
@@ -243,11 +264,14 @@ class TradeEngine:
         self.safe_leverage_balance_pct_med = safe_leverage_balance_pct_med
         self.safe_leverage_balance_pct_high = safe_leverage_balance_pct_high
         self.save_money_recover_trigger_pct = save_money_recover_trigger_pct
-        self.fee_rate = max(0.0, float(fee_rate))
-        self.slippage_rate = max(0.0, float(slippage_rate))
-        self.funding_rate_per_8h = abs(float(funding_rate_per_8h))
-        self.maintenance_margin_rate = max(0.0, float(maintenance_margin_rate))
-        self.liquidation_fee_rate = max(0.0, float(liquidation_fee_rate))
+        positive(first_balance, 'first_balance')
+        for name in ('leverage', 'safe_leverage_low', 'safe_leverage_med', 'safe_leverage_high'):
+            positive(getattr(self, name), name)
+        self.fee_rate = rate(float(fee_rate), 'fee_rate')
+        self.slippage_rate = rate(float(slippage_rate), 'slippage_rate')
+        self.funding_rate_per_8h = rate(float(funding_rate_per_8h), 'funding_rate_per_8h')
+        self.maintenance_margin_rate = rate(float(maintenance_margin_rate), 'maintenance_margin_rate')
+        self.liquidation_fee_rate = rate(float(liquidation_fee_rate), 'liquidation_fee_rate')
         self.verbose = bool(verbose)
         if self.verbose:
             import sys
@@ -258,7 +282,7 @@ class TradeEngine:
         if track_equity_curve is None:
             track_equity_curve = not bool(optimize)
         self.track_equity_curve = bool(track_equity_curve)
-        self.equity_peak = None
+        self.equity_peak = float(first_balance)
         # self.just_one_time = True
 
     @staticmethod
@@ -444,13 +468,17 @@ class TradeEngine:
         if self.funding_rate_per_8h <= 0 or notional <= 0:
             return 0.0
         try:
-            opened = pd.to_datetime(open_time, utc=True)
-            closed = pd.to_datetime(close_time, utc=True)
+            # Scalar timestamps preserve nanoseconds without pandas' array
+            # construction and format inference on every open-position mark.
+            # Naive inputs retain the existing UTC interpretation.
+            opened = pd.Timestamp(open_time)
+            closed = pd.Timestamp(close_time)
+            opened = opened.tz_localize('UTC') if opened.tzinfo is None else opened.tz_convert('UTC')
+            closed = closed.tz_localize('UTC') if closed.tzinfo is None else closed.tz_convert('UTC')
             elapsed_hours = max(0.0, (closed - opened).total_seconds() / 3600.0)
         except (TypeError, ValueError):
             return 0.0
-        intervals = int(math.ceil(elapsed_hours / 8.0 - 1e-12))
-        return float(notional) * self.funding_rate_per_8h * max(0, intervals)
+        return funding_charge(float(notional), elapsed_hours, self.funding_rate_per_8h)
 
     def _update_drawdown(self, equity_curve, max_drawdown, total_assets):
         if self.track_equity_curve:
@@ -477,22 +505,31 @@ class TradeEngine:
 
     @staticmethod
     def position_equity(position, price):
-        if position.side == "long":
-            pnl_percent = (price - position.entry_price) / position.entry_price * 100
-        else:
-            pnl_percent = (position.entry_price - price) / position.entry_price * 100
-        return position.margin + position.margin * pnl_percent * position.leverage / 100
+        if position.closed:
+            return 0.0
+        return position.margin + gross_pnl(position.side, position.position_size, position.entry_price, price)
 
     @staticmethod
     def position_equity_no_fee(position, price):
         """Mark one position using its fee-free size and margin fields."""
-        direction = 1.0 if position.side == "long" else -1.0
-        pnl = (
-            position.position_size_no_fee
-            * (price - position.entry_price)
-            * direction
-        )
-        return position.margin_no_fee + pnl
+        if position.closed:
+            return 0.0
+        return position.margin_no_fee + gross_pnl(
+            position.side, position.position_size_no_fee, position.entry_price, price)
+
+    transfer_savings = staticmethod(transfer_savings)
+
+    @staticmethod
+    def _validate_position(position, side):
+        if position.closed:
+            raise ValueError('position is already closed')
+        if position.side != side:
+            raise ValueError('position side does not match execution method')
+        for name in ('entry_price', 'position_size', 'margin', 'leverage'):
+            positive(getattr(position, name), name)
+        for name in ('position_size_no_fee', 'margin_no_fee'):
+            if not math.isfinite(getattr(position, name)) or getattr(position, name) < 0:
+                raise ValueError(f'{name} must be finite and nonnegative')
 
     @classmethod
     def open_positions_equity(cls, positions, price, exclude_position=None):
@@ -578,6 +615,8 @@ class TradeEngine:
         remaining_open_equity=None,
     ):
         """Close the full supplied long and mutate AccountState atomically."""
+        self._validate_position(position, 'long')
+        rate(fee_rate, 'fee_rate')
         result = self._calculate_close_long(
             i, prices, times,
             position.entry_price, position.position_size, position.position_size_no_fee,
@@ -597,12 +636,14 @@ class TradeEngine:
         )
         account.apply_result(result)
         account.record_closed_trade("long", result)
+        position.closed = True
         return result
 
     def open_risk_position(self, i, prices, times, account, *, side, stop_distance,
                            risk_per_trade, max_gross_exposure, trade_id,
                            quantity_step=0.0, min_quantity=0.0, min_notional=0.0,
-                           leverage=1.0, trade_amount_percent=1.0):
+                           leverage=1.0, trade_amount_percent=1.0,
+                           entry_reason='strategy_entry'):
         """Risk-budgeted entry with exposure and margin caps in the shared ledger.
 
         Risk excludes costs/gaps. Reserve both estimated fees in the cash cap;
@@ -614,7 +655,12 @@ class TradeEngine:
             raise ValueError('Invalid leverage or margin allocation')
         if not math.isfinite(stop_distance) or stop_distance <= 0:
             return None, None, 'invalid_stop_distance'
-        fill = float(prices[i]) * (1 + self.slippage_rate if side == 'long' else 1 - self.slippage_rate)
+        positive(risk_per_trade, 'risk_per_trade')
+        positive(max_gross_exposure, 'max_gross_exposure')
+        for name, value in (('min_quantity', min_quantity), ('min_notional', min_notional)):
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f'{name} must be finite and nonnegative')
+        fill = adverse_fill(float(prices[i]), side, True, self.slippage_rate)
         equity = account.balance + account.save_money
         if min(fill, equity, account.balance, account.tactical_balance) <= 0:
             return None, None, 'insufficient_balance'
@@ -626,25 +672,92 @@ class TradeEngine:
         qty = min(limits.values())
         self.last_risk_sizing = dict(limits=limits, binding_limit=min(limits, key=limits.get),
                                      account_equity=equity)
-        if quantity_step:
-            from decimal import Decimal, ROUND_FLOOR
-            step = Decimal(str(quantity_step))
-            qty = float((Decimal(str(qty)) / step).to_integral_value(rounding=ROUND_FLOOR) * step)
+        qty = round_quantity(qty, quantity_step)
         if qty <= 0 or qty < min_quantity or qty * fill < min_notional:
             return None, None, 'below_minimum_order'
         stop = fill - stop_distance if side == 'long' else fill + stop_distance
         if stop <= 0:
             return None, None, 'invalid_stop_price'
         # Stop must precede liquidation intrabar; gaps are handled at the next open.
-        if leverage > 1 and stop_distance / fill >= 1 / leverage - self.maintenance_margin_rate:
+        self.liquidation_price(side, fill, leverage)
+        if stop_distance / fill >= 1 / leverage - self.maintenance_margin_rate:
             return None, None, 'stop_beyond_liquidation'
         fraction = qty * fill / (leverage * account.tactical_balance)
+        no_fee_cash = account.balance_without_fee
+        no_fee_limits = position_size_limits(
+            equity=no_fee_cash + account.save_money, balance=no_fee_cash, fill=fill,
+            stop_distance=stop_distance, risk_per_trade=risk_per_trade,
+            max_gross_exposure=max_gross_exposure, trade_amount_percent=trade_amount_percent,
+            leverage=leverage, fee_rate=0.)
+        no_fee_qty = max(0., round_quantity(min(no_fee_limits.values()), quantity_step))
+        if no_fee_qty < min_quantity or no_fee_qty * fill < min_notional:
+            no_fee_qty = 0.
         method = self.open_long if side == 'long' else self.open_short
         opened = method(i, prices, times, account, trade_amount_percent=fraction, leverage=leverage)
+        # Apply the identical sizing request with zero costs to the shadow cash,
+        # rather than reusing the fee-constrained actual quantity.
+        opened['position_size_no_fee'] = no_fee_qty
+        opened['position_value_no_fee'] = no_fee_qty * fill
+        opened['margin_no_fee'] = no_fee_qty * fill / leverage
+        account.balance_without_fee = no_fee_cash - opened['margin_no_fee']
+        opened['balance_without_fee'] = account.balance_without_fee
         position = Position.from_open_result(opened, trade_id=trade_id, side=side,
                                             entry_index=i, high_price=opened['entry_price'],
-                                            low_price=opened['entry_price'], reason='range_breakout')
+                                            low_price=opened['entry_price'], reason=entry_reason)
         return position, stop, None
+
+    def liquidation_price(self, side, entry_price, leverage):
+        """Isolated-margin trigger, not a price-based settlement fill.
+
+        At this trigger the maintenance residual is forfeited. Legacy settlement
+        therefore wipes margin and charges entry-notional-based liquidation fees.
+        """
+        positive(entry_price, 'entry_price')
+        positive(leverage, 'leverage')
+        if self.maintenance_margin_rate >= 1 / leverage:
+            raise ValueError('maintenance margin must be below initial margin fraction')
+        if side == 'long':
+            return entry_price * (1 - 1 / leverage + self.maintenance_margin_rate)
+        if side == 'short':
+            return entry_price * (1 + 1 / leverage - self.maintenance_margin_rate)
+        raise ValueError('side must be long or short')
+
+    def resolve_intrabar_exit(self, *, position, open_price, high_price, low_price,
+                              stop_price=None, stop_reason='stop_exit') -> Optional[ExecutionEvent]:
+        """Resolve O/H/L for an already-open position without mutating the ledger.
+
+        Order: gap liquidation, gap stop, intrabar stop, intrabar liquidation.
+        Stops must be strictly inside the liquidation boundary; missing, nonfinite,
+        or invalid stops provide no protection. Gap stops reference the open;
+        intrabar stops reference the stop. Liquidations retain threshold pricing.
+        Strategy exits scheduled for the open precede any intrabar event.
+        """
+        liq = self.liquidation_price(position.side, position.entry_price, position.leverage)
+        direction = 1 if position.side == 'long' else -1
+        extreme = low_price if position.side == 'long' else high_price
+        valid_stop = (stop_price is not None and math.isfinite(stop_price)
+                      and direction * (stop_price - liq) > 0)
+        if direction * (open_price - liq) <= 0:
+            return ExecutionEvent('liquidation', 'liquidation_exit', liq, 'open')
+        if valid_stop and direction * (open_price - stop_price) <= 0:
+            return ExecutionEvent('stop', stop_reason, float(open_price), 'open')
+        if valid_stop and direction * (extreme - stop_price) <= 0:
+            return ExecutionEvent('stop', stop_reason, float(stop_price), 'intrabar')
+        if direction * (extreme - liq) <= 0:
+            return ExecutionEvent('liquidation', 'liquidation_exit', liq, 'intrabar')
+        return None
+
+    def execute_protective_exit(self, event, position, account, time):
+        """Apply a resolved event through existing close/liquidation accounting."""
+        if event.kind == 'stop':
+            return self.close_at_reference(position, account, event.reference_price,
+                                           time, reason=event.reason)
+        # A resolved liquidation has already reached the threshold. A one-point
+        # threshold series reuses the legacy ledger without passing candle opens
+        # as low/high prices or changing liquidation pricing/accounting.
+        method = self.check_liquidation_long if position.side == 'long' else self.check_liquidation_short
+        return method(0, [event.reference_price], [time], position, account,
+                      reason_to_close=event.reason)
 
     @staticmethod
     def protective_stop_reference(side, stop, open_price, high, low, *, data_gap=False):
@@ -663,6 +776,8 @@ class TradeEngine:
 
     def accrued_position_costs(self, position, time):
         """Entry fee and accrued funding; no unexecuted exit is fabricated."""
+        if position.closed:
+            return 0.0
         notional = position.entry_price * position.position_size
         return notional * self.fee_rate + self._funding_cost(notional, position.open_time_value, time)
 
@@ -686,6 +801,8 @@ class TradeEngine:
         remaining_open_equity=None,
     ):
         """Close the full supplied short and mutate AccountState atomically."""
+        self._validate_position(position, 'short')
+        rate(fee_rate, 'fee_rate')
         result = self._calculate_close_short(
             i, prices, times,
             position.entry_price, position.position_size, position.position_size_no_fee,
@@ -705,6 +822,7 @@ class TradeEngine:
         )
         account.apply_result(result)
         account.record_closed_trade("short", result)
+        position.closed = True
         return result
 
     def check_liquidation_long(
@@ -724,6 +842,7 @@ class TradeEngine:
         balance_before_log_override_no_fee=None,
         remaining_open_equity=None,
     ):
+        self._validate_position(position, 'long')
         result = self._calculate_liquidation_long(
             i, low_prices, close_times,
             position.entry_price, position.leverage, position.margin,
@@ -736,11 +855,13 @@ class TradeEngine:
             account.tactical_balance, position.reason if reason_to_close is None else reason_to_close,
             balance_before_close_snapshot, balance_before_close_no_fee_snapshot,
             balance_before_log_override, balance_before_log_override_no_fee,
-            remaining_open_equity,
+            remaining_open_equity, margin_no_fee=position.margin_no_fee,
         )
         account.apply_result(result)
         if result and result.get("liquidated"):
             account.record_closed_trade("long", result, liquidated=True)
+            account.total_profit_percent += result['profit_percent']
+            position.closed = True
         return result
 
     def check_liquidation_short(
@@ -760,6 +881,7 @@ class TradeEngine:
         balance_before_log_override_no_fee=None,
         remaining_open_equity=None,
     ):
+        self._validate_position(position, 'short')
         result = self._calculate_liquidation_short(
             i, high_prices, close_times,
             position.entry_price, position.leverage, position.margin,
@@ -772,11 +894,13 @@ class TradeEngine:
             account.tactical_balance, position.reason if reason_to_close is None else reason_to_close,
             balance_before_close_snapshot, balance_before_close_no_fee_snapshot,
             balance_before_log_override, balance_before_log_override_no_fee,
-            remaining_open_equity,
+            remaining_open_equity, margin_no_fee=position.margin_no_fee,
         )
         account.apply_result(result)
         if result and result.get("liquidated"):
             account.record_closed_trade("short", result, liquidated=True)
+            account.total_profit_percent += result['profit_percent']
+            position.closed = True
         return result
 
 
@@ -792,7 +916,11 @@ class TradeEngine:
         if tactical_balance is None:
             tactical_balance = balance
 
-        entry_price = open_prices[i] * (1.0 + self.slippage_rate)
+        entry_price = adverse_fill(open_prices[i], 'long', True, self.slippage_rate)
+        positive(trade_amount_percent, 'trade_amount_percent')
+        if not math.isfinite(balance) or not math.isfinite(balance_without_fee):
+            raise ValueError('balances must be finite')
+        positive(tactical_balance, 'tactical_balance')
 
         portfolio_balance_before_open = margin_balance if margin_balance is not None else balance
         portfolio_balance_before_open_no_fee = margin_balance_no_fee if margin_balance_no_fee is not None else balance_without_fee
@@ -830,6 +958,8 @@ class TradeEngine:
         else:
             leverage = leverage
 
+        positive(leverage, 'leverage')
+        self.liquidation_price('long', entry_price, leverage)
         position_value = margin * leverage
         position_size = position_value / entry_price
 
@@ -882,7 +1012,7 @@ class TradeEngine:
                 balance_before_log_override=None, balance_before_log_override_no_fee=None, remaining_open_equity=None):
         """Close 100% of the supplied long position using its original leverage."""
 
-        close_price = open_prices[i] * (1.0 - self.slippage_rate)
+        close_price = adverse_fill(open_prices[i], 'long', False, self.slippage_rate)
         if balance_before_close_snapshot is None:
             free_balance_before_close = balance
         else:
@@ -892,24 +1022,16 @@ class TradeEngine:
         else:
             free_balance_before_close_no_fee = balance_before_close_no_fee_snapshot
 
-        # PnL
-        pnl = position_size * (close_price - entry_price)
-        pnl_no_fee = position_size_no_fee * (close_price - entry_price)
-
-        # Fee like Toobit
-        entry_fee = entry_price * position_size * fee_rate
-        exit_fee = close_price * position_size * fee_rate
-        funding_fee = self._funding_cost(
-            entry_price * position_size, open_time_value, open_times[i]
-        )
-        total_fee = entry_fee + exit_fee + funding_fee
-
-        # Update balance
-        balance += margin + pnl - total_fee
-        balance_without_fee += margin_no_fee + pnl_no_fee
-
-        # per-position net result (stable under multi-position mode)
-        profit = pnl - total_fee
+        settled = linear_close(
+            side='long', entry_price=entry_price, exit_price=close_price,
+            quantity=position_size, margin=margin, balance=balance,
+            quantity_no_fee=position_size_no_fee, margin_no_fee=margin_no_fee,
+            balance_without_fee=balance_without_fee, entry_fee_rate=fee_rate, exit_fee_rate=fee_rate,
+            funding_fee=self._funding_cost(entry_price * position_size, open_time_value, open_times[i]))
+        pnl, pnl_no_fee = settled['pnl'], settled['pnl_no_fee']
+        entry_fee, exit_fee, funding_fee = settled['entry_fee'], settled['exit_fee'], settled['funding_fee']
+        total_fee, profit = settled['total_fee'], settled['profit']
+        balance, balance_without_fee = settled['balance'], settled['balance_without_fee']
 
         logged_balance_before, logged_balance_after = self._resolve_csv_balances(
             free_balance_before_close,
@@ -992,11 +1114,11 @@ class TradeEngine:
             close_time_value,
             entry_price,
             close_price,
-            round(tactical_balance, 2),
-            round(log_total_assets, 2),
-            round(logged_balance_before, 2),
-            round(logged_balance_after, 2),
-            round(margin , 2),
+            tactical_balance,
+            log_total_assets,
+            logged_balance_before,
+            logged_balance_after,
+            margin,
             leverage,
             trade_amount_percent,
             profit,
@@ -1029,6 +1151,7 @@ class TradeEngine:
             'profits_lst': profits_lst,
             'total_profit_percent': total_profit_percent,
             'pnl': pnl,
+            'pnl_no_fee': pnl_no_fee,
             'pnl_percent': pnl_percent,
             'count_closed_orders': count_closed_orders,
             'equity_curve': equity_curve,
@@ -1062,7 +1185,11 @@ class TradeEngine:
         if tactical_balance is None:
             tactical_balance = balance
 
-        entry_price = open_prices[i] * (1.0 - self.slippage_rate)
+        entry_price = adverse_fill(open_prices[i], 'short', True, self.slippage_rate)
+        positive(trade_amount_percent, 'trade_amount_percent')
+        if not math.isfinite(balance) or not math.isfinite(balance_without_fee):
+            raise ValueError('balances must be finite')
+        positive(tactical_balance, 'tactical_balance')
 
         portfolio_balance_before_open = margin_balance if margin_balance is not None else balance
         portfolio_balance_before_open_no_fee = margin_balance_no_fee if margin_balance_no_fee is not None else balance_without_fee
@@ -1100,6 +1227,8 @@ class TradeEngine:
         else:
             leverage = leverage
 
+        positive(leverage, 'leverage')
+        self.liquidation_price('long', entry_price, leverage)
         position_value = margin * leverage
         position_size = position_value / entry_price
 
@@ -1152,7 +1281,7 @@ class TradeEngine:
             balance_before_log_override=None, balance_before_log_override_no_fee=None, remaining_open_equity=None):
         """Close 100% of the supplied short position using its original leverage."""
 
-        close_price = open_prices[i] * (1.0 + self.slippage_rate)
+        close_price = adverse_fill(open_prices[i], 'short', False, self.slippage_rate)
         if balance_before_close_snapshot is None:
             free_balance_before_close = balance
         else:
@@ -1162,24 +1291,16 @@ class TradeEngine:
         else:
             free_balance_before_close_no_fee = balance_before_close_no_fee_snapshot
 
-        # PnL
-        pnl = position_size * (entry_price - close_price)
-        pnl_no_fee = position_size_no_fee * (entry_price - close_price)
-
-        # Fee like Toobit
-        entry_fee = entry_price * position_size * fee_rate
-        exit_fee = close_price * position_size * fee_rate
-        funding_fee = self._funding_cost(
-            entry_price * position_size, open_time_value, open_times[i]
-        )
-        total_fee = entry_fee + exit_fee + funding_fee
-
-        # Update balance
-        balance += margin + pnl - total_fee
-        balance_without_fee += margin_no_fee + pnl_no_fee
-
-        # per-position net result (stable under multi-position mode)
-        profit = pnl - total_fee
+        settled = linear_close(
+            side='short', entry_price=entry_price, exit_price=close_price,
+            quantity=position_size, margin=margin, balance=balance,
+            quantity_no_fee=position_size_no_fee, margin_no_fee=margin_no_fee,
+            balance_without_fee=balance_without_fee, entry_fee_rate=fee_rate, exit_fee_rate=fee_rate,
+            funding_fee=self._funding_cost(entry_price * position_size, open_time_value, open_times[i]))
+        pnl, pnl_no_fee = settled['pnl'], settled['pnl_no_fee']
+        entry_fee, exit_fee, funding_fee = settled['entry_fee'], settled['exit_fee'], settled['funding_fee']
+        total_fee, profit = settled['total_fee'], settled['profit']
+        balance, balance_without_fee = settled['balance'], settled['balance_without_fee']
 
         logged_balance_before, logged_balance_after = self._resolve_csv_balances(
             free_balance_before_close,
@@ -1262,11 +1383,11 @@ class TradeEngine:
             close_time_value,
             entry_price,
             close_price,
-            round(tactical_balance, 2),
-            round(log_total_assets, 2),
-            round(logged_balance_before, 2),
-            round(logged_balance_after, 2),
-            round(margin , 2),
+            tactical_balance,
+            log_total_assets,
+            logged_balance_before,
+            logged_balance_after,
+            margin,
             leverage,
             trade_amount_percent,
             profit,
@@ -1297,6 +1418,7 @@ class TradeEngine:
             'profit': profit,
             'profit_percent': profit_percent,
             'pnl': pnl,
+            'pnl_no_fee': pnl_no_fee,
             'pnl_percent': pnl_percent,
             'profits_lst': profits_lst,
             'total_profit_percent': total_profit_percent,
@@ -1336,12 +1458,10 @@ class TradeEngine:
         balance_before_close_no_fee_snapshot=None,
         balance_before_log_override=None,
         balance_before_log_override_no_fee=None,
-        remaining_open_equity=None
+        remaining_open_equity=None, margin_no_fee=None
     ):
 
-        liquid_price_long = entry_price * (
-            1 - 1 / leverage + self.maintenance_margin_rate
-        )
+        liquid_price_long = self.liquidation_price('long', entry_price, leverage)
 
         # --------------------------
         # NOT LIQUIDATED
@@ -1382,7 +1502,8 @@ class TradeEngine:
         # PnL (FULL LOSS)
         # --------------------------
         pnl = -margin
-        pnl_no_fee = -margin
+        margin_no_fee = margin if margin_no_fee is None else margin_no_fee
+        pnl_no_fee = -margin_no_fee
 
         notional = margin * leverage
         entry_fee = notional * self.fee_rate
@@ -1396,7 +1517,7 @@ class TradeEngine:
         # BALANCE UPDATE (same logic style as close_long)
         # --------------------------
         balance += margin + pnl - total_fee
-        balance_without_fee += margin + pnl_no_fee
+        balance_without_fee += margin_no_fee + pnl_no_fee
 
         profit = pnl - total_fee
         profits_lst.append(profit)
@@ -1414,7 +1535,7 @@ class TradeEngine:
 
         logged_balance_before_no_fee, logged_balance_after_no_fee = self._resolve_csv_balances(
             free_balance_before_close_no_fee,
-            margin,
+            margin_no_fee,
             pnl_no_fee,
             balance_before_override=balance_before_log_override_no_fee,
             remaining_open_margin=remaining_open_margin_no_fee
@@ -1470,11 +1591,11 @@ class TradeEngine:
             close_time_value,
             entry_price,
             close_price,
-            round(tactical_balance, 2),
-            round(total_assets, 2),
-            round(logged_balance_before, 2),
-            round(logged_balance_after, 2),
-            round(margin, 2),
+            tactical_balance,
+            total_assets,
+            logged_balance_before,
+            logged_balance_after,
+            margin,
             leverage,
             trade_amount_percent,
             profit,
@@ -1487,7 +1608,11 @@ class TradeEngine:
             round(save_money, 6),
             profit_percent_per_month,
             has_other_open_positions_at_close,
-            reason_to_close
+            reason_to_close,
+            metadata={"liquidation_model": "isolated_margin_wipe",
+                      "close_price_role": "trigger_not_fill",
+                      "price_pnl": gross_pnl('long', margin * leverage / entry_price, entry_price, close_price),
+                      "liquidation_adjustment": -margin - gross_pnl('long', margin * leverage / entry_price, entry_price, close_price)}
         )
 
         # --------------------------
@@ -1495,6 +1620,8 @@ class TradeEngine:
         # --------------------------
         return {
             'liquidated': True,
+            'close_price_role': 'trigger_not_fill',
+            'liquidation_model': 'isolated_margin_wipe',
             'balance': balance,
             'balance_without_fee': balance_without_fee,
             'deducting_fee_total': deducting_fee_total,
@@ -1507,6 +1634,7 @@ class TradeEngine:
             'close_price': close_price,
             'close_time_value': close_time_value,
             'pnl': pnl,
+            'pnl_no_fee': pnl_no_fee,
             'pnl_percent': pnl_percent,
             'total_fee': total_fee,
             'profit': profit,
@@ -1776,7 +1904,7 @@ class TradeEngine:
         contract.  Strategy-specific numeric metrics may be supplied through
         ``extra_metrics``.
         """
-        positions = list(open_positions or ())
+        positions = [p for p in (open_positions or ()) if not p.closed]
         ending_mark_price = float(ending_mark_price)
         open_margin = sum(position.margin for position in positions)
         marked_equity = self.open_positions_equity(positions, ending_mark_price)
@@ -1831,6 +1959,11 @@ class TradeEngine:
             short_open_positions=sum(position.side == "short" for position in positions),
         )
         result = {
+            "liquidation_model": "isolated_margin_wipe_trigger_not_fill",
+            "no_fee_model": "shadow_cash_same_order_requests",
+            "drawdown_model": "sampled_equity",
+            "terminal_accounting": "mark_to_market_no_synthetic_exit",
+            "settled_fees": round(account.deducting_fee_total, 6),
             "final_balance_static": round(static_balance, 6),
             "final_balance_dynamic": round(final_balance, 6),
             "final_balance": round(final_balance, 6),
@@ -1979,12 +2112,10 @@ class TradeEngine:
         balance_before_close_no_fee_snapshot=None,
         balance_before_log_override=None,
         balance_before_log_override_no_fee=None,
-        remaining_open_equity=None
+        remaining_open_equity=None, margin_no_fee=None
     ):
 
-        liquid_price_short = entry_price * (
-            1 + 1 / leverage - self.maintenance_margin_rate
-        )
+        liquid_price_short = self.liquidation_price('short', entry_price, leverage)
 
         # --------------------------
         # NOT LIQUIDATED
@@ -2025,7 +2156,8 @@ class TradeEngine:
         # PnL (FULL LOSS)
         # --------------------------
         pnl = -margin
-        pnl_no_fee = -margin
+        margin_no_fee = margin if margin_no_fee is None else margin_no_fee
+        pnl_no_fee = -margin_no_fee
 
         notional = margin * leverage
         total_fee = (
@@ -2038,7 +2170,7 @@ class TradeEngine:
         # BALANCE UPDATE (same logic as close_long style)
         # --------------------------
         balance += margin + pnl - total_fee
-        balance_without_fee += margin + pnl_no_fee
+        balance_without_fee += margin_no_fee + pnl_no_fee
 
         profit = pnl - total_fee
         profits_lst.append(profit)
@@ -2056,7 +2188,7 @@ class TradeEngine:
 
         logged_balance_before_no_fee, logged_balance_after_no_fee = self._resolve_csv_balances(
             free_balance_before_close_no_fee,
-            margin,
+            margin_no_fee,
             pnl_no_fee,
             balance_before_override=balance_before_log_override_no_fee,
             remaining_open_margin=remaining_open_margin_no_fee
@@ -2112,11 +2244,11 @@ class TradeEngine:
             close_time_value,
             entry_price,
             close_price,
-            round(tactical_balance, 2),
-            round(total_assets, 2),
-            round(logged_balance_before, 2),
-            round(logged_balance_after, 2),
-            round(margin, 2),
+            tactical_balance,
+            total_assets,
+            logged_balance_before,
+            logged_balance_after,
+            margin,
             leverage,
             trade_amount_percent,
             profit,
@@ -2129,7 +2261,11 @@ class TradeEngine:
             round(save_money, 6),
             profit_percent_per_month,
             has_other_open_positions_at_close,
-            reason_to_close
+            reason_to_close,
+            metadata={"liquidation_model": "isolated_margin_wipe",
+                      "close_price_role": "trigger_not_fill",
+                      "price_pnl": gross_pnl('short', margin * leverage / entry_price, entry_price, close_price),
+                      "liquidation_adjustment": -margin - gross_pnl('short', margin * leverage / entry_price, entry_price, close_price)}
         )
 
         # --------------------------
@@ -2137,6 +2273,8 @@ class TradeEngine:
         # --------------------------
         return {
             'liquidated': True,
+            'close_price_role': 'trigger_not_fill',
+            'liquidation_model': 'isolated_margin_wipe',
             'balance': balance,
             'balance_without_fee': balance_without_fee,
             'deducting_fee_total': deducting_fee_total,
@@ -2149,6 +2287,7 @@ class TradeEngine:
             'close_price': close_price,
             'close_time_value': close_time_value,
             'pnl': pnl,
+            'pnl_no_fee': pnl_no_fee,
             'pnl_percent': pnl_percent,
             'total_fee': total_fee,
             'profit': profit,

@@ -819,19 +819,9 @@ def ma_strategy(
             mark_price = close_prices[i]
             for position in open_positions:
                 total_open_margin_static += position.margin
-                if position.side == "long":
-                    pnl_percent = (
-                        (mark_price - position.entry_price)
-                        / position.entry_price * 100
-                    )
-                else:
-                    pnl_percent = (
-                        (position.entry_price - mark_price)
-                        / position.entry_price * 100
-                    )
                 total_open_margin_dynamic += (
-                    position.margin
-                    + position.margin * pnl_percent * position.leverage / 100
+                    trade_engine.position_equity(position, mark_price)
+                    - trade_engine.accrued_position_costs(position, close_times[i])
                 )
         else:
             total_open_margin_static = 0.0
@@ -904,10 +894,6 @@ def ma_strategy(
                     i, low_prices, close_times, p, account,
                     remaining_open_margin=remaining_open_margin,
                     remaining_open_margin_no_fee=remaining_open_margin_no_fee,
-                    balance_before_close_snapshot=balance_before_close_batch,
-                    balance_before_close_no_fee_snapshot=balance_before_close_batch_no_fee,
-                    balance_before_log_override=p.balance_before_trade,
-                    balance_before_log_override_no_fee=p.balance_before_trade_no_fee,
                     remaining_open_equity=remaining_open_margin,
                 )
                 apply_account_state(account, 'long')
@@ -947,10 +933,6 @@ def ma_strategy(
                     i, high_prices, close_times, p, account,
                     remaining_open_margin=remaining_open_margin,
                     remaining_open_margin_no_fee=remaining_open_margin_no_fee,
-                    balance_before_close_snapshot=balance_before_close_batch,
-                    balance_before_close_no_fee_snapshot=balance_before_close_batch_no_fee,
-                    balance_before_log_override=p.balance_before_trade,
-                    balance_before_log_override_no_fee=p.balance_before_trade_no_fee,
                     remaining_open_equity=remaining_open_margin,
                 )
                 apply_account_state(account, 'short')
@@ -978,6 +960,9 @@ def ma_strategy(
                             )
                             short_close_reasons[i] = liq_reason_text
         if liquidated_any:
+            # This candle's settlements belong to this month, not the next one.
+            if i == len(close_prices) - 1 or str(open_times[i])[:7] != str(open_times[i + 1])[:7]:
+                record_month_equity(i)
             continue
 
         # Keep final-candle mark-to-market/liquidation checks, but do not create
@@ -1005,10 +990,6 @@ def ma_strategy(
                         cooldown_after_big_pnl=long_cfg.cooldown_after_big_pnl,
                         remaining_open_margin=remaining_open_margin,
                         remaining_open_margin_no_fee=remaining_open_margin_no_fee,
-                        balance_before_close_snapshot=balance_before_close_batch,
-                        balance_before_close_no_fee_snapshot=balance_before_close_batch_no_fee,
-                        balance_before_log_override=p.balance_before_trade,
-                        balance_before_log_override_no_fee=p.balance_before_trade_no_fee,
                         remaining_open_equity=remaining_open_margin,
                     )
                     apply_account_state(account, 'long')
@@ -1068,10 +1049,6 @@ def ma_strategy(
                         cooldown_after_big_pnl=short_cfg.cooldown_after_big_pnl,
                         remaining_open_margin=remaining_open_margin,
                         remaining_open_margin_no_fee=remaining_open_margin_no_fee,
-                        balance_before_close_snapshot=balance_before_close_batch,
-                        balance_before_close_no_fee_snapshot=balance_before_close_batch_no_fee,
-                        balance_before_log_override=p.balance_before_trade,
-                        balance_before_log_override_no_fee=p.balance_before_trade_no_fee,
                         remaining_open_equity=remaining_open_margin,
                     )
                     apply_account_state(account, 'short')
@@ -1129,8 +1106,8 @@ def ma_strategy(
                     pending_monthly_stop_reason = None
                     pending_monthly_stop_value = 0.0
                     if rsi_profit_calculator > 0:
-                        save_money += rsi_profit_calculator
-                        balance -= rsi_profit_calculator
+                        balance, balance_without_fee, save_money = trade_engine.transfer_savings(
+                            balance, balance_without_fee, save_money, rsi_profit_calculator)
                     rsi_profit_calculator = 0.0
                     trade_power = True
 
@@ -1666,10 +1643,6 @@ def ma_strategy(
                         cooldown_after_big_pnl=long_cfg.cooldown_after_big_pnl,
                         remaining_open_margin=remaining_open_margin,
                         remaining_open_margin_no_fee=remaining_open_margin_no_fee,
-                        balance_before_close_snapshot=balance_before_close_batch,
-                        balance_before_close_no_fee_snapshot=balance_before_close_batch_no_fee,
-                        balance_before_log_override=p.balance_before_trade,
-                        balance_before_log_override_no_fee=p.balance_before_trade_no_fee,
                         remaining_open_equity=remaining_open_margin,
                     )
                     apply_account_state(account, 'long')
@@ -1735,7 +1708,8 @@ def ma_strategy(
                                 tactical_balance = balance
                             monthly_surplus = balance - tactical_balance
                             if monthly_surplus > 0:
-                                save_money += monthly_surplus
+                                balance, balance_without_fee, save_money = trade_engine.transfer_savings(
+                                    balance, balance_without_fee, save_money, monthly_surplus)
                             balance = tactical_balance
                             cooldowns['long'] = i
                             trade_power = False    # off
@@ -1747,8 +1721,8 @@ def ma_strategy(
                             monthly_stop_value = profit_percent_per_month
                             needed_to_tactical = tactical_balance - balance
                             if needed_to_tactical > 0 and save_money >= needed_to_tactical:
-                                balance += needed_to_tactical
-                                save_money -= needed_to_tactical
+                                balance, balance_without_fee, save_money = trade_engine.transfer_savings(
+                                    balance, balance_without_fee, save_money, -needed_to_tactical)
                                 used_save_money_for_monthly_loss = True
 
                         if profit_percent_per_month <= -monthly_loss_percent_stop_trade:
@@ -1769,8 +1743,8 @@ def ma_strategy(
                         recover_amount = tactical_balance * save_money_recover_amount_pct / 100
                         if active_capital < recover_trigger_capital:
                             if save_money >= recover_amount:
-                                balance += recover_amount
-                                save_money -= recover_amount
+                                balance, balance_without_fee, save_money = trade_engine.transfer_savings(
+                                    balance, balance_without_fee, save_money, -recover_amount)
 
                     pending_monthly_stop_reason = monthly_stop_reason
                     pending_monthly_stop_value = monthly_stop_value
@@ -2147,10 +2121,6 @@ def ma_strategy(
                         cooldown_after_big_pnl=short_cfg.cooldown_after_big_pnl,
                         remaining_open_margin=remaining_open_margin,
                         remaining_open_margin_no_fee=remaining_open_margin_no_fee,
-                        balance_before_close_snapshot=balance_before_close_batch,
-                        balance_before_close_no_fee_snapshot=balance_before_close_batch_no_fee,
-                        balance_before_log_override=p.balance_before_trade,
-                        balance_before_log_override_no_fee=p.balance_before_trade_no_fee,
                         remaining_open_equity=remaining_open_margin,
                     )
                     apply_account_state(account, 'short')
@@ -2216,7 +2186,8 @@ def ma_strategy(
                                 tactical_balance = balance
                             monthly_surplus = balance - tactical_balance
                             if monthly_surplus > 0:
-                                save_money += monthly_surplus
+                                balance, balance_without_fee, save_money = trade_engine.transfer_savings(
+                                    balance, balance_without_fee, save_money, monthly_surplus)
                             balance = tactical_balance
                             cooldowns['short'] = i
                             trade_power = False    # off
@@ -2228,8 +2199,8 @@ def ma_strategy(
                             monthly_stop_value = profit_percent_per_month
                             needed_to_tactical = tactical_balance - balance
                             if needed_to_tactical > 0 and save_money >= needed_to_tactical:
-                                balance += needed_to_tactical
-                                save_money -= needed_to_tactical
+                                balance, balance_without_fee, save_money = trade_engine.transfer_savings(
+                                    balance, balance_without_fee, save_money, -needed_to_tactical)
                                 used_save_money_for_monthly_loss = True
 
                         if profit_percent_per_month <= -monthly_loss_percent_stop_trade:
@@ -2250,8 +2221,8 @@ def ma_strategy(
                         recover_amount = tactical_balance * save_money_recover_amount_pct / 100
                         if active_capital < recover_trigger_capital:
                             if save_money >= recover_amount:
-                                balance += recover_amount
-                                save_money -= recover_amount
+                                balance, balance_without_fee, save_money = trade_engine.transfer_savings(
+                                    balance, balance_without_fee, save_money, -recover_amount)
 
                     pending_monthly_stop_reason = monthly_stop_reason
                     pending_monthly_stop_value = monthly_stop_value

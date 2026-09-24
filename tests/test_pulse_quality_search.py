@@ -1,4 +1,5 @@
 import copy
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +10,7 @@ import pandas as pd
 import optimize
 import pulse_strategy as pulse
 from optimizer_evidence import profit_evidence, apply_profit_learning, chronological_probe_indices
-from strategy_adapter import load_grid_source
+from strategy_adapter import load_grid_source, resolve_strategy
 from tests.test_pulse_strategy import PulseTests as _PulseRunner, candles
 
 
@@ -152,7 +153,8 @@ class CampaignLauncherTests(unittest.TestCase):
     def test_joint_candidates_have_independent_parameters(self):
         grid = pulse.PARAMETER_PROFILES['quality']
         for side in ('long', 'short'):
-            self.assertEqual(grid[f'{side}_leverage'], pulse.FULL_PARAM_GRID[f'{side}_leverage'])
+            for key in ('leverage', 'trade_amount_percent'):
+                self.assertTrue(set(grid[f'{side}_{key}']).issubset(pulse.FULL_PARAM_GRID[f'{side}_{key}']))
             self.assertTrue(pulse.is_valid_candidate({f'{side}_leverage': 100.0}))
         generator = optimize.SmartCandidateGenerator(
             grid, strategy_adapter=optimize._adapter_from_spec('pulse'))
@@ -164,6 +166,49 @@ class CampaignLauncherTests(unittest.TestCase):
             self.assertTrue(pulse.is_valid_candidate(params))
         self.assertTrue(any(p['long_leverage'] != p['short_leverage'] for p in candidates))
         self.assertTrue(any(p['long_breakout_lookback_bars'] != p['short_breakout_lookback_bars'] for p in candidates))
+
+    def test_quality_json_and_timeframe_profiles_validate_without_mutation(self):
+        import pulse_strategy_config as config
+        before = copy.deepcopy((config.CANONICAL_PARAMETER_DOMAINS, config.FULL_PARAM_GRID))
+        adapter = resolve_strategy('pulse')
+        path = Path(__file__).resolve().parents[1] / 'param_grids/pulse_quality_1m.json'
+        profiles = load_grid_source(path, strategy_adapter=adapter)
+        self.assertEqual(profiles['full'], pulse.PARAMETER_PROFILES['quality'])
+        profiles['full']['long_leverage'].append(3.)
+        for timeframe in ('1m', '15m'):
+            adapter.validate_profiles(pulse.optimizer_parameter_profiles(timeframe))
+        self.assertEqual((config.CANONICAL_PARAMETER_DOMAINS, config.FULL_PARAM_GRID), before)
+
+    def test_cli_rejects_stale_profile_instead_of_filtering_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'stale_profile.json'
+            profile = {'long_leverage': [5., 20.], 'short_leverage': [3., 5.]}
+            path.write_text(json.dumps(profile))
+            args = optimize.build_parser().parse_args(['--strategy', 'pulse', '--param-grid', str(path)])
+            with self.assertRaises(ValueError) as error:
+                optimize._profiles_from_args(args)
+            for detail in ('stale_profile.json', 'short_leverage', 'unsupported: [3.0]', 'allowed: [5.0, 8.0'):
+                self.assertIn(detail, str(error.exception))
+            self.assertEqual(json.loads(path.read_text()), profile)
+
+    def test_shared_alias_and_allocation_cannot_bypass_domains(self):
+        for key, value in [('leverage', 3.), ('trade_amount_percent', 1.),
+                           ('long_trade_amount_percent', 1.), ('short_leverage', 15.)]:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key + '.*unsupported'):
+                resolve_strategy('pulse').validate_profile({key: [value]})
+
+    def test_resume_rejects_stale_saved_grid_before_candidate_generation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args = optimize.build_parser().parse_args(['--strategy', 'pulse', '--output-dir', directory])
+            args._parameter_profiles = {'full': {'long_leverage': [5., 10.]}}
+            args._strategy_adapter = resolve_strategy('pulse')
+            Path(directory, 'auto_state.json').write_text('{"config": {}}')
+            with patch.object(optimize, '_restore_auto_resume_args', return_value={
+                    'parameter_grid': {'short_leverage': [3., 5.]}}), patch.object(
+                    optimize, 'SmartCandidateGenerator') as generator:
+                with self.assertRaisesRegex(ValueError, 'saved checkpoint.*short_leverage.*unsupported'):
+                    optimize.run_auto_optimization(args)
+            generator.assert_not_called()
 
 
 

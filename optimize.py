@@ -288,10 +288,7 @@ def _profiles_from_args(args):
                 f"strategy {adapter.identifier} does not expose param_grid or "
                 "PARAMETER_PROFILES; provide --param-grid JSON|module:attribute"
             )
-    validator = getattr(adapter.module, 'validate_parameter_grid', None)
-    if callable(validator):
-        for profile_grid in profiles.values():
-            validator(profile_grid)
+    profiles = adapter.validate_profiles(profiles, source=grid_source)
     try:
         args._parameter_profiles = profiles
     except Exception:
@@ -4095,6 +4092,8 @@ def run_auto_optimization(args, grid=None):
                     f"{_adapter_from_args(args).identifier}; choose from {', '.join(profiles)}"
                 )
             grid = profiles[profile]
+    grid = _adapter_from_args(args).validate_profile(
+        grid, profile_name='saved checkpoint' if saved_config else profile)
     if saved_config:
         base_tune = dict(saved_config.get("base_tune") or {})
         base_description = saved_config.get("base_source", "saved checkpoint")
@@ -7229,6 +7228,7 @@ def run_optimization(args, grid=None):
                 f"profile {profile!r} is unavailable; choose from {', '.join(profiles)}"
             )
         grid = profiles[profile]
+    grid = _adapter_from_args(args).validate_profile(grid, profile_name=profile)
     keys = tuple(grid)
     base_tune, base_description = _load_base_tune(args)
     output_dir = Path(args.output_dir)

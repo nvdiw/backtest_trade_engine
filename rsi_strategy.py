@@ -20,6 +20,7 @@ from typing import Any, Mapping
 from fetch_calculate_data import DATA_FILE
 from indicators import Indicator
 from trade_engine import TradeEngine, trade_duration
+from financial_accounting import adverse_fill, gross_pnl, execution_fee, funding_charge, linear_close, positive, rate
 
 
 TIMEFRAME = "15m"
@@ -137,6 +138,8 @@ def build_strategy_config(
     tune: Mapping[str, Any] | None = None,
 ) -> RSIStrategyConfig:
     config = RSIStrategyConfig(**_coerce_config_values(tune))
+    for name in ('balance', 'leverage', 'stop_loss_pct', 'take_profit_pct'):
+        positive(getattr(config, name), name)
     if config.balance <= 0:
         raise ValueError("balance must be greater than zero")
     if config.period_rsi < 2:
@@ -162,8 +165,7 @@ def build_strategy_config(
         "maintenance_margin_rate",
         "liquidation_fee_rate",
     ):
-        if getattr(config, name) < 0:
-            raise ValueError(f"{name} cannot be negative")
+        rate(getattr(config, name), name)
     if config.maintenance_margin_rate >= 1.0 / config.leverage:
         raise ValueError("maintenance margin must be below initial margin")
     return config
@@ -250,8 +252,7 @@ def preload_optimizer_data(
 
 
 def _adverse_fill(raw_price: float, *, side: str, entering: bool, slippage: float) -> float:
-    buying = (side == "long" and entering) or (side == "short" and not entering)
-    return float(raw_price) * (1.0 + slippage if buying else 1.0 - slippage)
+    return adverse_fill(float(raw_price), side, entering, slippage)
 
 
 def _timestamp_ns(value: Any) -> int:
@@ -273,8 +274,7 @@ def _funding_cost(position: Mapping[str, Any], current_time: Any, config: RSIStr
     else:
         days, hours, minutes = trade_duration(position["entry_time"], current_time)
         elapsed_hours = days * 24.0 + hours + minutes / 60.0
-    intervals = int(math.ceil(elapsed_hours / 8.0 - 1e-12))
-    return float(position["notional"]) * config.funding_rate_per_8h * intervals
+    return funding_charge(float(position["notional"]), elapsed_hours, config.funding_rate_per_8h)
 
 
 def _position_mark(
@@ -286,9 +286,8 @@ def _position_mark(
 ) -> float:
     if position is None:
         return cash
-    direction = 1.0 if position["side"] == "long" else -1.0
-    gross = position["quantity"] * (float(price) - position["entry_price"]) * direction
-    projected_exit_fee = position["quantity"] * float(price) * config.fee_rate
+    gross = gross_pnl(position["side"], position["quantity"], position["entry_price"], float(price))
+    projected_exit_fee = execution_fee(position["quantity"], float(price), config.fee_rate)
     return (
         cash
         + position["margin"]
@@ -348,6 +347,7 @@ def rsi_strategy(
 
     first_balance = float(config.balance)
     cash = first_balance
+    cash_without_fee = first_balance
     position = None
     pending_order = None
     cooldown_until = 0
@@ -374,7 +374,7 @@ def rsi_strategy(
     month_ends = {}
 
     def close_position(raw_price, candle_index, *, liquidation=False):
-        nonlocal cash, position, total_fees, liquidations, cooldown_until
+        nonlocal cash, cash_without_fee, position, total_fees, liquidations, cooldown_until
         nonlocal long_trades, short_trades, long_wins, long_losses
         nonlocal short_wins, short_losses
         nonlocal long_liquidations, short_liquidations
@@ -389,15 +389,15 @@ def rsi_strategy(
                 slippage=config.slippage_rate,
             )
         )
-        direction = 1.0 if side == "long" else -1.0
-        gross = position["quantity"] * (exit_price - position["entry_price"]) * direction
-        funding = _funding_cost(position, open_time_ns[candle_index], config)
-        exit_rate = config.liquidation_fee_rate if liquidation else config.fee_rate
-        exit_fee = position["quantity"] * exit_price * exit_rate
-        costs = position["entry_fee"] + exit_fee + funding
-        net = gross - costs
-        cash += position["margin"] + gross - costs
-        cash = max(0.0, cash)
+        settled = linear_close(
+            side=side, entry_price=position["entry_price"], exit_price=exit_price,
+            quantity=position["quantity"], margin=position["margin"], balance=cash,
+            quantity_no_fee=position["quantity_no_fee"], margin_no_fee=position["margin_no_fee"],
+            balance_without_fee=cash_without_fee, entry_fee_rate=config.fee_rate,
+            exit_fee_rate=config.liquidation_fee_rate if liquidation else config.fee_rate,
+            funding_fee=_funding_cost(position, open_time_ns[candle_index], config))
+        gross, costs, net = settled["pnl"], settled["total_fee"], settled["profit"]
+        cash, cash_without_fee = settled["balance"], settled["balance_without_fee"]
         profits.append(net)
         gross_profits.append(gross)
         total_fees += costs
@@ -451,6 +451,7 @@ def rsi_strategy(
                 if margin > 0 and entry_price > 0:
                     notional = margin * config.leverage
                     quantity = notional / entry_price
+                    margin_no_fee = max(0., cash_without_fee * config.trade_amount_percent)
                     position = {
                         "side": side,
                         "entry_price": entry_price,
@@ -458,11 +459,14 @@ def rsi_strategy(
                         "entry_time": open_times[index],
                         "entry_time_ns": open_time_ns[index],
                         "margin": margin,
+                        "margin_no_fee": margin_no_fee,
+                        "quantity_no_fee": margin_no_fee * config.leverage / entry_price,
                         "notional": notional,
                         "quantity": quantity,
                         "entry_fee": notional * config.fee_rate,
                     }
                     cash -= margin
+                    cash_without_fee -= margin_no_fee
 
         # OHLC cannot reveal the order in which levels were touched.  The fixed
         # pessimistic order prevents a favourable-path bias.
@@ -539,15 +543,15 @@ def rsi_strategy(
     open_projected_costs = 0.0
     if position is not None:
         direction = 1.0 if position["side"] == "long" else -1.0
-        open_gross = position["quantity"] * (
-            close_prices[-1] - position["entry_price"]
-        ) * direction
+        open_gross = gross_pnl(position["side"], position["quantity"], position["entry_price"], close_prices[-1])
         open_projected_costs = (
             position["entry_fee"]
             + position["quantity"] * close_prices[-1] * config.fee_rate
             + _funding_cost(position, open_time_ns[-1], config)
         )
-    final_without_fee = first_balance + sum(gross_profits) + open_gross
+    final_without_fee = cash_without_fee + (position["margin_no_fee"] + gross_pnl(
+        position["side"], position["quantity_no_fee"], position["entry_price"], close_prices[-1])
+        if position else 0.)
     total_profit = final_equity - first_balance
     total_profit_percent = total_profit * 100.0 / first_balance
     wins = sum(value > 0 for value in profits)
@@ -555,7 +559,7 @@ def rsi_strategy(
     monthly_returns = []
     previous_equity = first_balance
     for equity in month_ends.values():
-        monthly_returns.append(equity / previous_equity - 1.0)
+        monthly_returns.append(equity / previous_equity - 1.0 if previous_equity > 0 else 0.)
         previous_equity = equity
     profit_months = sum(value > 0 for value in monthly_returns)
     loss_months = sum(value < 0 for value in monthly_returns)
@@ -586,6 +590,12 @@ def rsi_strategy(
         short_open_positions=int(position is not None and position["side"] == "short"),
     )
     result = {
+        "liquidation_model": "price_based",
+        "terminal_accounting": "estimated_exit_value_no_synthetic_exit",
+        "no_fee_model": "shadow_cash_same_order_requests",
+        "drawdown_model": "sampled_estimated_exit_equity",
+        "settled_fees": round(total_fees, 6),
+        "estimated_open_exit_fee": round(execution_fee(position['quantity'], close_prices[-1], config.fee_rate), 6) if position else 0.,
         "final_balance_static": round(final_equity, 6),
         "final_balance_dynamic": round(final_equity, 6),
         "final_balance": round(final_equity, 6),

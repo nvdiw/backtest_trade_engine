@@ -249,13 +249,39 @@ class StrategyAdapter:
     def discovered_profiles(self) -> dict[str, dict[str, list[Any]]]:
         profiles = getattr(self.module, "PARAMETER_PROFILES", None)
         if isinstance(profiles, Mapping):
-            return normalize_profiles(profiles)
+            return self.validate_profiles(profiles)
         for attribute in ("param_grid", "PARAM_GRID", "FULL_PARAM_GRID"):
             grid = getattr(self.module, attribute, None)
             if isinstance(grid, Mapping):
                 normalized = normalize_grid(grid)
                 return {"focused": normalized, "full": normalized}
         return {}
+
+    def validate_profile(self, grid, *, profile_name='profile'):
+        """Validate a search grid before it becomes a candidate source.
+
+        Strategies may own richer domain/schema rules through the existing
+        validate_parameter_grid hook. Otherwise param_grid is the domain.
+        """
+        normalized = normalize_grid(grid)
+        validator = getattr(self.module, 'validate_parameter_grid', None)
+        if callable(validator):
+            try:
+                validator(normalized)
+            except ValueError as exc:
+                raise ValueError(f"Parameter profile {profile_name!r}: {exc}") from exc
+        else:
+            for attribute in ('param_grid', 'PARAM_GRID', 'FULL_PARAM_GRID'):
+                canonical = getattr(self.module, attribute, None)
+                if isinstance(canonical, Mapping):
+                    validate_profile_domains(normalized, canonical, profile_name=profile_name)
+                    break
+        return normalized
+
+    def validate_profiles(self, profiles, *, source=None):
+        return {str(name): self.validate_profile(
+            grid, profile_name=f'{source}:{name}' if source else str(name))
+            for name, grid in profiles.items()}
 
 
 def _optional_callable(module: ModuleType, *names: str) -> Callable[..., Any] | None:
@@ -336,8 +362,26 @@ def normalize_profiles(profiles: Mapping[str, Any]) -> dict[str, dict[str, list[
     return {str(name): normalize_grid(grid) for name, grid in profiles.items()}
 
 
-def load_grid_source(source: str | Path) -> dict[str, dict[str, list[Any]]]:
-    """Load a grid/profile mapping from JSON or ``module:attribute``."""
+def validate_profile_domains(grid, canonical, *, profile_name='profile'):
+    """Require profile values to be subsets of declared strategy domains.
+
+    Validate without filtering or mutating either input. Strategy-specific schema
+    validation remains responsible for keys absent from the canonical mapping.
+    """
+    for parameter, values in normalize_grid(grid).items():
+        if parameter not in canonical:
+            continue
+        allowed = canonical[parameter]
+        unsupported = [value for value in values if value not in allowed]
+        if unsupported:
+            raise ValueError(
+                f"Parameter profile {profile_name!r} contains unsupported values "
+                f"for {parameter!r}: unsupported: {unsupported!r}; allowed: {list(allowed)!r}"
+            )
+
+
+def load_grid_source(source: str | Path, *, strategy_adapter=None) -> dict[str, dict[str, list[Any]]]:
+    """Load JSON/module profiles; validate domains when a strategy is supplied."""
     source_text = str(source)
     path = Path(source_text)
     if path.is_file():
@@ -357,6 +401,9 @@ def load_grid_source(source: str | Path) -> dict[str, dict[str, list[Any]]]:
     # A mapping whose values are mappings is a profile collection; otherwise it
     # is one grid exposed under both conventional profile names.
     if payload and all(isinstance(value, Mapping) for value in payload.values()):
-        return normalize_profiles(payload)
-    grid = normalize_grid(payload)
-    return {"focused": grid, "full": grid}
+        profiles = normalize_profiles(payload)
+    else:
+        grid = normalize_grid(payload)
+        profiles = {"focused": grid, "full": grid}
+    return (strategy_adapter.validate_profiles(profiles, source=source_text)
+            if strategy_adapter is not None else profiles)

@@ -173,16 +173,18 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             chart_state[prefix + '_points'].append((i, details['price']))
             chart_state[prefix + '_reasons'][i] = reason_text or json.dumps(details, indent=2)
             stop_line[i] = details['stop']
-    def exit_position(i,reference,reason,timestamp,context=None):
+    def exit_position(i,reference,reason,timestamp,context=None,event=None):
         nonlocal position
-        result = engine.close_at_reference(position,account,reference,timestamp,reason=reason)
+        result = (engine.execute_protective_exit(event,position,account,timestamp) if event
+                  else engine.close_at_reference(position,account,reference,timestamp,reason=reason))
         text = None
         if render_chart:
             from pulse_reason_text import exit_reason
             text = exit_reason(position,result,reason,stop=stop,initial_risk=initial_risk,
                                reference=reference,context=context or stop_context)
         emit('exit',i,side=position.side,price=result['close_price'],reason=reason,
-             reference=float(reference),stop=float(stop),fees=result['total_fee'],reason_text=text)
+             reference=float(reference),stop=float(stop),fees=result['total_fee'],reason_text=text,
+             **({'execution_phase': event.execution_phase} if event else {}))
         diagnostics[reason] += 1
         cooldown = side_settings[position.side]['cooldown_bars']
         if result.get('profit', 0) < 0:
@@ -200,20 +202,17 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             monthly_return_months.append(month)
         gap = i > 0 and ns[i]-ns[i-1] != interval_ns
         exited = False
-        if position and position.leverage > 1:
-            check = engine.check_liquidation_long if position.side == 'long' else engine.check_liquidation_short
-            liquidation = check(i, opens, times, position, account, reason_to_close='liquidation_exit')
-            if liquidation.get('liquidated'):
-                text = None
-                if render_chart:
-                    from pulse_reason_text import exit_reason
-                    text = exit_reason(position,liquidation,'liquidation_exit',stop=stop,
-                                       initial_risk=initial_risk)
-                emit('exit', i, side=position.side, price=liquidation['close_price'],
-                     reason='liquidation_exit', stop=float(stop), fees=liquidation['total_fee'],reason_text=text)
-                diagnostics['liquidation_exit'] += 1
-                next_signal_index[position.side] = i + max(side_settings[position.side]['cooldown_bars'], side_settings[position.side]['loss_cooldown_bars'])
-                position, pending, exited = None, None, True
+        protective_event = (engine.resolve_intrabar_exit(
+            position=position,open_price=opens[i],high_price=high[i],low_price=low[i],
+            stop_price=stop,stop_reason=stop_reason) if position else None)
+        # Apply only open-phase events here. Pending strategy exits and missing-
+        # data exits must still execute before an event later in the candle.
+        # Preserve data_gap_exit attribution except for an opening liquidation.
+        if (protective_event and protective_event.execution_phase == 'open'
+                and (not gap or protective_event.kind == 'liquidation')):
+            exit_position(i,protective_event.reference_price,protective_event.reason,
+                          times[i],event=protective_event)
+            pending, exited = None, True
         if gap:
             retest_setup = None
             confirmations = {'long': 0, 'short': 0}
@@ -223,11 +222,6 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
             if position:
                 reference = engine.protective_stop_reference(position.side,stop,opens[i],high[i],low[i],data_gap=True)
                 exit_position(i,reference,'data_gap_exit',times[i])
-                exited = True
-        if position and not exited:
-            breached = opens[i] <= stop if position.side == 'long' else opens[i] >= stop
-            if breached:
-                exit_position(i,opens[i],stop_reason,times[i])
                 exited = True
         if pending and pending['kind'] == 'exit' and position:
             reference, reason = opens[i], pending.get('reason', 'time_exit')
@@ -261,7 +255,8 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                 side=side,stop_distance=pending['distance'],risk_per_trade=side_settings[side]['risk_per_trade'],
                 max_gross_exposure=side_settings[side]['max_gross_exposure'],quantity_step=cfg.quantity_step,
                 leverage=side_settings[side]['leverage'],trade_amount_percent=side_settings[side]['trade_amount_percent'],
-                min_quantity=cfg.min_quantity,min_notional=cfg.min_notional,trade_id=f'pulse_{trade_id:07d}')
+                min_quantity=cfg.min_quantity,min_notional=cfg.min_notional,trade_id=f'pulse_{trade_id:07d}',
+                entry_reason='range_breakout')
             if rejected:
                 diagnostics[rejected] += 1
                 diagnostics[side + '_' + rejected] += 1
@@ -289,11 +284,15 @@ def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_war
                      quantity=position.position_size,margin=position.margin,leverage=position.leverage,
                      entry_mode=pending['entry_mode'],boundary=pending['boundary'],
                      signal_bar=pending['signal_bar'],reason_text=text)
+                protective_event = engine.resolve_intrabar_exit(
+                    position=position,open_price=opens[i],high_price=high[i],low_price=low[i],
+                    stop_price=stop,stop_reason=stop_reason)
         pending = None
         if position:
-            reference = engine.protective_stop_reference(position.side,stop,opens[i],high[i],low[i])
-            if reference is not None:
-                exit_position(i,reference,stop_reason,closes_at[i])
+            if protective_event is not None:
+                timestamp = times[i] if protective_event.execution_phase == 'open' else closes_at[i]
+                exit_position(i,protective_event.reference_price,protective_event.reason,
+                              timestamp,event=protective_event)
                 exited = True
             elif cfg.signal_timeframe_minutes:
                 direction = 1 if position.side == 'long' else -1
