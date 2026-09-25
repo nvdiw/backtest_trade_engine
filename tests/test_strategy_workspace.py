@@ -67,7 +67,7 @@ class StrategyWorkspaceTests(unittest.TestCase):
                 os.chdir(root)
                 for strategy, key, values in (
                     ('ma', 'long_ema_16_period', [14]),
-                    ('example_strategy:example_strategy', 'fast_period', [12]),
+                    ('example_strategy:example_strategy', 'allocation', [0.1]),
                 ):
                     grid = root / 'grid.json'
                     grid.write_text(json.dumps({key: values}))

@@ -67,6 +67,10 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--mode', choices=('benchmark','profile','history','strategy','workers'), default='benchmark')
     parser.add_argument('--legacy-head', action='store_true', help='load committed MA/engine into this process only')
+    parser.add_argument('--baseline-ma', type=Path,
+                        help='replay an archived local MA source in this process for a paired architecture benchmark')
+    parser.add_argument('--baseline-engine', type=Path, help='optional archived engine paired with --baseline-ma')
+    parser.add_argument('--warm-profile', action='store_true', help='warm indicator caches before profiling')
     parser.add_argument('--pre-fix-parser', action='store_true', help='replay the exact pre-fix funding parser in memory')
     parser.add_argument('--strategy', default='ma', choices=('ma','pulse','rsi'))
     parser.add_argument('--workers', type=int, default=1)
@@ -79,6 +83,24 @@ def main():
         history(args.campaign, output)
         return
     import optimize
+    if args.baseline_engine and not args.baseline_ma:
+        parser.error('--baseline-engine requires --baseline-ma')
+    if args.baseline_ma:
+        if args.workers != 1 or args.legacy_head or args.pre_fix_parser:
+            parser.error('archived MA comparison requires one worker and current accounting')
+        import types
+        import sys
+        if args.baseline_engine:
+            engine_module = types.ModuleType('trade_engine')
+            engine_module.__file__ = str(args.baseline_engine.resolve())
+            sys.modules['trade_engine'] = engine_module
+            exec(compile(args.baseline_engine.read_text(encoding='utf-8-sig'),
+                         engine_module.__file__, 'exec'), vars(engine_module))
+        archived = types.ModuleType('ma_strategy')
+        archived.__file__ = str(args.baseline_ma.resolve())
+        sys.modules['ma_strategy'] = archived
+        source = args.baseline_ma.read_text(encoding='utf-8-sig')
+        exec(compile(source, archived.__file__, 'exec'), vars(archived))
     if args.pre_fix_parser:
         if args.workers != 1 or args.legacy_head:
             parser.error('pre-fix parser comparison requires one worker and current accounting')
@@ -133,6 +155,10 @@ def main():
         optimize._init_worker(start,end,base,strategy_spec=strategy)
         profiler = cProfile.Profile()
         results, timings = [], []
+        if args.mode == 'profile' and args.warm_profile:
+            warm = optimize._evaluate_candidate('audit', candidates[0]['params'], base, start, end, strategy_spec=strategy)
+            if warm[-1]:
+                raise RuntimeError(warm[-1])
         for iteration in range(1 if args.mode == 'profile' else 3):
             started, cpu = time.perf_counter(), time.process_time()
             if args.mode == 'profile': profiler.enable()

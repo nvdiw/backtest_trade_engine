@@ -1027,6 +1027,9 @@ def _save_optimizer_workbook(
                 showLastColumn=False, showColumnStripes=False,
             )
             worksheet.add_table(table)
+            # The table owns filtering for this range; do not also export a
+            # worksheet AutoFilter over the same cells (Excel repair conflict).
+            worksheet.auto_filter.ref = None
         headers = {cell.value: cell.column for cell in worksheet[1]}
         for metric in (
             "score", "objective_score", "total_profit", "total_profit_percent",
@@ -3539,6 +3542,8 @@ def _save_auto_workbook(
                 showColumnStripes=False,
             )
             worksheet.add_table(table)
+            # Keep only the table's AutoFilter for this range.
+            worksheet.auto_filter.ref = None
         headers = {cell.value: cell.column for cell in worksheet[1]}
         for metric in (
             "robust_score", "recency_score", "stage_consistency_score",

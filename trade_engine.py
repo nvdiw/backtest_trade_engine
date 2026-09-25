@@ -463,6 +463,11 @@ class TradeEngine:
         open_position_value = remaining_open_margin if remaining_open_equity is None else remaining_open_equity
         return balance + open_position_value + save_money
 
+    @staticmethod
+    def _funding_timestamp(value):
+        timestamp = pd.Timestamp(value)
+        return timestamp.tz_localize('UTC') if timestamp.tzinfo is None else timestamp.tz_convert('UTC')
+
     def _funding_cost(self, notional, open_time, close_time):
         """Conservative funding charge for every crossed eight-hour interval."""
         if self.funding_rate_per_8h <= 0 or notional <= 0:
@@ -471,10 +476,8 @@ class TradeEngine:
             # Scalar timestamps preserve nanoseconds without pandas' array
             # construction and format inference on every open-position mark.
             # Naive inputs retain the existing UTC interpretation.
-            opened = pd.Timestamp(open_time)
-            closed = pd.Timestamp(close_time)
-            opened = opened.tz_localize('UTC') if opened.tzinfo is None else opened.tz_convert('UTC')
-            closed = closed.tz_localize('UTC') if closed.tzinfo is None else closed.tz_convert('UTC')
+            opened = self._funding_timestamp(open_time)
+            closed = self._funding_timestamp(close_time)
             elapsed_hours = max(0.0, (closed - opened).total_seconds() / 3600.0)
         except (TypeError, ValueError):
             return 0.0
@@ -747,17 +750,17 @@ class TradeEngine:
             return ExecutionEvent('liquidation', 'liquidation_exit', liq, 'intrabar')
         return None
 
-    def execute_protective_exit(self, event, position, account, time):
+    def execute_protective_exit(self, event, position, account, time, **remaining):
         """Apply a resolved event through existing close/liquidation accounting."""
         if event.kind == 'stop':
             return self.close_at_reference(position, account, event.reference_price,
-                                           time, reason=event.reason)
+                                           time, reason=event.reason, **remaining)
         # A resolved liquidation has already reached the threshold. A one-point
         # threshold series reuses the legacy ledger without passing candle opens
         # as low/high prices or changing liquidation pricing/accounting.
         method = self.check_liquidation_long if position.side == 'long' else self.check_liquidation_short
         return method(0, [event.reference_price], [time], position, account,
-                      reason_to_close=event.reason)
+                      reason_to_close=event.reason, **remaining)
 
     @staticmethod
     def protective_stop_reference(side, stop, open_price, high, low, *, data_gap=False):
@@ -768,11 +771,11 @@ class TradeEngine:
             return min(stop, open_price) if side == 'long' else max(stop, open_price)
         return None
 
-    def close_at_reference(self, position, account, price, time, *, reason):
+    def close_at_reference(self, position, account, price, time, *, reason, **remaining):
         """Close through the normal fee/slippage ledger at an explicit reference."""
         method = self.close_long if position.side == 'long' else self.close_short
         return method(0, [price], [time], position, account, fee_rate=self.fee_rate,
-                      cooldown_after_big_pnl=0, reason_to_close=reason)
+                      cooldown_after_big_pnl=0, reason_to_close=reason, **remaining)
 
     def accrued_position_costs(self, position, time):
         """Entry fee and accrued funding; no unexecuted exit is fabricated."""

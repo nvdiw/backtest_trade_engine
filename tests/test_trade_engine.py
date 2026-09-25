@@ -410,45 +410,29 @@ class MarketDataWarmupTests(unittest.TestCase):
 
 
 class StrategyExecutionTimingTests(unittest.TestCase):
+    # Ownership moved from MA source calls to the generic runner/session.
+    # Verify observed execution arguments instead of asserting a code spelling.
     def test_strategy_orders_execute_at_next_candle_open(self):
-        source = Path("ma_strategy.py").read_text(encoding="utf-8-sig")
-        tree = ast.parse(source)
-        order_methods = {"open_long", "open_short", "close_long", "close_short"}
-        order_calls = []
-
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id == "trade_engine"
-                and node.func.attr in order_methods
-            ):
-                order_calls.append(node)
-
-        self.assertTrue(order_calls)
-        for call in order_calls:
-            self.assertEqual(ast.unparse(call.args[0]), "execution_i")
-            self.assertEqual(ast.unparse(call.args[1]), "open_prices")
-            self.assertEqual(ast.unparse(call.args[2]), "open_times")
+        from tests.test_backtest_runner import TinyStrategy, engine, market
+        from backtest_runner import BacktestRunner
+        for side in ('long', 'short'):
+            execution, data = engine(), market()
+            with patch.object(execution, 'open_' + side, wraps=getattr(execution, 'open_' + side)) as opened, \
+                 patch.object(execution, 'close_' + side, wraps=getattr(execution, 'close_' + side)) as closed:
+                BacktestRunner(execution, data).run(TinyStrategy({'side': side}))
+            self.assertEqual(opened.call_args.args[:3], (1, data['open_prices'], data['open_times']))
+            self.assertEqual(closed.call_args.args[:3], (4, data['open_prices'], data['open_times']))
 
     def test_new_positions_are_timestamped_at_execution_candle(self):
-        source = Path("ma_strategy.py").read_text(encoding="utf-8-sig")
-        tree = ast.parse(source)
-        position_calls = [
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "from_open_result"
-        ]
-
-        self.assertTrue(position_calls)
-        for call in position_calls:
-            entry_index = next(
-                keyword.value for keyword in call.keywords
-                if keyword.arg == "entry_index"
-            )
-            self.assertEqual(ast.unparse(entry_index), "execution_i")
+        from tests.test_backtest_runner import TinyStrategy, engine, market
+        from backtest_runner import BacktestRunner
+        from trade_engine import Position
+        for side in ('long', 'short'):
+            data = market()
+            with patch.object(Position, 'from_open_result', wraps=Position.from_open_result) as create:
+                BacktestRunner(engine(), data).run(TinyStrategy({'side': side}))
+            self.assertEqual(create.call_args.kwargs['entry_index'], 1)
+            self.assertEqual(create.call_args.args[0]['open_time_value'], data['open_times'][1])
 
 
 class StrategyCliTests(unittest.TestCase):

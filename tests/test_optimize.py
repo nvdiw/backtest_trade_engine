@@ -831,6 +831,11 @@ class OptimizerSearchTests(unittest.TestCase):
                 (Path(temp_dir) / "best_params.json").read_text(encoding="utf-8")
             )
             workbook = load_workbook(Path(temp_dir) / "auto_report.xlsx")
+            self.assertTrue(workbook["Hall of Fame"].tables)
+            for sheet in workbook:
+                for table in sheet.tables.values():
+                    self.assertIsNone(sheet.auto_filter.ref, sheet.title)
+                    self.assertEqual(table.autoFilter.ref, table.ref)
             auto_sheets = workbook.sheetnames
             dashboard_status = workbook["Dashboard"]["C2"].value
             dashboard_header_color = workbook["Dashboard"]["A1"].fill.fgColor.rgb
@@ -1093,6 +1098,11 @@ class OptimizerSearchTests(unittest.TestCase):
                 (Path(temp_dir) / "best_params_manifest.json").read_text(encoding="utf-8")
             )
             workbook = load_workbook(Path(temp_dir) / "optimization_results.xlsx")
+            self.assertTrue(any(sheet.tables for sheet in workbook))
+            for sheet in workbook:
+                for table in sheet.tables.values():
+                    self.assertIsNone(sheet.auto_filter.ref, sheet.title)
+                    self.assertEqual(table.autoFilter.ref, table.ref)
             with (Path(temp_dir) / "optimization_results.csv").open(
                 encoding="utf-8"
             ) as results_file:

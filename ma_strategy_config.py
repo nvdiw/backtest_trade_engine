@@ -449,6 +449,15 @@ def build_ma_strategy_config(tune=None):
     return _apply_common_tune(MAStrategyConfig(), tune)
 
 
+def build_validated_ma_strategy_config(tune=None):
+    """Strict runtime/plugin boundary; retain legacy partial-config helpers."""
+    if tune:
+        unknown = set(tune) - MAStrategyConfig.__dataclass_fields__.keys() - _TUNE_ALIASES - {'optimize'}
+        if unknown:
+            raise ValueError('unknown strategy parameter(s): ' + ', '.join(sorted(unknown)))
+    return build_ma_strategy_config(tune)
+
+
 def build_rsi_strategy_config(tune=None):
     return _apply_common_tune(RSIStrategyConfig(), tune)
 

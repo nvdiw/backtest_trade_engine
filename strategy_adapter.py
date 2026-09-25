@@ -82,6 +82,22 @@ class StrategyAdapter:
         return f"{self.module_name}:{self.function_name}"
 
     @property
+    def parameter_domains(self):
+        """Canonical optimizer domains owned by the selected plugin."""
+        return normalize_grid(getattr(self.module, 'FULL_PARAM_GRID',
+                                      getattr(self.module, 'param_grid', {})))
+
+    def build_config(self, params=None):
+        builder = getattr(self.module, 'build_runtime_config', None) or self.config_builder
+        return builder(params) if builder else dict(params or {})
+
+    def create(self, config):
+        factory = getattr(self.module, 'create_strategy', None)
+        if not callable(factory):
+            raise TypeError(f'{self.identifier} uses the legacy callable contract')
+        return factory(config)
+
+    @property
     def data_file(self) -> Path | None:
         from runtime_settings import market_selection
         value, _ = market_selection(getattr(self.module, "DATA_FILE", None), None)
@@ -235,7 +251,16 @@ class StrategyAdapter:
             )
         if research and _callable_accepts(self.function, "research"):
             kwargs["research"] = True
-        result = self.function(**kwargs)
+        prepare = getattr(self.module, 'prepare_backtest', None)
+        factory = getattr(self.module, 'create_strategy', None)
+        # Explicit callable replacements are compatibility hooks (including
+        # older optimizer integrations); they retain their original dispatch.
+        if callable(prepare) and callable(factory) and self.function is getattr(self.module, self.function_name):
+            config = self.build_config(kwargs.pop('tune'))
+            kwargs['optimize'] = True
+            result = prepare(config, **kwargs).run(self.create(config))
+        else:
+            result = self.function(**kwargs)
         if not isinstance(result, Mapping):
             raise TypeError(
                 f"strategy {self.identifier} returned {type(result).__name__}; expected a mapping"

@@ -1,170 +1,88 @@
-# راهنمای ساخت Strategy جدید
+# راهنمای ساخت استراتژی با قرارداد عمومی
 
-برای پوشه خروجی مستقل، مالکیت checkpoint، قفل اجرا و قرارداد ماژول آینده Pulse، [راهنمای workspace استراتژی‌ها](STRATEGY_WORKSPACES_FA.md) را رعایت کنید. تنظیمات و grid هر استراتژی باید متعلق به خودش باشند؛ اضافه‌کردن پلاگین نباید تنظیمات MA را تغییر دهد.
+مرجع قابل کپی [example_strategy.py](../example_strategy.py) است. این نمونه اندیکاتور ندارد؛ فقط از شمارهٔ کندل و `PositionSnapshot` تصمیم می‌گیرد. داده، اجرای سفارش، مقدار پوزیشن، مارجین، کارمزد، سود و زیان، لیکوییدیشن، drawdown و امتیاز خروجی در لایه‌های مشترک مدیریت می‌شوند.
 
-فایل `example_strategy.py` قالب اجرایی یک Strategy مستقل روی تایم‌فریم یک‌دقیقه است. این Strategy از `ma_strategy.py` ارث‌بری نمی‌کند و فقط از API عمومی داده، اجرا، حسابداری و Optimize استفاده می‌کند.
+## رفتار نمونه
 
-## شروع سریع
+| کندل تصمیم | تصمیم | کندل اجرا در open |
+|---|---|---|
+| ۵ | OPEN LONG | ۶ |
+| ۸ | CLOSE LONG | ۹ |
+| ۱۲ | OPEN SHORT | ۱۳ |
+| ۱۵ | CLOSE SHORT | ۱۶ |
 
-فایل کندل یک‌دقیقه‌ای را در این مسیر قرار دهید:
+شماره‌ها از صفر و نسبت به شروع بازهٔ انتخاب‌شده‌اند. سایر کندل‌های قابل تصمیم `HOLD` می‌دهند. Runner روی آخرین کندل تصمیم قابل اجرا نمی‌گیرد، چون open بعدی موجود نیست. برای مشاهدهٔ چهار عمل و HOLD بعدی، حداقل ۱۹ کندل بدهید. بازهٔ کوتاه ممکن است معاملهٔ باز داشته باشد؛ موتور آن را در پایان با قیمت بازار ارزش‌گذاری می‌کند و خروج مصنوعی نمی‌سازد.
 
-```text
-data_candle/btc_1m_data.csv
+استراتژی تنها وقتی پوزیشن ندارد ورود می‌دهد. خروج فقط برای سمت موجود و با `trade_id` همان snapshot درخواست می‌شود. ورود هم‌زمان، scale، trailing و pyramiding وجود ندارند. اگر موتور ورودی را رد کند یا خروج حفاظتی رخ دهد، چهار عمل تضمین‌شده نیستند؛ چهار عمل دقیق در fixture کنترل‌شدهٔ تست اثبات می‌شوند.
+
+## هفت مرحلهٔ ساخت پلاگین
+
+۱. فایل‌های `example_strategy.py`، `example_strategy_config.py` و `example_backtest.py` را کپی کنید. نام کلاس، ماژول‌ها، entry point، شناسهٔ workspace و پوشهٔ خروجی را تغییر دهید. [قواعد مالکیت و قفل workspace](STRATEGY_WORKSPACES_FA.md) را رعایت کنید.
+
+۲. config ثابت و اعتبارسنجی را تعریف کنید. شش پارامتر سیگنال این نمونه `open_long_candle=5`، `close_long_candle=8`، `open_short_candle=12`، `close_short_candle=15`، `allocation=0.10` و `leverage=1.0` هستند. چهار شماره باید صحیح، نامنفی و صعودی باشند. تنظیمات اجرا مانند `balance` و `fee_rate` هم در config قرار دارند، ولی کلاس استراتژی آن‌ها را مصرف نمی‌کند. `allocation` به سیاست اندازه‌گذاری موتور اعمال می‌شود؛ سرمایهٔ تاکتیکی ثابت است و سود معاملهٔ قبلی خودبه‌خود اندازهٔ بعدی را افزایش نمی‌دهد.
+
+۳. دامنه‌ها را کنار config قرار دهید و در ماژول پلاگین export کنید:
+
+```python
+FULL_PARAM_GRID = {'allocation': [0.10, 0.20], 'leverage': [1.0, 2.0]}
+param_grid = FULL_PARAM_GRID
 ```
 
-ستون‌های ضروری:
+فقط چهار ترکیب وجود دارد. پروفایل‌های `focused`، `full` و `risk` همین دامنه را دارند. نمونه یک مرحلهٔ اختیاری `STAGED_PHASES = (('risk', 'risk'),)` دارد. پارامترهای crossover نسخهٔ قدیمی مثل `fast_period` حذف شده‌اند؛ فایل best_params قدیمی را برای این نسخه استفاده نکنید.
 
-```text
-Open time,Close time,Open,High,Low,Close,Volume
+۴. قرارداد `on_start(features)`، `on_candle(context)` و `on_finish()` را پیاده کنید. `context` شماره و زمان کندل و snapshotهای فقط‌خواندنی حساب و پوزیشن‌ها را می‌دهد. features آماده در `on_start` دریافت می‌شوند. در نمونه، `on_candle` یک generator است که دقیقاً یک تصمیم yield می‌کند؛ دریافت receipt برای این منطق ساده لازم نیست. `on_finish` فقط نام استراتژی را به‌عنوان metadata برمی‌گرداند.
+
+```python
+yield StrategyDecision('open', side='long', reason='example_open_long',
+                       allocation=config.allocation, leverage=config.leverage)
+yield StrategyDecision('close', side='long', position_id=position.trade_id,
+                       reason='example_close_long')
+# برای short همین ساختار با side='short' و reason متناسب استفاده می‌شود.
+# در کندل بدون اقدام:
+yield HOLD
 ```
 
-فاصله میانه‌ی `Open time`ها باید با `TIMEFRAME = "1m"` منطبق باشد. gap واقعی قابل گزارش است، اما معرفی اشتباه فایل 15m به‌عنوان 1m متوقف می‌شود.
+این‌ها مثال‌های جداگانهٔ ساخت تصمیم‌اند، نه چهار دستور متوالی در یک کندل. هیچ quantity یا مقدار مالی محاسبه‌شده‌ای داخل تصمیم نگذارید.
 
-قبل از اجرای سنگین:
+۵. hookهای عمومی را expose کنید: `build_strategy_config`، `build_runtime_config`، `create_strategy`، `prepare_backtest` و callable عمومی `example_strategy`. Adapter با شناسهٔ `example_strategy:example_strategy` ماژول را import می‌کند، دامنه و config را می‌خواند، سپس `prepare_backtest(...).run(create_strategy(config))` را اجرا می‌کند. نیازی به alias یا شرط جدید در optimizer نیست. آماده‌سازی بک‌تست فقط داده را بار می‌کند و `BacktestExecution` و `BacktestRunner` موجود را در یک `BacktestJob` می‌گذارد. warmup نمونه صفر است.
+
+۶. بک‌تست را اجرا کنید:
+
+```python
+from example_strategy import example_strategy
+result = example_strategy({'allocation': .1, 'leverage': 1.0},
+    start=0, end=20, data_file='data_candle/my_candles.csv', timeframe='auto',
+    output_dir='outputs/example/backtest_demo')
+print(result['closed_trades'], result['final_balance'])
+```
+
+CSV باید ستون‌های `Open time,Close time,Open,High,Low,Close,Volume` را داشته باشد. `Close time` قبل از مرز کندل بعد باشد؛ قالب استاندارد یک میلی‌ثانیه قبل از آن است. مسیر و تایم‌فریم پیش‌فرض پلاگین فقط انتخاب داده‌اند و در قوانین سیگنال نقشی ندارند. برای job مستقیم و بدون فایل خروجی، `prepare_backtest(config, optimize=True, ...)` را صدا بزنید؛ اجرای معمولی و قفل خروجی از wrapper عمومی عبور می‌کند.
+
+۷. optimizer را از همان مسیر عمومی اجرا کنید:
 
 ```powershell
 python optimize.py --strategy example_strategy:example_strategy --list-profiles
-
-python optimize.py --auto --strategy example_strategy:example_strategy `
-  --profile full --dry-run `
-  --output-dir outputs/optimize/example_1m_campaign
+python optimize.py --strategy example_strategy:example_strategy --mode grid `
+  --profile focused --data-file data_candle/my_candles.csv --timeframe auto `
+  --date-policy fixed --start 0 --end 20 --workers 1 --excel-top 0 `
+  --output-dir outputs/example/optimize_demo
 ```
 
-شروع ۵۰ Cycle و انتشار Top 100:
-
-```powershell
-python optimize.py --auto `
-  --strategy example_strategy:example_strategy `
-  --profile full `
-  --auto-cycles 50 `
-  --snapshot-cycles 50 `
-  --snapshot-top 100 `
-  -w 8 `
-  --output-dir outputs/optimize/example_1m_campaign
-```
-
-ادامه تا Cycle 100:
-
-```powershell
-python optimize.py --auto --resume `
-  --strategy example_strategy:example_strategy `
-  --profile full `
-  --auto-cycles 100 `
-  -w 8 `
-  --output-dir outputs/optimize/example_1m_campaign
-```
-
-## ساخت Strategy واقعی خودتان
-
-1. از `example_strategy.py` یک کپی با نامی مانند `my_1m_strategy.py` بسازید.
-2. `DATA_FILE` و `TIMEFRAME` را تنظیم کنید.
-3. نام Config و تابع اصلی را تغییر دهید.
-4. پارامترها و `PARAMETER_PROFILES` را تعریف کنید.
-5. فقط بخش تولید Signal داخل حلقه را با منطق خودتان جایگزین کنید.
-6. اجرای سفارش را در open کندل بعد نگه دارید تا look-ahead ایجاد نشود.
-
-سپس اجرا کنید:
-
-```powershell
-python optimize.py --auto `
-  --strategy my_1m_strategy:my_1m_strategy `
-  --profile full `
-  --auto-cycles 50 `
-  -w 8 `
-  --output-dir outputs/optimize/my_1m_campaign
-```
-
-## قرارداد فایل Strategy
-
-موارد اصلی:
+برای بازیابی نتیجهٔ exportشده:
 
 ```python
-DATA_FILE = Path(__file__).parent / "data_candle" / "btc_1m_data.csv"
-TIMEFRAME = "1m"
-
-PARAMETER_PROFILES = {
-    "focused": {...},
-    "full": {...},
-}
-
-def build_strategy_config(tune=None):
-    ...
-
-def required_indicator_warmup(config):
-    ...
-
-def is_valid_candidate(params):
-    ...
-
-def my_1m_strategy(tune, start, end, research=False, **kwargs):
-    ...
+from strategy_adapter import resolve_strategy
+adapter = resolve_strategy('example_strategy:example_strategy')
+params = adapter.load_tune('outputs/example/optimize_demo/best_params.json')
+assert adapter.validate_candidate(params)
+strategy = adapter.create(adapter.build_config(params))
+result = adapter.evaluate(tune=params, start=0, end=20)
 ```
 
-Optimizer خودش این موارد را از ماژول Strategy پیدا می‌کند. برای تغییر Strategy نیازی به ویرایش `optimize.py` نیست.
+در اجرای آخر، دادهٔ پیش‌فرض پلاگین یا تنظیمات runtime استفاده می‌شود؛ برای دادهٔ دیگر از wrapper با `data_file` یا CLI استفاده کنید. این نمونه در هر بازه حداکثر دو معامله دارد و برای آموزش معماری است؛ قوانین حداقل تعداد معاملات optimizer ممکن است آن را برای تحقیق واقعی واجد شرایط ندانند.
 
-### Staged اختیاری
+## تست مرجع
 
-اگر می‌خواهید گروه‌های پارامتر به‌ترتیب جداگانه Optimize شوند، Profileهای مربوط و برنامه‌ی مراحل را داخل Strategy معرفی کنید:
+`python -m unittest tests.test_example_strategy tests.test_strategy_plugins`
 
-```python
-PARAMETER_PROFILES = {
-    "signal": SIGNAL_PARAM_GRID,
-    "risk": RISK_PARAM_GRID,
-    "full": FULL_PARAM_GRID,
-}
-
-STAGED_PHASES = (
-    ("signal", "signal"),
-    ("risk", "risk"),
-)
-```
-
-Example همین دو فاز را آماده دارد. چون دو فاز دارد، مثلاً ۲۵ Cycle برای هر فاز یک Snapshot در Cycle 50 می‌سازد:
-
-```powershell
-python optimize.py --auto --staged `
-  --strategy example_strategy:example_strategy `
-  --stage-cycles 25 --snapshot-cycles 50 --snapshot-top 100 `
-  --auto-cycles 50 -w 8 `
-  --output-dir outputs/optimize/example_1m_staged
-```
-
-اگر `STAGED_PHASES` تعریف نشود، Normal Auto همچنان تمام Discovery، Validation، Stress، Walk-forward و Final را اجرا می‌کند.
-
-## قابلیت‌های عمومی Engine در Example
-
-قالب نمونه از این قابلیت‌ها استفاده می‌کند:
-
-- بارگذاری دیتاست مخصوص همان Strategy و warmup اندیکاتورها
-- اجرای causal؛ Signal کندل بسته‌شده در open کندل بعد اجرا می‌شود
-- Long و Short
-- اندازه معامله و Leverage
-- Fee و Slippage
-- Funding هشت‌ساعته
-- Maintenance margin و Liquidation
-- AccountState، Balance و Mark-to-market
-- Drawdown، Win rate، Profit factor، Expectancy و Calmar
-- Trade log و CSV/Excel در اجرای معمولی
-- خروجی استاندارد لازم برای Auto، Research و Holdout
-- `EXECUTION_SCENARIOS` برای Stress هزینه‌ها
-
-`TradeEngine.finalize_account()` خروجی عمومی را تولید می‌کند و هیچ آمار MA، RSI یا Scale را از Strategy جدید درخواست نمی‌کند. اگر Metric اختصاصی دارید، آن را از طریق `extra_metrics` اضافه کنید.
-
-## قواعد مهم اعتبار تست
-
-- تصمیم کندل `i` نباید با قیمت open همان کندل اجرا شود؛ حداقل open کندل `i+1`.
-- اندیکاتور warmup برای محاسبه استفاده می‌شود، ولی نباید وارد سود و آمار بازه شود.
-- اگر TP و SL داخل یک کندل قابل لمس‌اند، ترتیب محافظه‌کارانه و ثابتی تعریف کنید.
-- هزینه‌های اجرا را هنگام Discovery صفر نکنید.
-- `Research` و `sealed Holdout` را پس از انتخاب Candidate اجرا کنید.
-- هر Strategy و Timeframe باید `output-dir` مستقل داشته باشد؛ State دو Strategy را Resume نکنید.
-
-## اجزای معماری
-
-```text
-market_data.py       دیتاست، Timeframe، Coverage، تاریخ به Index و Warmup
-example_strategy.py  قالب قابل کپی و محل منطق Signal
-trade_engine.py      اجرا، حسابداری، Fee، Funding، Liquidation و نتیجه عمومی
-strategy_adapter.py  کشف Strategy، Grid، Config، Data و Timeframe
-optimize.py          Auto، Walk-forward، Research، Holdout و Top 100
-```
+fixture بیست‌کندلی ورود long را در ۱۰۰ و خروج را در ۱۱۰، سپس ورود short را در ۱۰۰ و خروج را در ۹۰ اجرا می‌کند. با سرمایهٔ ۱۰۰۰، allocation برابر ۰٫۱، اهرم ۱ و fee برابر ۰٫۰۰۱، هر پوزیشن quantity برابر ۱ و مارجین ۱۰۰ دارد. سود ناخالص هر معامله ۱۰، مجموع هزینه‌ها ۰٫۴ و موجودی نهایی ۱۰۱۹٫۶ است. تست‌ها ترتیب، قیمت و زمان اجرا، reasonهای ژورنال، پوزیشن نهایی صفر، اعتبارسنجی، roundtrip، اجرای grid/auto/staged و جدایی workspace را بررسی می‌کنند.

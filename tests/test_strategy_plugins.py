@@ -65,7 +65,7 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
         adapter = resolve_strategy("example_strategy:example_strategy")
         self.assertEqual(adapter.timeframe, "1m")
         self.assertEqual(adapter.data_file.name, "btc_1m_data_2025_to_2026.csv")
-        self.assertIn("fast_period", adapter.discovered_profiles()["focused"])
+        self.assertIn("allocation", adapter.discovered_profiles()["focused"])
 
     def test_example_strategy_runs_and_returns_generic_optimizer_metrics(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -74,8 +74,8 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
             with patch.object(example_strategy, "DATA_FILE", path):
                 result = example_strategy.example_strategy(
                     {
-                        "fast_period": 3,
-                        "slow_period": 10,
+                        "open_long_candle": 5,
+                        "close_long_candle": 8,
                         "leverage": 1,
                         "fee_rate": 0,
                         "slippage_rate": 0,
@@ -135,8 +135,14 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
                     ])
 
             results = pd.read_csv(output / "optimization_results.csv")
-            self.assertEqual(len(results), 25)
+            self.assertEqual(len(results), 4)
             self.assertTrue((output / "best_params.json").is_file())
+            adapter = resolve_strategy('example_strategy:example_strategy')
+            loaded = adapter.load_tune(output / 'best_params.json')
+            self.assertTrue(adapter.validate_candidate(loaded))
+            recreated = adapter.create(adapter.build_config(loaded))
+            for name in ('allocation', 'leverage'):
+                self.assertEqual(getattr(recreated.config, name), results.iloc[0][name])
             manifest = pd.read_json(output / "research_manifest.json", typ="series")
             self.assertEqual(
                 Path(manifest["data_file"]).resolve(),
@@ -200,14 +206,13 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
                         "--auto-discovery-start", "2026-01-01 02:30:00",
                         "--auto-end", "2026-01-01 05:30:00",
                         "--stage-cycles", "1",
-                        "--snapshot-cycles", "2",
+                        "--snapshot-cycles", "1",
                         "--snapshot-top", "1",
                         "--random-audit-tests", "1",
                         "--random-audit-top", "1",
                     ])
 
             output = stdout.getvalue()
-            self.assertIn("signal (4 params, 1 cycles)", output)
             self.assertIn("risk (2 params, 1 cycles)", output)
 
     def test_generic_staged_runner_executes_strategy_owned_phase(self):
@@ -216,7 +221,12 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
             path = root / "candles.csv"
             output = root / "staged"
             _write_minute_candles(path)
-            with patch.object(example_strategy, "DATA_FILE", path):
+            # The fixture spans hours, so supply one bounded audit window;
+            # candidate execution and publishing still use the real optimizer.
+            windows = [dict(window_id=1, tier='fixture', months=1, start=30, end=330,
+                            start_label='2026-01-01 00:30:00', end_label='2026-01-01 05:30:00')]
+            with patch.object(example_strategy, "DATA_FILE", path), patch.object(
+                    optimize, '_generate_random_audit_windows', return_value=windows):
                 with contextlib.redirect_stdout(io.StringIO()):
                     optimize.main([
                         "--auto", "--staged",
@@ -232,7 +242,7 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
                         "--auto-final-top", "1",
                         "--auto-cycles", "1",
                         "--stage-cycles", "1",
-                        "--snapshot-cycles", "2",
+                        "--snapshot-cycles", "1",
                         "--snapshot-top", "1",
                         "--random-audit-tests", "1",
                         "--random-audit-top", "1",
@@ -242,11 +252,11 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
 
             state = pd.read_json(output / "staged_state.json", typ="series")
             self.assertEqual(state["cycles_completed"], 1)
-            self.assertEqual(state["phase_index"], 1)
+            self.assertEqual(state["phase_index"], 0)
             self.assertTrue(
                 (
                     output / "blocks" / "block_0001" / "phases" /
-                    "01_signal" / "auto_state.json"
+                    "01_risk" / "auto_state.json"
                 ).is_file()
             )
 
