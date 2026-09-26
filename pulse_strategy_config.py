@@ -148,6 +148,23 @@ class PulseConfig:
     funding_rate_per_8h: float = 0.0
     monthly_profit_target_percent: float = 8.0  # Reporting only; never pauses trading.
     optimize: bool = False
+    frequency_min_trades_per_day: float = 0.5
+    frequency_preferred_min: float = 1.0
+    frequency_preferred_max: float = 8.0
+    frequency_extreme_max: float = 32.0
+    quality_max_drawdown: float = 25.0
+    quality_high_leverage_max_drawdown: float = 20.0
+
+    def __post_init__(self):
+        if self.leverage >= 5 and self.trade_amount_percent != .20:
+            raise ValueError('leverage >= 5 requires trade_amount_percent = 0.20 (margin cap)')
+        for side in ('long', 'short'):
+            leverage = getattr(self, side + '_leverage')
+            allocation = getattr(self, side + '_trade_amount_percent')
+            leverage = self.leverage if leverage is None else leverage
+            allocation = self.trade_amount_percent if allocation is None else allocation
+            if leverage >= 5 and allocation != .20:
+                raise ValueError(f'{side}: leverage >= 5 requires trade_amount_percent = 0.20 (margin cap)')
 
 SIGNAL_KEYS = ('breakout_lookback_bars', 'stop_atr_mult', 'max_hold_bars')
 ENHANCEMENT_KEYS = ('breakout_buffer_atr', 'trend_ma_bars', 'min_efficiency_ratio', 'min_volume_ratio', 'min_atr_cost_ratio', 'max_signal_range_atr', 'trailing_stop_atr_mult', 'trailing_activation_r', 'cooldown_bars', 'max_entry_gap_atr', 'entry_score_min', 'failed_breakout_bars', 'breakeven_activation_r')
@@ -192,8 +209,8 @@ SHARED_PARAM_GRID = {
     'stagnation_min_progress_r': [0.25, 0.5, 1.0],
     'risk_per_trade': [0.001, 0.0025, 0.005],
     'max_gross_exposure': [1.0, 2.0, 3.0, 5.0],
-    'leverage': [5.0, 8.0, 10.0, 20.0, 30.0, 50.0, 75.0, 100.0],
-    'trade_amount_percent': [0.05, 0.1, 0.25, 0.5],
+    'leverage': [1.0, 2.0, 3.0, 5.0, 8.0, 10.0],
+    'trade_amount_percent': [0.20],
 }
 SIZING_KEYS = ('risk_per_trade', 'max_gross_exposure', 'leverage', 'trade_amount_percent')
 # Canonical profile domains are independent of search presets. Explicitly permit
@@ -218,6 +235,7 @@ _PROFILE_DOMAIN_EXTENSIONS = {
     'cooldown_bars': [1, 2, 4, 8],
     'loss_cooldown_bars': [60],
     'risk_per_trade': [0.004, 0.01, 0.02],
+    'trade_amount_percent': [0.05, 0.1, 0.25, 0.5, 1.0],
 }
 CANONICAL_PARAMETER_DOMAINS = {
     key: list(dict.fromkeys([*values, *_PROFILE_DOMAIN_EXTENSIONS.get(key, ())]))
@@ -287,6 +305,10 @@ OPTIMIZER_PARAMETER_GROUPS = {name: tuple(PARAMETER_PROFILES[profile]) for name,
 OPTIMIZER_PARAMETER_GROUPS['signal'] += tuple(f'{side}_{key}' for side in ('long', 'short') for key in ('entry_confirmation_bars', 'entry_retest_bars', 'retest_tolerance_atr', 'retest_failure_atr'))
 OPTIMIZER_MUTATION_BUNDLES = tuple(tuple(f'{side}_{key}' for key in SIZING_KEYS)
                                  for side in ('long', 'short'))
+PARAMETER_PROFILES['sizing_low'] = {
+    f'{side}_{key}': values for side in ('long', 'short')
+    for key, values in dict(leverage=[1., 2., 3.], trade_amount_percent=[.1, .2, .5],
+                            risk_per_trade=[.001, .0025, .005], max_gross_exposure=[1., 2., 3.]).items()}
 EXECUTION_SCENARIOS = {'base': {}, 'adverse': {'fee_rate': .0007, 'slippage_rate': .0002},
                        'severe': {'fee_rate': .001, 'slippage_rate': .0005}}
 
@@ -314,7 +336,22 @@ def build_strategy_config(tune=None):
             if not math.isfinite(number) or (isinstance(default,int) and number != int(number)):
                 raise ValueError(f'{key} must be finite and use the declared type')
             values[key] = int(number) if isinstance(default,int) else number
+    # An omitted allocation inherits the high-leverage contract. Explicit
+    # incompatible allocations (including old best_params) fail visibly.
+    if values.get('leverage', 1) >= 5 and 'trade_amount_percent' not in values:
+        values['trade_amount_percent'] = .20
+    for side in ('long', 'short'):
+        leverage = values.get(side + '_leverage')
+        leverage = values.get('leverage', 1) if leverage is None else leverage
+        if leverage >= 5 and values.get(side + '_trade_amount_percent') is None:
+            if 'trade_amount_percent' not in values:
+                values[side + '_trade_amount_percent'] = .20
     cfg = PulseConfig(**values)
+    if not (0 < cfg.frequency_min_trades_per_day <= cfg.frequency_preferred_min
+            <= cfg.frequency_preferred_max < cfg.frequency_extreme_max):
+        raise ValueError('Invalid duration-normalized frequency band')
+    if not 0 < cfg.quality_high_leverage_max_drawdown <= cfg.quality_max_drawdown <= 100:
+        raise ValueError('Invalid quality drawdown limits')
     if cfg.signal_timeframe_minutes < 0 or cfg.signal_ema_period < 2 or cfg.max_hold_minutes < 0:
         raise ValueError('Invalid signal timeframe, EMA period or holding minutes')
     if cfg.signal_timeframe_minutes:
@@ -400,6 +437,11 @@ def validate_parameter_grid(grid):
             raise ValueError(f'Invalid Pulse grid: {key}')
     from strategy_adapter import validate_profile_domains
     validate_profile_domains(grid, CANONICAL_PARAMETER_DOMAINS, profile_name='Pulse')
+    for side in ('long', 'short'):
+        leverages = grid.get(side + '_leverage', grid.get('leverage', [1]))
+        allocations = grid.get(side + '_trade_amount_percent', grid.get('trade_amount_percent', [.20]))
+        if any(v >= 5 for v in leverages) and allocations != [.20]:
+            raise ValueError(f'{side}: profiles containing leverage >= 5 require allocation domain [0.20]; use a separate low-leverage sizing profile')
 
 
 

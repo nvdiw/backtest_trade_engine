@@ -158,6 +158,9 @@ def _strategy_staged_phases(args):
     return tuple(phases)
 
 RESULT_COLUMNS = [
+    "trades_per_day", "trades_per_30_days", "long_trades_per_day", "short_trades_per_day",
+    "average_hours_between_trades", "average_holding_minutes", "median_holding_minutes",
+    "liquidation_count", "liquidation_rate", "stop_count", "fees_percent_of_gross_profit",
     "strategy_name", "symbol", "timeframe", "signal_timeframe", "signal_model", "target_execution", "backtest_start", "backtest_end_exclusive",
     "daily_complete_days", "daily_target_close_ratio", "daily_positive_ratio",
     "daily_average_return_percent", "daily_median_return_percent",
@@ -447,7 +450,8 @@ def _objective_score(result, min_trades=0, max_drawdown=None):
         raw_drawdown = result.get("maximum_drawdown")
         if raw_drawdown is None or abs(float(raw_drawdown)) > max_drawdown:
             return -math.inf
-    return value
+    from research_quality import quality_score
+    return quality_score(result, value)
 
 
 def _robust_validation_score(
@@ -458,8 +462,8 @@ def _robust_validation_score(
     validation_candles=None,
 ):
     """Prefer strong validation performance and penalize train-only excess."""
-    train_score = _score(train_result)
-    validation_score = _score(validation_result)
+    train_score = _objective_score(train_result)
+    validation_score = _objective_score(validation_result)
     if train_candles is not None and validation_candles is not None:
         normalized_train = _time_normalized_score(train_score, train_candles)
         normalized_validation = _time_normalized_score(
@@ -1274,6 +1278,11 @@ def _write_best_params_manifest(
 def _write_best_files(output_dir, best, mode, requested_tests, completed, elapsed, seed,
                       metadata=None, final=False):
     if best is None:
+        _write_json(Path(output_dir) / 'optimization_summary.json', {
+            **(metadata or {}), 'mode': mode, 'requested_tests': requested_tests,
+            'completed_tests': completed, 'seed': seed, 'elapsed_seconds': round(elapsed, 3),
+            'status': 'no_qualified_candidate', 'recommended_params_file': None,
+            'best_params': None, 'best_metrics': None})
         return
     _write_json(Path(output_dir) / "best_params.json", best["params"])
     summary = {
@@ -1304,7 +1313,7 @@ def _write_best_files(output_dir, best, mode, requested_tests, completed, elapse
             **best["result"],
             "objective_score": (
                 metadata.get("best_robust_score")
-                if validated else _score(best["result"])
+                if validated else _objective_score(best["result"])
             ),
         },
         candidate_id=f"test-{best['index']}",
@@ -1363,7 +1372,7 @@ def _parse_metric(raw):
     return int(number) if number.is_integer() else number
 
 
-def _read_resume_records(path, grid, base_tune):
+def _read_resume_records(path, grid, base_tune, strategy_adapter=None):
     records = []
     with Path(path).open(newline="", encoding="utf-8") as csv_file:
         reader = csv.DictReader(csv_file)
@@ -1382,6 +1391,9 @@ def _read_resume_records(path, grid, base_tune):
             }
             from strategy_output import result_from_row
             result = result_from_row(row, RESULT_COLUMNS)
+            if strategy_adapter is not None and not row.get('error'):
+                strategy_adapter.validate_saved_result(
+                    {**base_tune, **selected, **json.loads(row.get('parameters_json') or '{}')}, result)
             records.append({
                 "index": int(row["test_index"]),
                 "params": {**base_tune, **selected, **json.loads(row.get('parameters_json') or '{}')},
@@ -2654,11 +2666,11 @@ def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
         )
     from optimization_ranking import rejection_reasons
     row["all_rejection_reasons"] = json.dumps(rejection_reasons(
-        {**row, **{key: params[key] for key in ('enable_long', 'enable_short') if key in params}}, {}))
+        {**(result or {}), **row, **{key: params[key] for key in ('enable_long', 'enable_short') if key in params}}, {}))
     return row
 
 
-def _read_auto_stage_records(path, candidates):
+def _read_auto_stage_records(path, candidates, strategy_adapter=None, base_tune=None):
     path = _resolve_csv_path(path)
     if not path.is_file():
         return []
@@ -2674,6 +2686,8 @@ def _read_auto_stage_records(path, candidates):
                 continue
             from strategy_output import result_from_row
             result = result_from_row(row, RESULT_COLUMNS)
+            if strategy_adapter is not None and not row.get('error'):
+                strategy_adapter.validate_saved_result({**(base_tune or {}), **candidate['params']}, result)
             monthly_json = row.get("monthly_returns_json")
             if monthly_json:
                 try:
@@ -2835,7 +2849,8 @@ def _run_auto_stage(
     keys = tuple(state["config"]["parameter_grid"])
     results_path = Path(cycle_dir) / f"{stage}_results.csv"
     _upgrade_auto_stage_csv(results_path, keys)
-    existing = _read_auto_stage_records(results_path, candidates)
+    existing = _read_auto_stage_records(results_path, candidates,
+        _adapter_from_spec(state['config'].get('strategy', 'ma')), base_tune)
     _gate_auto_records(existing, state, base_tune, range_start, range_end)
     records = {record["candidate_id"]: record for record in existing}
     pending = [
@@ -7271,7 +7286,7 @@ def run_optimization(args, grid=None):
     resume = bool(getattr(args, "resume", False))
     resume_signatures = set()
     if resume and results_path.is_file():
-        ranked = _read_resume_records(results_path, grid, base_tune)
+        ranked = _read_resume_records(results_path, grid, base_tune, strategy_adapter)
         for record in ranked:
             record["params"] = _freeze_strategy_tune(
                 strategy_adapter, record["params"]

@@ -123,12 +123,15 @@
     3.0
   ],
   "long_leverage": [
+    1.0,
+    2.0,
+    3.0,
     5.0,
+    8.0,
     10.0
   ],
   "long_trade_amount_percent": [
-    0.25,
-    0.5
+    0.2
   ],
   "short_breakout_lookback_bars": [
     8,
@@ -254,12 +257,15 @@
     3.0
   ],
   "short_leverage": [
+    1.0,
+    2.0,
+    3.0,
     5.0,
+    8.0,
     10.0
   ],
   "short_trade_amount_percent": [
-    0.25,
-    0.5
+    0.2
   ],
   "enable_long": [
     true

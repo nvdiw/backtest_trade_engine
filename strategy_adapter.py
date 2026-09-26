@@ -131,6 +131,11 @@ class StrategyAdapter:
     def validate_candidate(self, params: Mapping[str, Any]) -> bool:
         return bool(self.candidate_validator(params)) if self.candidate_validator else True
 
+    def validate_saved_result(self, params, result):
+        validator = getattr(self.module, 'validate_saved_result', None)
+        if callable(validator):
+            validator(params, result)
+
     def canonicalize_candidate(
         self, params: Mapping[str, Any], baseline: Mapping[str, Any]
     ) -> dict[str, Any]:

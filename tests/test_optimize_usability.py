@@ -42,11 +42,11 @@ class CampaignUsabilityTests(unittest.TestCase):
             (Path(temp) / 'auto_state.json').write_text(json.dumps({'config': {
                 'strategy': 'pulse_strategy:pulse_strategy', 'profile': 'signal',
                 'data_file': 'original.csv', 'timeframe': '1m',
-                'parameter_grid': {'x': [1, 2]}, 'base_tune': {'x': 1},
+                'parameter_grid': {'breakout_lookback_bars': [15, 20]}, 'base_tune': {'breakout_lookback_bars': 15},
             }}))
             args = self.restore(['--resume', temp])
             self.assertEqual(args.strategy, 'pulse_strategy:pulse_strategy')
-            self.assertEqual(args._resume_grid, {'x': [1, 2]})
+            self.assertEqual(args._resume_grid, {'breakout_lookback_bars': [15, 20]})
             self.assertTrue(args.auto)
 
     def test_missing_and_ambiguous_folders_fail(self):

@@ -146,7 +146,7 @@ class CampaignLauncherTests(unittest.TestCase):
             for key in pulse.SHARED_PARAM_GRID:
                 self.assertNotIn(key, grid)
                 for side in ('long', 'short'):
-                    self.assertGreater(len(grid[f'{side}_{key}']), 1)
+                    self.assertGreaterEqual(len(grid[f'{side}_{key}']), 1)
             self.assertNotIn('fee_rate', grid)
         self.assertNotEqual(pulse.optimizer_parameter_profiles('1m')['quality'], pulse.optimizer_parameter_profiles('15m')['quality'])
 
@@ -187,13 +187,13 @@ class CampaignLauncherTests(unittest.TestCase):
             args = optimize.build_parser().parse_args(['--strategy', 'pulse', '--param-grid', str(path)])
             with self.assertRaises(ValueError) as error:
                 optimize._profiles_from_args(args)
-            for detail in ('stale_profile.json', 'short_leverage', 'unsupported: [3.0]', 'allowed: [5.0, 8.0'):
+            for detail in ('stale_profile.json', 'long_leverage', 'unsupported: [20.0]', 'allowed: [1.0, 2.0'):
                 self.assertIn(detail, str(error.exception))
             self.assertEqual(json.loads(path.read_text()), profile)
 
     def test_shared_alias_and_allocation_cannot_bypass_domains(self):
-        for key, value in [('leverage', 3.), ('trade_amount_percent', 1.),
-                           ('long_trade_amount_percent', 1.), ('short_leverage', 15.)]:
+        for key, value in [('leverage', 20.), ('trade_amount_percent', .99),
+                           ('long_trade_amount_percent', .99), ('short_leverage', 15.)]:
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, key + '.*unsupported'):
                 resolve_strategy('pulse').validate_profile({key: [value]})
 
@@ -204,7 +204,7 @@ class CampaignLauncherTests(unittest.TestCase):
             args._strategy_adapter = resolve_strategy('pulse')
             Path(directory, 'auto_state.json').write_text('{"config": {}}')
             with patch.object(optimize, '_restore_auto_resume_args', return_value={
-                    'parameter_grid': {'short_leverage': [3., 5.]}}), patch.object(
+                    'parameter_grid': {'short_leverage': [20., 5.]}}), patch.object(
                     optimize, 'SmartCandidateGenerator') as generator:
                 with self.assertRaisesRegex(ValueError, 'saved checkpoint.*short_leverage.*unsupported'):
                     optimize.run_auto_optimization(args)

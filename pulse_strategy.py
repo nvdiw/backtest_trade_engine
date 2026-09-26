@@ -5,21 +5,16 @@ Optional causal entry filters and close-updated ATR trailing. See docs/PULSE_GUI
 """
 from __future__ import annotations
 import argparse
-from collections import OrderedDict, Counter
+from collections import OrderedDict
 from dataclasses import asdict
 import json
 import sys
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from market_data import MarketDataSource, timeframe_label
 from runtime_settings import add_runtime_arguments, configure_runtime, market_selection, runtime_session, add_chart_arguments, chart_options
-from strategy_workspace import claim_output, output_session
-from trade_engine import AccountState, TradeEngine
-from pulse_diagnostics import sizing_metrics
-from pulse_daily import DailySession
-from pulse_entries import retest_status, entry_execution_reason
-from pulse_features import rolling_features, raw_breakouts, atr_expansion, quality_features, entry_quality_score, entry_filter_reason
+from strategy_workspace import output_session
+from pulse_features import rolling_features, raw_breakouts, atr_expansion, quality_features
 from pulse_strategy_config import (
     PulseConfig, SIGNAL_KEYS, ENHANCEMENT_KEYS, SIZING_KEYS, SHARED_PARAM_GRID, FULL_PARAM_GRID, FOCUSED_PARAM_GRID, PHASE_A_GRID,
     PARAMETER_PROFILES, param_grid, STAGED_PHASES, EXECUTION_SCENARIOS,
@@ -46,8 +41,11 @@ def required_indicator_warmup(config):
                side_value(cfg,'long','trend_ma_bars'),side_value(cfg,'short','trend_ma_bars')) + 1
 
 def maximum_optimizer_warmup(grid,base_tune=None):
+    base_tune = {**dict(base_tune or {}), **{key: values[0] for key, values in grid.items() if len(values) == 1}}
     values = [required_indicator_warmup(base_tune)]
     for key,options in grid.items():
+        if key.split('_', 1)[-1] in SIZING_KEYS or key in SIZING_KEYS:
+            continue
         values.extend(required_indicator_warmup({**dict(base_tune or {}),key:value}) for value in options)
     return max(values)
 
@@ -94,421 +92,56 @@ def _prepare(market,cfg,now,interval_ns=MINUTE_NS):
     _FEATURE_CACHE.move_to_end(key)
     return prices,ns,_FEATURE_CACHE[key],offset
 
+from pulse_logic import PulseStrategy
+from pulse_backtest import prepare_pulse_backtest as prepare_backtest
+
+
+def create_strategy(config):
+    return PulseStrategy(config)
+
+
+def validate_saved_result(params, result):
+    """Fail closed when an old ledger/ranking contract is resumed."""
+    from pulse_diagnostics import research_policy
+    cfg = build_strategy_config(params)
+    if result.get('strategy_contract_version') != 'pulse_generic_v1':
+        raise ValueError('Stale Pulse evidence predates pulse_generic_v1; start a new campaign and re-evaluate candidates')
+    if result.get('timeframe') == '1m' and not cfg.signal_timeframe_minutes:
+        if result.get('research_quality_policy') != research_policy(cfg):
+            raise ValueError('Stale Pulse frequency/robustness policy; re-evaluate this campaign')
+
+
+def validate_resume_campaign(directory, saved, state):
+    """Validate frozen params and hall evidence before resuming any search mode."""
+    directory = Path(directory)
+    config = state.get('config', {})
+    base = saved.get('frozen_base_tune', config.get('base_tune', {})) or {}
+    build_strategy_config(base)
+    best = directory / 'best_params.json'
+    if best.is_file():
+        build_strategy_config(json.loads(best.read_text(encoding='utf-8')))
+    hall = directory / 'hall_of_fame.json'
+    if hall.is_file():
+        for row in json.loads(hall.read_text(encoding='utf-8')):
+            params = row.get('effective_params') or {**base, **row.get('params', {})}
+            build_strategy_config(params)
+            for result in row.get('stage_metrics', {}).values():
+                validate_saved_result(params, result)
+
+
 @output_session
 def pulse_strategy(tune=None,start='2025-01-01',end='latest',*,use_indicator_warmup=True,
                    indicator_warmup_candles=None,research=False,output_dir='outputs/pulse/backtest',
                    data_file=None,timeframe=None,write_excel=True,trace=False,now=None,
                    show_chart=None,chart_file=None,write_chart=True,plot_max_candles=500,verbose=None):
-    cfg = build_strategy_config(tune)
-    # Frozen configuration: resolve directional inheritance once per run.
-    directional_keys = [key[5:] for key in cfg.__dataclass_fields__
-                        if key.startswith('long_') and key[5:] in cfg.__dataclass_fields__]
-    side_settings = {side: {key: side_value(cfg, side, key) for key in directional_keys}
-                     for side in ('long', 'short')}
-    verbose = (True if verbose is None else bool(verbose)) and not cfg.optimize
-    if show_chart is None:
-        show_chart = not cfg.optimize
-    selected,selected_timeframe = market_selection(data_file or DATA_FILE,timeframe or TIMEFRAME)
-    source = MarketDataSource(selected,selected_timeframe)
-    interval = source.interval()
-    interval_ns = interval.value
-    label = timeframe_label(interval)
-    if cfg.signal_timeframe_minutes:
-        signal_ns = cfg.signal_timeframe_minutes * MINUTE_NS
-        if interval_ns < MINUTE_NS or signal_ns <= interval_ns or signal_ns % interval_ns:
-            raise ValueError('Signal timeframe must be a whole multiple of execution timeframe and strictly larger (execution >= 1 minute)')
-    if end == 'latest':
-        end = source.coverage()['end_exclusive']
-    # A recursively seeded EMA must see the same prefix for optimizer and
-    # replay, regardless of candidate period or a larger optimizer warmup.
-    warmup = (source.resolve_index(start) if cfg.signal_timeframe_minutes else
-              max(required_indicator_warmup(cfg),int(indicator_warmup_candles or 0))) if use_indicator_warmup else 0
-    market = TradeEngine.load_market_data(start,end,
-        warmup_candles=warmup,
-        data_file=selected,timeframe=label)
-    now = pd.Timestamp.now(tz='UTC') if now is None else pd.Timestamp(now)
-    now = now.tz_localize('UTC') if now.tzinfo is None else now.tz_convert('UTC')
-    prices,ns,features,offset = _prepare(market,cfg,now,interval_ns)
-    opens,high,low,close = [x[offset:] for x in prices]
-    upper,lower,atr,ready = [x[offset:] for x in features[:4]]
-    quality = {key: value[offset:] for key,value in features[4].items()}
-    ns = ns[offset:]
-    times = market['open_times'][:len(ns)]
-    closes_at = market['close_times'][:len(ns)]
-    if not cfg.optimize:
-        claim_output(output_dir,IDENTIFIER,'backtest')
-    engine = TradeEngine(first_balance=cfg.balance,tactical_balance=cfg.balance,
-        market=market, strategy_name=DISPLAY_NAME, symbol=SYMBOL,
-        optimize=cfg.optimize,verbose=verbose,write_trades=not cfg.optimize,write_excel=write_excel,
-        output_dir=output_dir,fee_rate=cfg.fee_rate,slippage_rate=cfg.slippage_rate,
-        monthly_profit_close_filter=False, monthly_loss_close_filter=False,
-        funding_rate_per_8h=cfg.funding_rate_per_8h,
-        maintenance_margin_rate=cfg.maintenance_margin_rate,
-        liquidation_fee_rate=cfg.liquidation_fee_rate)
-    account = AccountState(balance=cfg.balance)
-    render_chart = not cfg.optimize and (write_chart or show_chart or chart_file is not None)
-    chart_state = engine.create_chart_state(optimize=cfg.optimize, enabled=render_chart)
-    stop_line = np.full(len(ns), np.nan) if render_chart else None
-    position,stop,pending = None,None,None
-    initial_risk, entry_boundary, stop_reason = 0.0, 0.0, 'stop_exit'
-    best_close_gain = 0.0
-    confirmations = {'long': 0, 'short': 0}
-    retest_setup = None
-    trend_exit_count = 0
-    daily = DailySession(cfg, interval_ns)
-    next_signal_index = {'long': 0, 'short': 0}
-    armed = {'long':True,'short':True}
-    events,diagnostics = [],Counter()
-    month,month_equity,monthly_returns = str(times[0])[:7],cfg.balance,[]
-    monthly_return_months = [month]
-    trade_id = 0
-    stop_context = {}
-    def emit(kind,i,**details):
-        reason_text = details.pop('reason_text', None)
-        if trace:
-            events.append(dict(kind=kind,bar=int(market['start']+i),**details))
-        if render_chart and kind in ('entry', 'exit'):
-            action = 'open' if kind == 'entry' else 'close'
-            prefix = f'{details["side"]}_{action}'
-            chart_state[prefix + '_points'].append((i, details['price']))
-            chart_state[prefix + '_reasons'][i] = reason_text or json.dumps(details, indent=2)
-            stop_line[i] = details['stop']
-    def exit_position(i,reference,reason,timestamp,context=None,event=None):
-        nonlocal position
-        result = (engine.execute_protective_exit(event,position,account,timestamp) if event
-                  else engine.close_at_reference(position,account,reference,timestamp,reason=reason))
-        text = None
-        if render_chart:
-            from pulse_reason_text import exit_reason
-            text = exit_reason(position,result,reason,stop=stop,initial_risk=initial_risk,
-                               reference=reference,context=context or stop_context)
-        emit('exit',i,side=position.side,price=result['close_price'],reason=reason,
-             reference=float(reference),stop=float(stop),fees=result['total_fee'],reason_text=text,
-             **({'execution_phase': event.execution_phase} if event else {}))
-        diagnostics[reason] += 1
-        cooldown = side_settings[position.side]['cooldown_bars']
-        if result.get('profit', 0) < 0:
-            cooldown = max(cooldown, side_settings[position.side]['loss_cooldown_bars'])
-        next_signal_index[position.side] = i + cooldown
-        position = None
-    equity = cfg.balance
-    for i in range(len(ns)):
-        daily.begin(ns[i], equity)
-        current_month = str(times[i])[:7]
-        if current_month != month:
-            # Reporting only: monthly returns never gate Pulse entries/exits.
-            monthly_returns.append(equity/month_equity-1 if month_equity > 0 else 0)
-            month,month_equity = current_month,equity
-            monthly_return_months.append(month)
-        gap = i > 0 and ns[i]-ns[i-1] != interval_ns
-        exited = False
-        protective_event = (engine.resolve_intrabar_exit(
-            position=position,open_price=opens[i],high_price=high[i],low_price=low[i],
-            stop_price=stop,stop_reason=stop_reason) if position else None)
-        # Apply only open-phase events here. Pending strategy exits and missing-
-        # data exits must still execute before an event later in the candle.
-        # Preserve data_gap_exit attribution except for an opening liquidation.
-        if (protective_event and protective_event.execution_phase == 'open'
-                and (not gap or protective_event.kind == 'liquidation')):
-            exit_position(i,protective_event.reference_price,protective_event.reason,
-                          times[i],event=protective_event)
-            pending, exited = None, True
-        if gap:
-            retest_setup = None
-            confirmations = {'long': 0, 'short': 0}
-            diagnostics['data_gap'] += 1
-            pending = None
-            armed = {'long':True,'short':True}
-            if position:
-                reference = engine.protective_stop_reference(position.side,stop,opens[i],high[i],low[i],data_gap=True)
-                exit_position(i,reference,'data_gap_exit',times[i])
-                exited = True
-        if pending and pending['kind'] == 'exit' and position:
-            reference, reason = opens[i], pending.get('reason', 'time_exit')
-            if cfg.signal_timeframe_minutes:
-                direction = 1 if position.side == 'long' else -1
-                target_price = position.entry_price + direction * initial_risk * side_settings[position.side]['take_profit_r']
-                if direction * (reference-target_price) >= 0:
-                    reference, reason = target_price, 'fixed_target_exit'
-            exit_position(i,reference,reason,times[i],pending.get('chart_context'))
-            exited = True
-        elif pending and pending['kind'] == 'entry' and position is None:
-            daily.observe(account.balance)
-            side = pending['side']
-            daily_rejection = daily.entry_block()
-            rejection = daily_rejection or entry_execution_reason(
-                pending, opens[i], side_settings[side], cfg.fee_rate, cfg.slippage_rate)
-            if rejection:
-                diagnostics[rejection] += 1
-                diagnostics[side + '_' + rejection] += 1
-                emit('entry_rejected', i, side=side, reason=rejection,
-                     signal_bar=pending['signal_bar'], opening=float(opens[i]),
-                     boundary=pending['boundary'])
-                pending = None
-                # No fill is made; normal close-of-bar signal handling still runs.
-            else:
-                pending['accepted'] = True
-        if pending and pending.get('accepted'):
-            side = pending['side']
-            trade_id += 1
-            position,stop,rejected = engine.open_risk_position(i,opens,times,account,
-                side=side,stop_distance=pending['distance'],risk_per_trade=side_settings[side]['risk_per_trade'],
-                max_gross_exposure=side_settings[side]['max_gross_exposure'],quantity_step=cfg.quantity_step,
-                leverage=side_settings[side]['leverage'],trade_amount_percent=side_settings[side]['trade_amount_percent'],
-                min_quantity=cfg.min_quantity,min_notional=cfg.min_notional,trade_id=f'pulse_{trade_id:07d}',
-                entry_reason='range_breakout')
-            if rejected:
-                diagnostics[rejected] += 1
-                diagnostics[side + '_' + rejected] += 1
-            else:
-                sizing = engine.last_risk_sizing
-                daily.row['entries'] += 1
-                confirmations = {'long': 0, 'short': 0}
-                trend_exit_count = 0
-                diagnostics[side + '_filled_entries'] += 1
-                diagnostics[side + '_sizing_' + sizing['binding_limit']] += 1
-                diagnostics[side + '_gross_exposure_sum'] += position.position_size * position.entry_price / sizing['account_equity']
-                diagnostics[side + '_margin_fraction_sum'] += position.margin / sizing['account_equity']
-                diagnostics[side + '_leverage_sum'] += position.leverage
-                diagnostics[side + '_maximum_entry_leverage'] = max(
-                    diagnostics[side + '_maximum_entry_leverage'], position.leverage)
-                initial_risk, entry_boundary, stop_reason = pending['distance'], pending['boundary'], 'stop_exit'
-                best_close_gain = 0.0
-                stop_context = {}
-                armed[side] = False
-                text = None
-                if render_chart:
-                    from pulse_reason_text import entry_reason
-                    text = entry_reason(cfg,position,pending['chart_signal'],balance=account.balance,fill_open=opens[i])
-                emit('entry',i,side=side,price=position.entry_price,stop=stop,signal_atr=pending['atr'],
-                     quantity=position.position_size,margin=position.margin,leverage=position.leverage,
-                     entry_mode=pending['entry_mode'],boundary=pending['boundary'],
-                     signal_bar=pending['signal_bar'],reason_text=text)
-                protective_event = engine.resolve_intrabar_exit(
-                    position=position,open_price=opens[i],high_price=high[i],low_price=low[i],
-                    stop_price=stop,stop_reason=stop_reason)
-        pending = None
-        if position:
-            if protective_event is not None:
-                timestamp = times[i] if protective_event.execution_phase == 'open' else closes_at[i]
-                exit_position(i,protective_event.reference_price,protective_event.reason,
-                              timestamp,event=protective_event)
-                exited = True
-            elif cfg.signal_timeframe_minutes:
-                direction = 1 if position.side == 'long' else -1
-                target_price = position.entry_price + direction * initial_risk * side_settings[position.side]['take_profit_r']
-                touched = high[i] >= target_price if direction == 1 else low[i] <= target_price
-                if touched:
-                    # Pessimistic same-candle ordering: stop was checked first.
-                    # Cap favorable gaps at the target; modeled costs still apply.
-                    exit_position(i,target_price,'fixed_target_exit',closes_at[i])
-                    exited = True
-        equity = account.balance + (engine.position_equity(position,close[i]) - engine.accrued_position_costs(position,closes_at[i]) if position else 0)
-        engine.update_account_drawdown(account,equity)
-        daily_exit = daily.observe(equity)
-        if render_chart:
-            chart_state['chart_data'].append([i, account.balance + (position.margin if position else 0), equity])
-            if position:
-                stop_line[i] = stop
-        if ready[i]:
-            for direction, raw in (('long', close[i] > upper[i]), ('short', close[i] < lower[i])):
-                if raw:
-                    diagnostics[direction + '_raw_breakout_bars'] += 1
-                    if position:
-                        diagnostics[direction + '_blocked_by_open_position_bars'] += 1
-            if close[i] <= upper[i]: armed['long'] = True
-            if close[i] >= lower[i]: armed['short'] = True
-        if not ready[i] or position:
-            confirmations = {'long': 0, 'short': 0}
-        next_exists = i+1 < len(ns) and ns[i+1]-ns[i] == interval_ns
-        if not next_exists: continue
-        if position:
-            if daily_exit:
-                pending = {'kind': 'exit', 'reason': daily_exit}
-                emit('daily_limit_signal', i, side=position.side, reason=daily_exit,
-                     daily_return_percent=daily.row['return_percent'])
-                continue
-            # New stop is effective only from the NEXT candle. Never test it against
-            # the current candle's already-observed extremes.
-            multiplier = side_settings[position.side]['trailing_stop_atr_mult']
-            direction = 1 if position.side == 'long' else -1
-            gain = direction * (close[i] - position.entry_price)
-            best_close_gain = max(best_close_gain, gain)
-            activation = side_settings[position.side]['breakeven_activation_r']
-            if activation and gain >= initial_risk * activation:
-                # Price covering modeled entry/exit fees and exit slippage.
-                # Funding and adverse gaps can still produce a net loss.
-                proposed = position.entry_price * (1 + direction * cfg.fee_rate) / (
-                    (1 - direction * cfg.fee_rate) * (1 - direction * cfg.slippage_rate))
-                if direction * (proposed - stop) > 0 and direction * (close[i] - proposed) > 0:
-                    stop, stop_reason = proposed, 'breakeven_stop_exit'
-                    if render_chart:
-                        stop_context = dict(time=str(closes_at[i]),close=float(close[i]),
-                                            activation_r=activation,gain_r=gain/initial_risk,
-                                            effective_from=str(times[i+1]))
-                    emit('stop_update', i, side=position.side, stop=float(stop),
-                         effective_bar=int(market['start']+i+1), source='breakeven')
-            if multiplier and np.isfinite(atr[i]) and gain >= initial_risk * side_settings[position.side]['trailing_activation_r']:
-                proposed = close[i] - direction * multiplier * atr[i]
-                if proposed > 0 and direction * (proposed - stop) > 0:
-                    stop, stop_reason = proposed, 'trailing_stop_exit'
-                    if render_chart:
-                        stop_context = dict(time=str(closes_at[i]),close=float(close[i]),atr=float(atr[i]),
-                                            multiplier=multiplier,effective_from=str(times[i+1]))
-                    emit('stop_update',i,side=position.side,stop=float(stop),effective_bar=int(market['start']+i+1))
-            held_bars = i - position.entry_index + 1
-            trend_exit_bars = side_settings[position.side]['trend_exit_confirm_bars']
-            trend = quality[position.side + '_trend'][i]
-            lost_trend = (side_settings[position.side]['trend_ma_bars'] and np.isfinite(trend)
-                          and direction * (close[i] - trend) < 0)
-            trend_exit_count = trend_exit_count + 1 if lost_trend else 0
-            failure_window = side_settings[position.side]['failed_breakout_bars']
-            target = side_settings[position.side]['take_profit_r']
-            giveback = side_settings[position.side]['profit_giveback_r']
-            protect_at = side_settings[position.side]['profit_protect_activation_r']
-            # Close-confirmed decisions fill at next open. Intrabar highs/lows
-            # never imply a favorable target fill that the engine cannot prove.
-            if trend_exit_bars and trend_exit_count >= trend_exit_bars:
-                pending = {'kind': 'exit', 'reason': 'trend_reversal_exit'}
-                emit('trend_exit_signal', i, side=position.side, confirmation_bars=trend_exit_count)
-            elif target and not cfg.signal_timeframe_minutes and gain >= initial_risk * target:
-                pending = {'kind': 'exit', 'reason': 'take_profit_exit'}
-                emit('take_profit_signal', i, side=position.side, gain_r=float(gain / initial_risk), target_r=target)
-            elif giveback and best_close_gain >= initial_risk * protect_at and best_close_gain - gain >= initial_risk * giveback:
-                pending = {'kind': 'exit', 'reason': 'profit_giveback_exit'}
-                emit('profit_giveback_signal', i, side=position.side,
-                     best_progress_r=float(best_close_gain / initial_risk), gain_r=float(gain / initial_risk))
-            elif failure_window and held_bars <= failure_window and direction * (close[i] - entry_boundary) < 0:
-                pending = {'kind': 'exit', 'reason': 'failed_breakout_exit'}
-                emit('failed_breakout_signal', i, side=position.side, boundary=float(entry_boundary))
-            elif (side_settings[position.side]['stagnation_exit_bars']
-                  and held_bars >= side_settings[position.side]['stagnation_exit_bars']
-                  and best_close_gain < initial_risk * side_settings[position.side]['stagnation_min_progress_r']):
-                pending = {'kind': 'exit', 'reason': 'stagnation_exit'}
-                emit('stagnation_signal', i, side=position.side,
-                     best_progress_r=float(best_close_gain / initial_risk), held_bars=held_bars)
-            elif ((cfg.max_hold_minutes and ns[i]+interval_ns-ns[position.entry_index] >= cfg.max_hold_minutes*MINUTE_NS)
-                  or (not cfg.max_hold_minutes and held_bars >= side_settings[position.side]['max_hold_bars'])):
-                pending = {'kind':'exit'}
-                emit('time_signal',i,side=position.side)
-            if render_chart and pending:
-                pending['chart_context'] = dict(time=str(closes_at[i]),close=float(close[i]),held_bars=held_bars,
-                    channel_boundary=entry_boundary,best_progress_r=best_close_gain/initial_risk,
-                    maximum_hold_bars=side_settings[position.side]['max_hold_bars'],
-                    failure_window_bars=failure_window,
-                    stagnation_bars=side_settings[position.side]['stagnation_exit_bars'],
-                    minimum_progress_r=side_settings[position.side]['stagnation_min_progress_r'])
-            continue
-        if not ready[i] or not np.isfinite(atr[i]) or atr[i] <= 0: continue
-        long_raw,short_raw = raw_breakouts(close[i],upper[i],lower[i])
-        for direction, raw in (('long', long_raw), ('short', short_raw)):
-            if not raw:
-                confirmations[direction] = 0
-        if long_raw and short_raw:
-            diagnostics['invalid_dual_signal'] += 1
-            continue
-        retest_boundary = None
-        if retest_setup:
-            status = retest_status(retest_setup, i, opens[i], high[i], low[i], close[i])
-            if status in ('expired', 'invalidated'):
-                diagnostics['retest_' + status] += 1
-                emit('retest_cancelled', i, side=retest_setup['side'], reason=status)
-                retest_setup = None
-                continue
-            if status == 'waiting':
-                continue
-            side = retest_setup['side']
-            retest_boundary = retest_setup['boundary']
-        else:
-            side = 'long' if long_raw else 'short' if short_raw else None
-        if side and (armed[side] or retest_setup) and getattr(cfg,f'enable_{side}'):
-            direction = 1 if side == 'long' else -1
-            trend_rejection = (cfg.signal_timeframe_minutes and
-                (direction*(close[i]-quality[side+'_trend'][i]) <= 0 or
-                 direction*(quality[side+'_trend'][i]-quality[side+'_trend_previous'][i]) <= 0))
-            rejection = daily.entry_block() or ('signal_ema_filter' if trend_rejection else None) or ('cooldown' if i < next_signal_index[side] else
-                         entry_filter_reason(cfg,side,i,close,high,low,upper,lower,atr,quality,opens=opens,settings=side_settings[side],boundary_override=retest_boundary))
-            if rejection:
-                confirmations[side] = 0
-                diagnostics[rejection] += 1
-                diagnostics[side + '_' + rejection] += 1
-                emit('entry_rejected',i,side=side,reason=rejection)
-                continue
-            if retest_setup is None:
-                confirmations[side] += 1
-                if confirmations[side] < side_settings[side]['entry_confirmation_bars']:
-                    diagnostics[side + '_awaiting_confirmation'] += 1
-                    continue
-                if side_settings[side]['entry_retest_bars']:
-                    retest_setup = dict(side=side, bar=i, boundary=float(upper[i] if side == 'long' else lower[i]),
-                                        atr=float(atr[i]), bars=side_settings[side]['entry_retest_bars'],
-                                        tolerance_atr=side_settings[side]['retest_tolerance_atr'],
-                                        failure_atr=side_settings[side]['retest_failure_atr'])
-                    diagnostics[side + '_retest_setups'] += 1
-                    emit('retest_setup', i, side=side, boundary=retest_setup['boundary'])
-                    continue
-            pending = dict(kind='entry',side=side,atr=float(atr[i]),
-                boundary=float(retest_boundary if retest_boundary is not None else upper[i] if side == 'long' else lower[i]),
-                entry_mode='retest' if retest_setup else 'breakout',
-                signal_close=float(close[i]),
-                distance=side_settings[side]['stop_atr_mult']*float(atr[i]),signal_bar=int(market['start']+i))
-            retest_setup = None
-            if render_chart:
-                cost = close[i]*2*(cfg.fee_rate+cfg.slippage_rate)
-                signal_time = (str(pd.Timestamp(ns[i]+interval_ns-cfg.signal_timeframe_minutes*MINUTE_NS))
-                               if cfg.signal_timeframe_minutes else str(times[i]))
-                pending['chart_signal'] = {**pending, 'signal_time':signal_time, 'confirmed_at':str(closes_at[i]),
-                    'efficiency':float(quality['efficiency'][i]),
-                    'relative_volume':float(quality['relative_volume'][i]),
-                    'trend':float(quality[side+'_trend'][i]),
-                    'trend_previous':float(quality[side+'_trend_previous'][i]),
-                    'atr_expansion':float(quality['atr_expansion'][i]),
-                    'range_atr':float((high[i]-low[i])/atr[i]),
-                    'atr_cost_ratio':float(atr[i]/cost) if cost else None,
-                    'entry_score':entry_quality_score(side,i,close,high,low,upper,lower,atr,quality,retest_boundary)}
-            diagnostics[side + '_entry_signals'] += 1
-            score_details = ({'entry_score': entry_quality_score(side, i, close, high, low, upper, lower, atr, quality, retest_boundary)}
-                             if side_settings[side]['entry_score_min'] and trace else {})
-            emit('signal',i,side=side,upper=float(upper[i]),lower=float(lower[i]),atr=float(atr[i]), **score_details)
-    monthly_returns.append(equity/month_equity-1 if month_equity > 0 else 0)
-    result = engine.finalize_account(account,first_balance=cfg.balance,
-        open_positions=[position] if position else [],ending_mark_price=close[-1],
-        start_time=times[0],end_time=closes_at[-1],monthly_returns=monthly_returns,accrue_open_costs=True,
-        monthly_profit_target_percent=cfg.monthly_profit_target_percent,
-        monthly_return_months=monthly_return_months,
-        report_metadata={'Name':DISPLAY_NAME, **{k:v for k,v in asdict(cfg).items() if v is not None}},
-        extra_metrics={'strategy_name':DISPLAY_NAME,'timeframe':label,
-            'entry_execution_model':'next_open_revalidated_v2',
-            'signal_timeframe':f'{cfg.signal_timeframe_minutes}m' if cfg.signal_timeframe_minutes else label,
-            'signal_model':'closed_htf_breakout_ema' if cfg.signal_timeframe_minutes else 'legacy_breakout',
-            'target_execution':'intrabar_stop_first_target_capped' if cfg.signal_timeframe_minutes else 'close_confirmed_next_open',
-            'terminal_accounting':'mark_to_market_no_synthetic_exit',
-            'funding_model':'fixed_charge_proxy_not_historical' if cfg.funding_rate_per_8h else 'excluded_no_historical_funding',
-            'diagnostics':dict(diagnostics),
-            **daily.metrics(),
-            **sizing_metrics(diagnostics)})
-    if trace:
-        result['events'] = events
-        if engine.write_trades:
-            engine.save_run_metadata(result, {k: v for k, v in asdict(cfg).items() if v is not None})
-    if not cfg.optimize:
-        output = Path(output_dir)
-        output.mkdir(parents=True, exist_ok=True)
-        pd.DataFrame(result['daily_results']).to_csv(output / 'daily_report.csv', index=False)
-        if render_chart:
-            chart_file = Path(chart_file) if chart_file else output / 'chart.png'
-            result['chart_file'] = str(chart_file)
-        if render_chart:
-            engine.render_strategy_chart(
-                market=dict(open_prices=opens, high_prices=high, low_prices=low, close_prices=close,
-                            open_times=times, close_times=closes_at),
-                chart_state=chart_state, account=account, result=result,
-                price_overlays={'Upper channel': np.where(ready, upper, np.nan),
-                                'Lower channel': np.where(ready, lower, np.nan), 'Active stop': stop_line},
-                oscillator_values=np.where(ready, atr, np.nan),
-                oscillator_label=f'ATR20 SMA ({cfg.signal_timeframe_minutes}m signal)' if cfg.signal_timeframe_minutes else 'ATR20 SMA',
-                title=DISPLAY_NAME, show=show_chart, save_path=chart_file, max_candles=plot_max_candles)
-    return result
+    config = build_strategy_config(tune)
+    job = prepare_backtest(config, start, end, use_indicator_warmup=use_indicator_warmup,
+        indicator_warmup_candles=indicator_warmup_candles, research=research,
+        output_dir=output_dir, data_file=data_file, timeframe=timeframe, write_excel=write_excel,
+        trace=trace, now=now, show_chart=show_chart, chart_file=chart_file,
+        write_chart=write_chart, plot_max_candles=plot_max_candles, verbose=verbose)
+    return job.run(create_strategy(config))
+
 
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)

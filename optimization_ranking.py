@@ -69,6 +69,10 @@ def rejection_reasons(row, config):
     dd = number(row.get('maximum_drawdown'))
     if limit is not None and (dd is None or abs(dd) > limit):
         reasons.append('MISSING_DRAWDOWN' if dd is None else 'EXCESSIVE_DRAWDOWN')
+    if row.get('research_quality_policy'):
+        from research_quality import frequency_quality
+        reasons.extend(reason.upper() for reason in frequency_quality(row, row['research_quality_policy'])['reasons']
+                       if reason.upper() not in reasons)
     if number(row.get('objective_score')) is None and not reasons:
         reasons.append('OTHER')
     return reasons

@@ -51,6 +51,10 @@ def restore_campaign(parser, args, arguments):
             args.param_grid = None
     args.output_dir = str(directory)
     args.resume = True
+    from strategy_adapter import resolve_strategy
+    validator = getattr(resolve_strategy(args.strategy).module, 'validate_resume_campaign', None)
+    if callable(validator):
+        validator(directory, saved, state)
     # Prevent later strategy defaults from replacing restored paths and dates.
     return list(arguments) + ['--output-dir'] + [
         option for action in parser._actions for option in action.option_strings[:1]

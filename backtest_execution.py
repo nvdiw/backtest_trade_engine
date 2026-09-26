@@ -52,6 +52,8 @@ class BacktestExecution(TradeEngine):
         self.account = AccountState(balance, save_money=saved)
         self.positions = []
         self.stops = {}
+        self.stop_reasons = {}
+        self.targets = {}
         self.profit_buckets = {}
         self.group_metrics = {}
         self.next_trade_id = 1
@@ -116,7 +118,7 @@ class BacktestExecution(TradeEngine):
         a.trade_power = True
         self._refresh_snapshot()
 
-    def execute_decision(self, decision, index, market):
+    def execute_decision(self, decision, index, market, *, at_open=False):
         a = self.account
         if decision.action == 'hold':
             return None, None
@@ -131,11 +133,39 @@ class BacktestExecution(TradeEngine):
             if stop is not None and (not math.isfinite(stop) or direction * (stop-liq) <= 0):
                 raise ValueError('stop must lie strictly inside liquidation boundary')
             self.stops[position.trade_id] = stop
+            self.stop_reasons[position.trade_id] = decision.reason or 'stop_exit'
             return None, self.position_snapshot(position)
-        execution_i = index + 1
+        execution_i = index if at_open else index + 1
         if execution_i >= len(market['open_prices']):
             return None, None
         open_prices, open_times = market['open_prices'], market['open_times']
+        if decision.action == 'open' and decision.risk is not None:
+            if self.positions:
+                raise ValueError('risk-budgeted entry requires a flat account')
+            risk = decision.risk
+            position, stop, rejection = self.open_risk_position(
+                execution_i, open_prices, open_times, a, side=decision.side,
+                stop_distance=risk.stop_distance, risk_per_trade=risk.risk_per_trade,
+                max_gross_exposure=risk.max_gross_exposure, quantity_step=risk.quantity_step,
+                min_quantity=risk.min_quantity, min_notional=risk.min_notional,
+                leverage=decision.leverage, trade_amount_percent=decision.allocation,
+                trade_id=decision.position_id or f'{decision.reason}_{self.next_trade_id:04d}',
+                entry_reason=decision.reason)
+            self.next_trade_id += 1
+            if rejection:
+                return {'rejection': rejection}, None
+            self.positions.append(position)
+            self.stops[position.trade_id] = stop
+            self.stop_reasons[position.trade_id] = 'stop_exit'
+            if risk.target_multiple:
+                sign = 1 if position.side == 'long' else -1
+                self.targets[position.trade_id] = position.entry_price + sign * risk.stop_distance * risk.target_multiple
+            self._refresh_snapshot()
+            return {'stop': stop, 'sizing': self.last_risk_sizing}, self.position_snapshots[-1]
+        if decision.action == 'close' and at_open:
+            position = next(p for p in self.positions if p.trade_id == decision.position_id)
+            reference = open_prices[execution_i] if decision.reference_price is None else decision.reference_price
+            return self.close_reference(position, reference, open_times[execution_i], decision.reason)
         if decision.action in ('open', 'scale'):
             if decision.action == 'scale' and not any(p.side == decision.side for p in self.positions):
                 raise ValueError('scale requires an existing position on the requested side')
@@ -189,6 +219,67 @@ class BacktestExecution(TradeEngine):
             raise ValueError(f'unsupported execution action: {decision.action}')
         self._refresh_snapshot()
         return result, self.position_snapshot(position) if position is not None else None
+
+    def close_reference(self, position, reference, timestamp, reason, event=None):
+        """Settle one order and publish an immutable position observation."""
+        remaining = dict(
+            remaining_open_margin=sum(p.margin for p in self.positions if p is not position),
+            remaining_open_margin_no_fee=sum(p.margin_no_fee for p in self.positions if p is not position),
+            remaining_open_equity=self.open_positions_equity(self.positions, reference, position))
+        result = (self.execute_protective_exit(event, position, self.account, timestamp, **remaining)
+                  if event else self.close_at_reference(position, self.account, reference, timestamp,
+                                                       reason=reason, **remaining))
+        snapshot = self.position_snapshot(position)
+        self.positions.remove(position)
+        self.stops.pop(position.trade_id, None)
+        self.stop_reasons.pop(position.trade_id, None)
+        self.targets.pop(position.trade_id, None)
+        self._refresh_snapshot()
+        return result, snapshot
+
+    def phase_exits(self, index, market, *, phase, gap=False):
+        """Open protection precedes pending orders; intrabar protection precedes targets."""
+        events = []
+        opening = market['open_prices'][index]
+        for position in self.positions[:]:
+            stop = self.stops.get(position.trade_id)
+            # Open-phase resolution cannot inspect the new candle's extremes.
+            high = opening if phase == 'open' else market['high_prices'][index]
+            low = opening if phase == 'open' else market['low_prices'][index]
+            # Validated stops lie inside liquidation, so crossing neither the
+            # stop nor the target proves there is no protective event to settle.
+            threshold = stop if stop is not None else self._liquidation_prices[position.trade_id]
+            long = position.side == 'long'
+            protection_touched = low <= threshold if long else high >= threshold
+            target = self.targets.get(position.trade_id) if phase == 'intrabar' else None
+            target_touched = (phase == 'intrabar' and target is not None
+                              and (high >= target if long else low <= target))
+            if not protection_touched and not target_touched and not (phase == 'open' and gap):
+                continue
+            event = self.resolve_intrabar_exit(position=position, open_price=opening,
+                high_price=high, low_price=low, stop_price=stop,
+                stop_reason=self.stop_reasons.get(position.trade_id, 'stop_exit'))
+            reference = reason = None
+            if phase == 'open' and gap and (event is None or event.kind != 'liquidation'):
+                reference = (opening if stop is None else
+                             self.protective_stop_reference(position.side, stop, opening, high, low, data_gap=True))
+                reason, event = 'data_gap_exit', None
+            elif event is not None:
+                reference, reason = event.reference_price, event.reason
+            elif phase == 'intrabar' and position.trade_id in self.targets:
+                target = self.targets[position.trade_id]
+                if high >= target if position.side == 'long' else low <= target:
+                    reference, reason = target, 'fixed_target_exit'
+            if reason is None:
+                continue
+            at_open = (event.execution_phase == 'open') if event else phase == 'open'
+            timestamp = market['open_times' if at_open else 'close_times'][index]
+            result, snapshot = self.close_reference(position, reference, timestamp, reason, event)
+            details = {'reference': float(reference), 'reason': reason}
+            if event:
+                details['execution_phase'] = event.execution_phase
+            events.append((snapshot, result, details))
+        return events
 
     @staticmethod
     def apply_tracking(position, metadata):

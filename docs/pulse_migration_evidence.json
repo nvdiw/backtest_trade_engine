@@ -1,0 +1,1137 @@
+{
+  "baseline_commit": "ef3508ace5341ff822c78020302cfcb44bf97ef2",
+  "python": "3.13.9 (tags/v3.13.9:8183fa5, Oct 14 2025, 14:09:13) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "data_sha256": "13dadcb74596a1e78964f11cca00111ff9f069b96258d2448c0d171120494038",
+  "legacy_source_sha256": "39869c373df9d661e40763c4e8985d98146ea8208efcdbcf5dac6d6dacf00433",
+  "legacy_config_sha256": "68aa53327105f6a1671463502190d14f31819598c8e1ab9ad6274da1b46f543c",
+  "frequency": {
+    "rows": 74,
+    "sources": [
+      "outputs\\pulse\\decision_guards_evaluation_20260910\\comparison.csv",
+      "outputs\\pulse\\intraday_v2_review\\comparison.csv",
+      "outputs\\pulse\\intraday_v2_validation\\comparison.csv",
+      "outputs\\pulse\\retest_v2_review\\comparison.csv",
+      "outputs\\pulse\\timeframe_review_1m\\optimization_results.csv",
+      "outputs\\pulse\\upgrade_evaluation_20260910\\comparison.csv"
+    ],
+    "quantiles": {
+      "0.25": 1.0,
+      "0.5": 1.9285714285714286,
+      "0.75": 4.285714285714286,
+      "0.9": 6.342857142857144
+    },
+    "robust_rows": 1,
+    "robust_min": 1.0333333333333334,
+    "robust_max": 1.0333333333333334,
+    "robust_definition": "single-window positive return, |DD|<=25, no liquidations, >=30 trades; not cross-window validation"
+  },
+  "benchmarks": [
+    {
+      "case": "default_7d",
+      "seconds": {
+        "legacy": 0.06921619991771877,
+        "generic": 0.07338940002955496,
+        "evaluation": 0.0750740000512451
+      },
+      "regression_percent": 6.029224541071487,
+      "evaluations_per_minute": 799.211444162351,
+      "repeats": 9,
+      "samples": {
+        "legacy": [
+          0.06995980010833591,
+          0.07022810005582869,
+          0.06932400004006922,
+          0.06916059996001422,
+          0.0674282000400126,
+          0.06993879994843155,
+          0.06769830000121146,
+          0.06868419994134456,
+          0.06921619991771877
+        ],
+        "generic": [
+          0.07666690007317811,
+          0.07459740003105253,
+          0.07609779993072152,
+          0.07189520006068051,
+          0.0727251999778673,
+          0.0727447000099346,
+          0.07294989994261414,
+          0.07338940002955496,
+          0.07340520003344864
+        ],
+        "evaluation": [
+          0.07502410002052784,
+          0.0750740000512451,
+          0.07659259997308254,
+          0.07604789990000427,
+          0.07298820000141859,
+          0.07363550004083663,
+          0.07628570008091629,
+          0.0739361000014469,
+          0.07561709999572486
+        ]
+      },
+      "cache": "warm data/features; serial interleaved medians"
+    },
+    {
+      "case": "historical_7d",
+      "seconds": {
+        "legacy": 0.053033500094898045,
+        "generic": 0.04795939999166876,
+        "evaluation": 0.047163299983367324
+      },
+      "regression_percent": -9.567726237471973,
+      "evaluations_per_minute": 1272.1756115700064,
+      "repeats": 9,
+      "samples": {
+        "legacy": [
+          0.052185499924235046,
+          0.05375249998178333,
+          0.053033500094898045,
+          0.053981399978511035,
+          0.05297910002991557,
+          0.0528887000400573,
+          0.05422049993649125,
+          0.05444410000927746,
+          0.0528506999835372
+        ],
+        "generic": [
+          0.049159100046381354,
+          0.046068400028161705,
+          0.048904100083746016,
+          0.049711399944499135,
+          0.04742719989735633,
+          0.046447700005955994,
+          0.04795939999166876,
+          0.048490799963474274,
+          0.04769730009138584
+        ],
+        "evaluation": [
+          0.04743619996588677,
+          0.046942099928855896,
+          0.047163299983367324,
+          0.047693600063212216,
+          0.046305300085805357,
+          0.04560839990153909,
+          0.04556380002759397,
+          0.04831940005533397,
+          0.0488331998931244
+        ]
+      },
+      "cache": "warm data/features; serial interleaved medians"
+    },
+    {
+      "case": "historical_90d",
+      "seconds": {
+        "legacy": 0.6482973999809474,
+        "generic": 0.5648548000026494,
+        "evaluation": 0.5652823999989778
+      },
+      "regression_percent": -12.871037270973208,
+      "evaluations_per_minute": 106.14163823269307,
+      "repeats": 9,
+      "samples": {
+        "legacy": [
+          0.650035300059244,
+          0.6509705999633297,
+          0.6404921999201179,
+          0.6418043000157923,
+          0.6482973999809474,
+          0.6440330999903381,
+          0.6474274999927729,
+          0.6558409000281245,
+          0.6559416999807581
+        ],
+        "generic": [
+          0.5648548000026494,
+          0.5687736000400037,
+          0.5493203999940306,
+          0.5677080999594182,
+          0.5567969999974594,
+          0.5693110999418423,
+          0.5548029999481514,
+          0.5618700999766588,
+          0.5696107000112534
+        ],
+        "evaluation": [
+          0.5607011000392959,
+          0.5738292000023648,
+          0.5593702000332996,
+          0.5689573000418022,
+          0.5685799000784755,
+          0.5602336999727413,
+          0.557773599983193,
+          0.5652823999989778,
+          0.5724274000385776
+        ]
+      },
+      "cache": "warm data/features; serial interleaved medians"
+    }
+  ],
+  "search_before": {
+    "entries": {
+      "dimensions": 24,
+      "varying": 24,
+      "size": "11019960576"
+    },
+    "mtf_breakout": {
+      "dimensions": 7,
+      "varying": 7,
+      "size": "1458"
+    },
+    "intraday": {
+      "dimensions": 60,
+      "varying": 58,
+      "size": "7342984060644141028475928576"
+    },
+    "quality": {
+      "dimensions": 76,
+      "varying": 74,
+      "size": "47588640952348342206831724075668838809600000000"
+    },
+    "focused": {
+      "dimensions": 6,
+      "varying": 6,
+      "size": "153664"
+    },
+    "full": {
+      "dimensions": 76,
+      "varying": 74,
+      "size": "12941394718375350327122695066933710406287360000"
+    },
+    "signal": {
+      "dimensions": 6,
+      "varying": 6,
+      "size": "153664"
+    },
+    "filters": {
+      "dimensions": 26,
+      "varying": 26,
+      "size": "4503599627370496"
+    },
+    "exits": {
+      "dimensions": 26,
+      "varying": 26,
+      "size": "31310311587840000"
+    },
+    "sizing": {
+      "dimensions": 8,
+      "varying": 8,
+      "size": "147456"
+    },
+    "directional": {
+      "dimensions": 76,
+      "varying": 74,
+      "size": "12941394718375350327122695066933710406287360000"
+    }
+  },
+  "search_after": {
+    "entries": {
+      "dimensions": 24,
+      "varying": 24,
+      "size": "11019960576"
+    },
+    "mtf_breakout": {
+      "dimensions": 7,
+      "varying": 7,
+      "size": "4374"
+    },
+    "intraday": {
+      "dimensions": 60,
+      "varying": 56,
+      "size": "16521714136449317314070839296"
+    },
+    "quality": {
+      "dimensions": 76,
+      "varying": 56,
+      "size": "2315513501476187716057433112576"
+    },
+    "focused": {
+      "dimensions": 6,
+      "varying": 6,
+      "size": "153664"
+    },
+    "full": {
+      "dimensions": 76,
+      "varying": 72,
+      "size": "454970908067883409937907248446888256471040000"
+    },
+    "signal": {
+      "dimensions": 6,
+      "varying": 6,
+      "size": "153664"
+    },
+    "filters": {
+      "dimensions": 26,
+      "varying": 26,
+      "size": "4503599627370496"
+    },
+    "exits": {
+      "dimensions": 26,
+      "varying": 26,
+      "size": "31310311587840000"
+    },
+    "sizing": {
+      "dimensions": 8,
+      "varying": 6,
+      "size": "5184"
+    },
+    "directional": {
+      "dimensions": 76,
+      "varying": 72,
+      "size": "454970908067883409937907248446888256471040000"
+    },
+    "sizing_low": {
+      "dimensions": 8,
+      "varying": 8,
+      "size": "6561"
+    }
+  },
+  "architecture_window_differences": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+  ],
+  "comparison": [
+    {
+      "candidate": "default",
+      "start": "2025-01-08",
+      "end": "2025-01-15",
+      "version": "before",
+      "closed_trades": 355,
+      "long_trades": 175,
+      "short_trades": 180,
+      "trades_per_day": 50.714285714285715,
+      "total_profit_percent": -34.426477,
+      "maximum_drawdown": -34.426477,
+      "win_rate": 20.28169,
+      "total_fees": 279.328436,
+      "liquidation_count": 0,
+      "stop_count": 251,
+      "average_holding_minutes": 14.861971830985915,
+      "final_balance": 655.735233,
+      "score": -98.1660676540758
+    },
+    {
+      "candidate": "default",
+      "start": "2025-01-08",
+      "end": "2025-01-15",
+      "version": "after",
+      "closed_trades": 355,
+      "long_trades": 175,
+      "short_trades": 180,
+      "trades_per_day": 50.714285714285715,
+      "total_profit_percent": -34.426477,
+      "maximum_drawdown": -34.426477,
+      "win_rate": 20.28169,
+      "total_fees": 279.328436,
+      "liquidation_count": 0,
+      "stop_count": 251,
+      "average_holding_minutes": 14.861971830985915,
+      "final_balance": 655.735233,
+      "score": -98.1660676540758
+    },
+    {
+      "candidate": "research",
+      "start": "2025-01-08",
+      "end": "2025-01-15",
+      "version": "before",
+      "closed_trades": 0,
+      "long_trades": 0,
+      "short_trades": 0,
+      "trades_per_day": 0.0,
+      "total_profit_percent": 0.0,
+      "maximum_drawdown": 0.0,
+      "win_rate": 0.0,
+      "total_fees": 0.0,
+      "liquidation_count": 0,
+      "stop_count": 0,
+      "average_holding_minutes": null,
+      "final_balance": 1000.0,
+      "score": -1000000.0
+    },
+    {
+      "candidate": "research",
+      "start": "2025-01-08",
+      "end": "2025-01-15",
+      "version": "after",
+      "closed_trades": 0,
+      "long_trades": 0,
+      "short_trades": 0,
+      "trades_per_day": 0.0,
+      "total_profit_percent": 0.0,
+      "maximum_drawdown": 0.0,
+      "win_rate": 0.0,
+      "total_fees": 0.0,
+      "liquidation_count": 0,
+      "stop_count": 0,
+      "average_holding_minutes": null,
+      "final_balance": 1000.0,
+      "score": -1000000.0
+    },
+    {
+      "candidate": "default",
+      "start": "2025-04-08",
+      "end": "2025-04-15",
+      "version": "before",
+      "closed_trades": 360,
+      "long_trades": 170,
+      "short_trades": 190,
+      "trades_per_day": 51.42857142857143,
+      "total_profit_percent": -35.686818,
+      "maximum_drawdown": -35.997082,
+      "win_rate": 20.0,
+      "total_fees": 275.025267,
+      "liquidation_count": 0,
+      "stop_count": 254,
+      "average_holding_minutes": 15.105555555555556,
+      "final_balance": 643.13182,
+      "score": -98.38716477434377
+    },
+    {
+      "candidate": "default",
+      "start": "2025-04-08",
+      "end": "2025-04-15",
+      "version": "after",
+      "closed_trades": 360,
+      "long_trades": 170,
+      "short_trades": 190,
+      "trades_per_day": 51.42857142857143,
+      "total_profit_percent": -35.686818,
+      "maximum_drawdown": -35.997082,
+      "win_rate": 20.0,
+      "total_fees": 275.025267,
+      "liquidation_count": 0,
+      "stop_count": 254,
+      "average_holding_minutes": 15.105555555555556,
+      "final_balance": 643.13182,
+      "score": -98.38716477434377
+    },
+    {
+      "candidate": "research",
+      "start": "2025-04-08",
+      "end": "2025-04-15",
+      "version": "before",
+      "closed_trades": 0,
+      "long_trades": 0,
+      "short_trades": 0,
+      "trades_per_day": 0.0,
+      "total_profit_percent": 0.0,
+      "maximum_drawdown": 0.0,
+      "win_rate": 0.0,
+      "total_fees": 0.0,
+      "liquidation_count": 0,
+      "stop_count": 0,
+      "average_holding_minutes": null,
+      "final_balance": 1000.0,
+      "score": -1000000.0
+    },
+    {
+      "candidate": "research",
+      "start": "2025-04-08",
+      "end": "2025-04-15",
+      "version": "after",
+      "closed_trades": 0,
+      "long_trades": 0,
+      "short_trades": 0,
+      "trades_per_day": 0.0,
+      "total_profit_percent": 0.0,
+      "maximum_drawdown": 0.0,
+      "win_rate": 0.0,
+      "total_fees": 0.0,
+      "liquidation_count": 0,
+      "stop_count": 0,
+      "average_holding_minutes": null,
+      "final_balance": 1000.0,
+      "score": -1000000.0
+    },
+    {
+      "candidate": "default",
+      "start": "2025-07-08",
+      "end": "2025-07-15",
+      "version": "before",
+      "closed_trades": 389,
+      "long_trades": 193,
+      "short_trades": 196,
+      "trades_per_day": 55.57142857142857,
+      "total_profit_percent": -35.29424,
+      "maximum_drawdown": -35.353614,
+      "win_rate": 10.796915,
+      "total_fees": 317.426031,
+      "liquidation_count": 0,
+      "stop_count": 292,
+      "average_holding_minutes": 13.38560411311054,
+      "final_balance": 647.0576,
+      "score": -106.22134101264689
+    },
+    {
+      "candidate": "default",
+      "start": "2025-07-08",
+      "end": "2025-07-15",
+      "version": "after",
+      "closed_trades": 389,
+      "long_trades": 193,
+      "short_trades": 196,
+      "trades_per_day": 55.57142857142857,
+      "total_profit_percent": -35.29424,
+      "maximum_drawdown": -35.353614,
+      "win_rate": 10.796915,
+      "total_fees": 317.426031,
+      "liquidation_count": 0,
+      "stop_count": 292,
+      "average_holding_minutes": 13.38560411311054,
+      "final_balance": 647.0576,
+      "score": -106.22134101264689
+    },
+    {
+      "candidate": "research",
+      "start": "2025-07-08",
+      "end": "2025-07-15",
+      "version": "before",
+      "closed_trades": 0,
+      "long_trades": 0,
+      "short_trades": 0,
+      "trades_per_day": 0.0,
+      "total_profit_percent": 0.0,
+      "maximum_drawdown": 0.0,
+      "win_rate": 0.0,
+      "total_fees": 0.0,
+      "liquidation_count": 0,
+      "stop_count": 0,
+      "average_holding_minutes": null,
+      "final_balance": 1000.0,
+      "score": -1000000.0
+    },
+    {
+      "candidate": "research",
+      "start": "2025-07-08",
+      "end": "2025-07-15",
+      "version": "after",
+      "closed_trades": 0,
+      "long_trades": 0,
+      "short_trades": 0,
+      "trades_per_day": 0.0,
+      "total_profit_percent": 0.0,
+      "maximum_drawdown": 0.0,
+      "win_rate": 0.0,
+      "total_fees": 0.0,
+      "liquidation_count": 0,
+      "stop_count": 0,
+      "average_holding_minutes": null,
+      "final_balance": 1000.0,
+      "score": -1000000.0
+    },
+    {
+      "candidate": "default",
+      "start": "2025-10-08",
+      "end": "2025-10-15",
+      "version": "before",
+      "closed_trades": 339,
+      "long_trades": 162,
+      "short_trades": 177,
+      "trades_per_day": 48.42857142857143,
+      "total_profit_percent": -24.290456,
+      "maximum_drawdown": -24.506893,
+      "win_rate": 20.943953,
+      "total_fees": 291.80478,
+      "liquidation_count": 0,
+      "stop_count": 227,
+      "average_holding_minutes": 16.10914454277286,
+      "final_balance": 757.095442,
+      "score": -75.49461034672765
+    },
+    {
+      "candidate": "default",
+      "start": "2025-10-08",
+      "end": "2025-10-15",
+      "version": "after",
+      "closed_trades": 339,
+      "long_trades": 162,
+      "short_trades": 177,
+      "trades_per_day": 48.42857142857143,
+      "total_profit_percent": -24.290456,
+      "maximum_drawdown": -24.506893,
+      "win_rate": 20.943953,
+      "total_fees": 291.80478,
+      "liquidation_count": 0,
+      "stop_count": 227,
+      "average_holding_minutes": 16.10914454277286,
+      "final_balance": 757.095442,
+      "score": -75.49461034672765
+    },
+    {
+      "candidate": "research",
+      "start": "2025-10-08",
+      "end": "2025-10-15",
+      "version": "before",
+      "closed_trades": 0,
+      "long_trades": 0,
+      "short_trades": 0,
+      "trades_per_day": 0.0,
+      "total_profit_percent": 0.0,
+      "maximum_drawdown": 0.0,
+      "win_rate": 0.0,
+      "total_fees": 0.0,
+      "liquidation_count": 0,
+      "stop_count": 0,
+      "average_holding_minutes": null,
+      "final_balance": 1000.0,
+      "score": -1000000.0
+    },
+    {
+      "candidate": "research",
+      "start": "2025-10-08",
+      "end": "2025-10-15",
+      "version": "after",
+      "closed_trades": 0,
+      "long_trades": 0,
+      "short_trades": 0,
+      "trades_per_day": 0.0,
+      "total_profit_percent": 0.0,
+      "maximum_drawdown": 0.0,
+      "win_rate": 0.0,
+      "total_fees": 0.0,
+      "liquidation_count": 0,
+      "stop_count": 0,
+      "average_holding_minutes": null,
+      "final_balance": 1000.0,
+      "score": -1000000.0
+    },
+    {
+      "candidate": "historical",
+      "start": "2025-01-08",
+      "end": "2025-01-15",
+      "version": "before",
+      "closed_trades": 30,
+      "long_trades": 15,
+      "short_trades": 15,
+      "trades_per_day": 4.285714285714286,
+      "total_profit_percent": -5.485479,
+      "maximum_drawdown": -6.330362,
+      "win_rate": 23.333333,
+      "total_fees": 69.335325,
+      "liquidation_count": 0,
+      "stop_count": 13,
+      "average_holding_minutes": 5.166666666666667,
+      "final_balance": 945.145207,
+      "score": -43.82554815958868
+    },
+    {
+      "candidate": "historical",
+      "start": "2025-01-08",
+      "end": "2025-01-15",
+      "version": "after",
+      "closed_trades": 39,
+      "long_trades": 18,
+      "short_trades": 21,
+      "trades_per_day": 5.571428571428571,
+      "total_profit_percent": -5.292153,
+      "maximum_drawdown": -5.945948,
+      "win_rate": 23.076923,
+      "total_fees": 68.452258,
+      "liquidation_count": 0,
+      "stop_count": 16,
+      "average_holding_minutes": 5.3076923076923075,
+      "final_balance": 947.078474,
+      "score": -42.390411952221086
+    },
+    {
+      "candidate": "historical",
+      "start": "2025-04-08",
+      "end": "2025-04-15",
+      "version": "before",
+      "closed_trades": 43,
+      "long_trades": 24,
+      "short_trades": 19,
+      "trades_per_day": 6.142857142857143,
+      "total_profit_percent": -8.797909,
+      "maximum_drawdown": -9.871506,
+      "win_rate": 20.930233,
+      "total_fees": 99.494532,
+      "liquidation_count": 0,
+      "stop_count": 19,
+      "average_holding_minutes": 4.023255813953488,
+      "final_balance": 912.020906,
+      "score": -53.78777551794214
+    },
+    {
+      "candidate": "historical",
+      "start": "2025-04-08",
+      "end": "2025-04-15",
+      "version": "after",
+      "closed_trades": 46,
+      "long_trades": 26,
+      "short_trades": 20,
+      "trades_per_day": 6.571428571428571,
+      "total_profit_percent": -7.087369,
+      "maximum_drawdown": -8.181101,
+      "win_rate": 19.565217,
+      "total_fees": 81.776195,
+      "liquidation_count": 0,
+      "stop_count": 21,
+      "average_holding_minutes": 4.195652173913044,
+      "final_balance": 929.126314,
+      "score": -50.13280627624907
+    },
+    {
+      "candidate": "historical",
+      "start": "2025-07-08",
+      "end": "2025-07-15",
+      "version": "before",
+      "closed_trades": 12,
+      "long_trades": 5,
+      "short_trades": 7,
+      "trades_per_day": 1.7142857142857142,
+      "total_profit_percent": -2.562269,
+      "maximum_drawdown": -3.613357,
+      "win_rate": 25.0,
+      "total_fees": 33.055698,
+      "liquidation_count": 0,
+      "stop_count": 2,
+      "average_holding_minutes": 5.5,
+      "final_balance": 974.377307,
+      "score": -24.919425194345344
+    },
+    {
+      "candidate": "historical",
+      "start": "2025-07-08",
+      "end": "2025-07-15",
+      "version": "after",
+      "closed_trades": 13,
+      "long_trades": 5,
+      "short_trades": 8,
+      "trades_per_day": 1.8571428571428572,
+      "total_profit_percent": -2.064185,
+      "maximum_drawdown": -2.770224,
+      "win_rate": 23.076923,
+      "total_fees": 25.608421,
+      "liquidation_count": 0,
+      "stop_count": 2,
+      "average_holding_minutes": 5.3076923076923075,
+      "final_balance": 979.358153,
+      "score": -25.31792529711522
+    },
+    {
+      "candidate": "historical",
+      "start": "2025-10-08",
+      "end": "2025-10-15",
+      "version": "before",
+      "closed_trades": 30,
+      "long_trades": 10,
+      "short_trades": 20,
+      "trades_per_day": 4.285714285714286,
+      "total_profit_percent": -10.285391,
+      "maximum_drawdown": -10.285391,
+      "win_rate": 10.0,
+      "total_fees": 75.3725,
+      "liquidation_count": 0,
+      "stop_count": 12,
+      "average_holding_minutes": 5.366666666666666,
+      "final_balance": 897.146094,
+      "score": -65.79092542621812
+    },
+    {
+      "candidate": "historical",
+      "start": "2025-10-08",
+      "end": "2025-10-15",
+      "version": "after",
+      "closed_trades": 38,
+      "long_trades": 13,
+      "short_trades": 25,
+      "trades_per_day": 5.428571428571429,
+      "total_profit_percent": -8.985291,
+      "maximum_drawdown": -8.985291,
+      "win_rate": 10.526316,
+      "total_fees": 71.218096,
+      "liquidation_count": 0,
+      "stop_count": 15,
+      "average_holding_minutes": 5.368421052631579,
+      "final_balance": 910.147092,
+      "score": -60.252080057591975
+    }
+  ],
+  "cost_stress": [
+    {
+      "start": "2025-01-08",
+      "scenario": "adverse",
+      "before": {
+        "closed_trades": 28,
+        "long_trades": 11,
+        "short_trades": 17,
+        "trades_per_day": 4.0,
+        "total_profit_percent": -6.838739,
+        "maximum_drawdown": -6.838739,
+        "win_rate": 14.285714,
+        "total_fees": 68.682518,
+        "liquidation_count": 0,
+        "stop_count": 13,
+        "average_holding_minutes": 4.964285714285714,
+        "final_balance": 931.612611,
+        "score": -56.365274196595685
+      },
+      "after": {
+        "closed_trades": 31,
+        "long_trades": 12,
+        "short_trades": 19,
+        "trades_per_day": 4.428571428571429,
+        "total_profit_percent": -6.865646,
+        "maximum_drawdown": -6.865646,
+        "win_rate": 12.903226,
+        "total_fees": 68.820612,
+        "liquidation_count": 0,
+        "stop_count": 14,
+        "average_holding_minutes": 5.064516129032258,
+        "final_balance": 931.343543,
+        "score": -58.479226315899055
+      }
+    },
+    {
+      "start": "2025-01-08",
+      "scenario": "severe",
+      "before": {
+        "closed_trades": 14,
+        "long_trades": 5,
+        "short_trades": 9,
+        "trades_per_day": 2.0,
+        "total_profit_percent": -4.456208,
+        "maximum_drawdown": -4.456208,
+        "win_rate": 14.285714,
+        "total_fees": 34.949898,
+        "liquidation_count": 0,
+        "stop_count": 6,
+        "average_holding_minutes": 5.214285714285714,
+        "final_balance": 955.437918,
+        "score": -39.91204786102509
+      },
+      "after": {
+        "closed_trades": 14,
+        "long_trades": 5,
+        "short_trades": 9,
+        "trades_per_day": 2.0,
+        "total_profit_percent": -4.456208,
+        "maximum_drawdown": -4.456208,
+        "win_rate": 14.285714,
+        "total_fees": 34.949898,
+        "liquidation_count": 0,
+        "stop_count": 6,
+        "average_holding_minutes": 5.214285714285714,
+        "final_balance": 955.437918,
+        "score": -39.91204786102509
+      }
+    },
+    {
+      "start": "2025-04-08",
+      "scenario": "adverse",
+      "before": {
+        "closed_trades": 22,
+        "long_trades": 12,
+        "short_trades": 10,
+        "trades_per_day": 3.142857142857143,
+        "total_profit_percent": -7.38046,
+        "maximum_drawdown": -8.726437,
+        "win_rate": 9.090909,
+        "total_fees": 58.784592,
+        "liquidation_count": 0,
+        "stop_count": 9,
+        "average_holding_minutes": 3.9545454545454546,
+        "final_balance": 926.195397,
+        "score": -50.96123371518622
+      },
+      "after": {
+        "closed_trades": 27,
+        "long_trades": 13,
+        "short_trades": 14,
+        "trades_per_day": 3.857142857142857,
+        "total_profit_percent": -7.310986,
+        "maximum_drawdown": -8.598374,
+        "win_rate": 11.111111,
+        "total_fees": 61.73487,
+        "liquidation_count": 0,
+        "stop_count": 13,
+        "average_holding_minutes": 4.555555555555555,
+        "final_balance": 926.890138,
+        "score": -55.32697866960155
+      }
+    },
+    {
+      "start": "2025-04-08",
+      "scenario": "severe",
+      "before": {
+        "closed_trades": 18,
+        "long_trades": 6,
+        "short_trades": 12,
+        "trades_per_day": 2.5714285714285716,
+        "total_profit_percent": -7.231485,
+        "maximum_drawdown": -7.231485,
+        "win_rate": 16.666667,
+        "total_fees": 48.217638,
+        "liquidation_count": 0,
+        "stop_count": 9,
+        "average_holding_minutes": 3.611111111111111,
+        "final_balance": 927.68515,
+        "score": -55.50823867651589
+      },
+      "after": {
+        "closed_trades": 18,
+        "long_trades": 6,
+        "short_trades": 12,
+        "trades_per_day": 2.5714285714285716,
+        "total_profit_percent": -7.231485,
+        "maximum_drawdown": -7.231485,
+        "win_rate": 16.666667,
+        "total_fees": 48.217638,
+        "liquidation_count": 0,
+        "stop_count": 9,
+        "average_holding_minutes": 3.611111111111111,
+        "final_balance": 927.68515,
+        "score": -55.50823867651589
+      }
+    },
+    {
+      "start": "2025-07-08",
+      "scenario": "adverse",
+      "before": {
+        "closed_trades": 4,
+        "long_trades": 1,
+        "short_trades": 3,
+        "trades_per_day": 0.5714285714285714,
+        "total_profit_percent": -1.422283,
+        "maximum_drawdown": -1.619532,
+        "win_rate": 25.0,
+        "total_fees": 12.896095,
+        "liquidation_count": 0,
+        "stop_count": 0,
+        "average_holding_minutes": 6.75,
+        "final_balance": 985.777166,
+        "score": -15.610458626091969
+      },
+      "after": {
+        "closed_trades": 4,
+        "long_trades": 1,
+        "short_trades": 3,
+        "trades_per_day": 0.5714285714285714,
+        "total_profit_percent": -1.081433,
+        "maximum_drawdown": -1.294575,
+        "win_rate": 25.0,
+        "total_fees": 11.117346,
+        "liquidation_count": 0,
+        "stop_count": 0,
+        "average_holding_minutes": 6.75,
+        "final_balance": 989.185667,
+        "score": -14.301467967141825
+      }
+    },
+    {
+      "start": "2025-07-08",
+      "scenario": "severe",
+      "before": {
+        "closed_trades": 1,
+        "long_trades": 0,
+        "short_trades": 1,
+        "trades_per_day": 0.14285714285714285,
+        "total_profit_percent": -0.584303,
+        "maximum_drawdown": -0.584303,
+        "win_rate": 0.0,
+        "total_fees": 3.426978,
+        "liquidation_count": 0,
+        "stop_count": 0,
+        "average_holding_minutes": 1.0,
+        "final_balance": 994.156967,
+        "score": -10.945968156674088
+      },
+      "after": {
+        "closed_trades": 1,
+        "long_trades": 0,
+        "short_trades": 1,
+        "trades_per_day": 0.14285714285714285,
+        "total_profit_percent": -0.584303,
+        "maximum_drawdown": -0.584303,
+        "win_rate": 0.0,
+        "total_fees": 3.426978,
+        "liquidation_count": 0,
+        "stop_count": 0,
+        "average_holding_minutes": 1.0,
+        "final_balance": 994.156967,
+        "score": -10.945968156674088
+      }
+    },
+    {
+      "start": "2025-10-08",
+      "scenario": "adverse",
+      "before": {
+        "closed_trades": 22,
+        "long_trades": 7,
+        "short_trades": 15,
+        "trades_per_day": 3.142857142857143,
+        "total_profit_percent": -7.50379,
+        "maximum_drawdown": -7.50379,
+        "win_rate": 27.272727,
+        "total_fees": 61.492309,
+        "liquidation_count": 0,
+        "stop_count": 8,
+        "average_holding_minutes": 5.136363636363637,
+        "final_balance": 924.962105,
+        "score": -49.78522029450258
+      },
+      "after": {
+        "closed_trades": 22,
+        "long_trades": 7,
+        "short_trades": 15,
+        "trades_per_day": 3.142857142857143,
+        "total_profit_percent": -6.180151,
+        "maximum_drawdown": -6.180151,
+        "win_rate": 27.272727,
+        "total_fees": 54.351439,
+        "liquidation_count": 0,
+        "stop_count": 9,
+        "average_holding_minutes": 5.863636363636363,
+        "final_balance": 938.198488,
+        "score": -46.337175618637914
+      }
+    },
+    {
+      "start": "2025-10-08",
+      "scenario": "severe",
+      "before": {
+        "closed_trades": 9,
+        "long_trades": 5,
+        "short_trades": 4,
+        "trades_per_day": 1.2857142857142858,
+        "total_profit_percent": -3.629322,
+        "maximum_drawdown": -3.788147,
+        "win_rate": 11.111111,
+        "total_fees": 23.984932,
+        "liquidation_count": 0,
+        "stop_count": 3,
+        "average_holding_minutes": 3.0,
+        "final_balance": 963.706782,
+        "score": -36.66389265029374
+      },
+      "after": {
+        "closed_trades": 9,
+        "long_trades": 5,
+        "short_trades": 4,
+        "trades_per_day": 1.2857142857142858,
+        "total_profit_percent": -3.629322,
+        "maximum_drawdown": -3.788147,
+        "win_rate": 11.111111,
+        "total_fees": 23.984932,
+        "liquidation_count": 0,
+        "stop_count": 3,
+        "average_holding_minutes": 3.0,
+        "final_balance": 963.706782,
+        "score": -36.66389265029374
+      }
+    }
+  ],
+  "final_validation": {
+    "test_command": "python -m unittest discover -s tests -q",
+    "tests_passed": 556,
+    "elapsed_seconds": 119.224,
+    "deterministic_parity_scenarios": 20,
+    "real_window_parity_comparisons": 12,
+    "log": "outputs/pulse/contract_migration/full_tests_delivery.log"
+  },
+  "walk_forward": {
+    "fold_count": 3,
+    "completed_oos_folds": 0,
+    "trial_ledger": {
+      "unique_candidate_configurations": 3,
+      "fold_count": 3,
+      "train_evaluations": 9,
+      "inner_validation_evaluations": 9,
+      "reporting_only_oos_evaluations": 0,
+      "failed_evaluations": 0,
+      "oos_evaluations_used_for_selection": 0,
+      "total_backtest_evaluations": 18,
+      "effective_dsr_trials": 3,
+      "pbo_configuration_count": 3,
+      "completed_oos_evaluations": 0,
+      "qualified_oos_evaluations": 0,
+      "selection_sources": [
+        "train",
+        "inner_validation"
+      ],
+      "reporting_only_sources": [
+        "oos"
+      ]
+    },
+    "accepted": false,
+    "decision": "REJECT",
+    "decision_reasons": [
+      "failed gate: minimum_completed_folds",
+      "failed gate: minimum_qualified_folds",
+      "failed gate: minimum_total_oos_trades",
+      "failed gate: positive_fold_ratio",
+      "failed gate: maximum_stitched_oos_drawdown",
+      "failed gate: bootstrap_mean_lower_positive",
+      "failed gate: deflated_sharpe",
+      "failed gate: pbo"
+    ],
+    "recommended_params": null,
+    "folds": [
+      {
+        "fold": 1,
+        "train": [
+          0,
+          43830
+        ],
+        "validation": [
+          43890,
+          54848
+        ],
+        "test": [
+          54908,
+          65866
+        ],
+        "purge_candles": 60,
+        "status": "no_qualified_candidate"
+      },
+      {
+        "fold": 2,
+        "train": [
+          0,
+          87660
+        ],
+        "validation": [
+          87720,
+          98678
+        ],
+        "test": [
+          98738,
+          109696
+        ],
+        "purge_candles": 60,
+        "status": "no_qualified_candidate"
+      },
+      {
+        "fold": 3,
+        "train": [
+          0,
+          131490
+        ],
+        "validation": [
+          131550,
+          142508
+        ],
+        "test": [
+          142568,
+          153526
+        ],
+        "purge_candles": 60,
+        "status": "no_qualified_candidate"
+      }
+    ],
+    "scope": "Diagnostic nested walk-forward, 2025-01-01 to 2025-05-01, leverage [1,3,5], allocation 0.20; historical base parameters are not independently sealed OOS evidence. All folds had no qualified candidate; no OOS evaluation ran."
+  }
+}

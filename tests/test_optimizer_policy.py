@@ -32,7 +32,8 @@ class DirectionalPolicyTests(unittest.TestCase):
                              'parameter_grid': {}, 'ranges': {'final': [0, 1000]}},
                      cycle=1, total_evaluations=0, optimizer_features={})
         candidates = [{'candidate_id': 'sparse', 'params': {}}]
-        metrics = dict(score=100, closed_trades=244, long_trades=2, short_trades=242)
+        metrics = dict(score=100, closed_trades=244, long_trades=2, short_trades=242,
+                       strategy_contract_version='pulse_generic_v1')
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
             root = Path(temp)
             with patch('optimize._init_worker'), patch('optimize._maximum_candidate_warmup', return_value=0), patch(

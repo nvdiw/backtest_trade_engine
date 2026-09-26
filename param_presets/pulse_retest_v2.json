@@ -24,7 +24,7 @@
   "risk_per_trade": 0.004,
   "max_gross_exposure": 3.0,
   "leverage": 5.0,
-  "trade_amount_percent": 0.5,
+  "trade_amount_percent": 0.2,
   "daily_profit_target_percent": 1.0,
   "daily_loss_limit_percent": 1.5,
   "stop_after_daily_target": false,
@@ -33,5 +33,7 @@
   "activity_max_entries_per_day": 10,
   "entry_retest_bars": 8,
   "retest_tolerance_atr": 0.25,
-  "retest_failure_atr": 0.5
+  "retest_failure_atr": 0.5,
+  "long_trade_amount_percent": 0.2,
+  "short_trade_amount_percent": 0.2
 }

@@ -70,7 +70,7 @@ class EvolutionTests(unittest.TestCase):
         generator = SmartCandidateGenerator(grid, strategy_adapter=adapter, baseline_params=base, seed=17)
         anchor = {**base, **generator.baseline}
         samples = generate_focused(generator, 100, {'mutable_parameters': groups['sizing']}, anchor)
-        self.assertEqual(len(samples), 100)
+        self.assertEqual(len(samples), 71)  # 3 risk x 4 exposure x 6 leverage, minus anchor
         self.assertTrue(any(p['short_leverage'] > 1 for p in samples))
         self.assertTrue(any(sum(p[k] != anchor[k] for k in groups['sizing']) > 1 for p in samples))
         self.assertTrue(all(p[k] == anchor[k] for p in samples for k in grid if k not in groups['sizing']))
@@ -92,7 +92,7 @@ class EvolutionTests(unittest.TestCase):
         self.assertIn('short_leverage', sizing)
         self.assertNotIn('leverage', sizing)
         base = adapter.default_values({'short_leverage': 1.})
-        changed = adapter.default_values({**base, 'short_leverage': sizing['short_leverage'][-1]})
+        changed = adapter.default_values({**base, 'short_leverage': sizing['short_leverage'][-1], 'short_trade_amount_percent': .2})
         self.assertGreater(changed['short_leverage'], base['short_leverage'])
 
     def test_evolution_preserves_source_uses_current_full_and_retests(self):
@@ -128,9 +128,9 @@ class EvolutionTests(unittest.TestCase):
             frame['High']=wave+.2; frame['Low']=wave-.2
             frame.to_csv(data,index=False)
             grid.write_text(json.dumps({'breakout_lookback_bars':[5,10,20], 'stop_atr_mult':[1.,2.,3.],
-                                        'max_hold_bars':[5,10,20], 'leverage':[5.,10.,20.]}))
+                                        'max_hold_bars':[5,10,20], 'leverage':[3.,5.,10.]}))
             base = root/'base.json'
-            base.write_text(json.dumps({'leverage':5., 'trade_amount_percent':.5}))
+            base.write_text(json.dumps({'leverage':5., 'trade_amount_percent':.2}))
             arguments=['pulse','--param-grid',str(grid),'--data-file',str(data),'--output-dir',str(output),
                 '--params-file',str(base),
                 '--date-policy','fixed','--auto-stress-start','200','--auto-validation-start','400',

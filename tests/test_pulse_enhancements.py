@@ -49,14 +49,14 @@ class PulseEnhancementTests(unittest.TestCase):
 
     def test_side_specific_sizing_controls_actual_entries(self):
         tune = {'long_leverage': 2., 'short_leverage': 5.,
-                'long_trade_amount_percent': .01, 'short_trade_amount_percent': .02,
+                'long_trade_amount_percent': .01, 'short_trade_amount_percent': .20,
                 'long_risk_per_trade': .1, 'short_risk_per_trade': .1}
         long_entry = self.events(self.run_frame(tune=tune), 'entry')[0]
         short_entry = self.events(self.run_frame(self.mirrored(candles()), tune=tune), 'entry')[0]
         self.assertEqual(long_entry['leverage'], 2.)
         self.assertEqual(short_entry['leverage'], 5.)
         self.assertAlmostEqual(long_entry['margin'], 10.)
-        self.assertAlmostEqual(short_entry['margin'], 20.)
+        self.assertAlmostEqual(short_entry['margin'], 200.)
         for key, value in [('long_leverage', 0), ('short_risk_per_trade', 2),
                            ('long_trade_amount_percent', 1.1), ('short_max_gross_exposure', 0)]:
             self.assertFalse(pulse.is_valid_candidate({key: value}))

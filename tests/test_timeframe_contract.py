@@ -212,7 +212,13 @@ class TimeframeContractTests(unittest.TestCase):
                     with contextlib.redirect_stdout(io.StringIO()):
                         optimize.main(args)
                     summary=json.loads((output/'optimization_summary.json').read_text())
-                    best=json.loads((output/'best_params.json').read_text())
+                    qualified = (output/'best_params.json').is_file()
+                    if qualified:
+                        best=json.loads((output/'best_params.json').read_text())
+                    else:
+                        self.assertEqual(summary['status'], 'no_qualified_candidate')
+                        self.assertIsNone(summary['recommended_params_file'])
+                        best=json.loads((output/'top_results.json').read_text())[0]['params']
                     result=resolve_strategy(strategy).function({**best,'optimize':True},300,900,
                                                                data_file=path,timeframe='auto')
                     from strategy_output import dumps
@@ -226,8 +232,9 @@ class TimeframeContractTests(unittest.TestCase):
                     if strategy == 'pulse':
                         self.assertIn('diagnostics', matching)
                         self.assertIn('daily_results', matching)
+                    metrics = summary['best_metrics'] if qualified else matching
                     for metric in ('total_profit_percent','closed_trades','maximum_drawdown'):
-                        self.assertAlmostEqual(summary['best_metrics'][metric],result[metric])
-                    self.assertEqual(summary['best_metrics']['timeframe'], '1h' if minutes==60 else f'{minutes}m')
+                        self.assertAlmostEqual(metrics[metric],result[metric])
+                    self.assertEqual(metrics['timeframe'], '1h' if minutes==60 else f'{minutes}m')
                     self.assertTrue((output/'optimization_results.xlsx').is_file())
                     self.assertTrue((output/'research_manifest.json').is_file())

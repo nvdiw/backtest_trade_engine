@@ -7,6 +7,23 @@ of an earlier tranche in the same candle without exposing the account ledger.
 from dataclasses import dataclass
 from typing import Protocol, Literal, Mapping, Any, Generator, NamedTuple
 from types import MappingProxyType
+import math
+
+
+@dataclass(frozen=True, slots=True)
+class RiskOrder:
+    """Stop-distance sizing request; the execution ledger owns all quantities."""
+    stop_distance: float
+    risk_per_trade: float
+    max_gross_exposure: float
+    quantity_step: float = 0.0
+    min_quantity: float = 0.0
+    min_notional: float = 0.0
+    target_multiple: float = 0.0
+
+    def __post_init__(self):
+        if not math.isfinite(self.target_multiple) or self.target_multiple < 0:
+            raise ValueError('target_multiple must be finite and nonnegative')
 
 
 def read_only(value):
@@ -16,6 +33,18 @@ def read_only(value):
     if isinstance(value, (list, tuple)):
         return tuple(read_only(v) for v in value)
     return value
+
+
+def execution_observation(result):
+    """A fill receipt excludes growing ledger histories (available in reports).
+
+    Copying cumulative equity/profit arrays on every fill is quadratic in the
+    trade count. Scalar settlement fields and structured sizing stay available.
+    """
+    if result is None:
+        return None
+    return MappingProxyType({key: read_only(value) if isinstance(value, dict) else value
+                             for key, value in result.items() if not isinstance(value, (list, tuple))})
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +61,8 @@ class StrategyDecision:
     report_group: str = ''
     stop_price: float | None = None
     metadata: Mapping[str, Any] | None = None
+    risk: RiskOrder | None = None
+    reference_price: float | None = None
 
     def __post_init__(self):
         if self.metadata is not None:
@@ -86,6 +117,9 @@ class StrategyContext(NamedTuple):
     account: AccountSnapshot
     positions: tuple[PositionSnapshot, ...]
     features: Mapping[str, Any] | None = None
+    equity: float | None = None
+    static_equity: float | None = None
+    gap: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +129,7 @@ class ExecutionReceipt:
     position: PositionSnapshot | None = None
     monthly_stop_reason: str | None = None
     monthly_stop_value: float | None = None
+    event: Mapping[str, Any] | None = None
 
 
 class Strategy(Protocol):
@@ -103,3 +138,13 @@ class Strategy(Protocol):
     def on_candle(self, context: StrategyContext) -> Generator[StrategyDecision, ExecutionReceipt, None]: ...
 
     def on_finish(self) -> Mapping[str, Any]: ...
+
+
+class PhasedStrategy(Strategy, Protocol):
+    """Optional opening hook, used only with ExecutionPolicy.phased_execution.
+
+    Store closed-bar orders in on_candle and revalidate using opening-only
+    observations in on_open. A false opening_work_pending property permits
+    skipping idle opening callbacks, except at a data gap.
+    """
+    def on_open(self, context: StrategyContext) -> Generator[StrategyDecision, ExecutionReceipt, None] | None: ...

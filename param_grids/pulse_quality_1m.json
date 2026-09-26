@@ -1,13 +1,9 @@
 {
   "long_breakout_lookback_bars": [
-    3,
-    5,
     8,
     15,
     30,
-    60,
-    120,
-    240
+    60
   ],
   "long_stop_atr_mult": [
     0.75,
@@ -18,13 +14,10 @@
     4.0
   ],
   "long_max_hold_bars": [
-    3,
-    5,
     10,
     20,
     30,
-    60,
-    120
+    60
   ],
   "long_breakout_buffer_atr": [
     0.0,
@@ -53,11 +46,9 @@
     2.0
   ],
   "long_min_atr_cost_ratio": [
-    0.0,
     0.5,
     1.0,
-    2.0,
-    3.0
+    1.5
   ],
   "long_max_signal_range_atr": [
     0.0,
@@ -78,28 +69,20 @@
     3.0
   ],
   "long_trailing_activation_r": [
-    1.0,
-    2.0,
-    3.0
+    1.0
   ],
   "long_cooldown_bars": [
-    0,
-    1,
     2,
     5,
     15
   ],
   "long_entry_score_min": [
-    0.0,
-    40.0,
-    55.0,
-    70.0
+    0.0
   ],
   "long_failed_breakout_bars": [
     0,
     3,
-    6,
-    12
+    6
   ],
   "long_breakeven_activation_r": [
     0.0,
@@ -119,30 +102,21 @@
     5.0
   ],
   "long_leverage": [
+    1.0,
+    2.0,
+    3.0,
     5.0,
     8.0,
-    10.0,
-    20.0,
-    30.0,
-    50.0,
-    75.0,
-    100.0
+    10.0
   ],
   "long_trade_amount_percent": [
-    0.05,
-    0.1,
-    0.25,
-    0.5
+    0.2
   ],
   "short_breakout_lookback_bars": [
-    3,
-    5,
     8,
     15,
     30,
-    60,
-    120,
-    240
+    60
   ],
   "short_stop_atr_mult": [
     0.75,
@@ -153,13 +127,10 @@
     4.0
   ],
   "short_max_hold_bars": [
-    3,
-    5,
     10,
     20,
     30,
-    60,
-    120
+    60
   ],
   "short_breakout_buffer_atr": [
     0.0,
@@ -188,11 +159,9 @@
     2.0
   ],
   "short_min_atr_cost_ratio": [
-    0.0,
     0.5,
     1.0,
-    2.0,
-    3.0
+    1.5
   ],
   "short_max_signal_range_atr": [
     0.0,
@@ -213,28 +182,20 @@
     3.0
   ],
   "short_trailing_activation_r": [
-    1.0,
-    2.0,
-    3.0
+    1.0
   ],
   "short_cooldown_bars": [
-    0,
-    1,
     2,
     5,
     15
   ],
   "short_entry_score_min": [
-    0.0,
-    40.0,
-    55.0,
-    70.0
+    0.0
   ],
   "short_failed_breakout_bars": [
     0,
     3,
-    6,
-    12
+    6
   ],
   "short_breakeven_activation_r": [
     0.0,
@@ -254,20 +215,15 @@
     5.0
   ],
   "short_leverage": [
+    1.0,
+    2.0,
+    3.0,
     5.0,
     8.0,
-    10.0,
-    20.0,
-    30.0,
-    50.0,
-    75.0,
-    100.0
+    10.0
   ],
   "short_trade_amount_percent": [
-    0.05,
-    0.1,
-    0.25,
-    0.5
+    0.2
   ],
   "enable_long": [
     true
@@ -277,41 +233,25 @@
   ],
   "long_max_atr_expansion": [
     0.0,
-    1.5,
-    2.0,
-    3.0
+    2.0
   ],
   "long_stagnation_exit_bars": [
     0,
-    3,
-    5,
-    10,
-    30,
-    60
+    10
   ],
   "long_stagnation_min_progress_r": [
-    0.25,
-    0.5,
-    1.0
+    0.5
   ],
   "short_max_atr_expansion": [
     0.0,
-    1.5,
-    2.0,
-    3.0
+    2.0
   ],
   "short_stagnation_exit_bars": [
     0,
-    3,
-    5,
-    10,
-    30,
-    60
+    10
   ],
   "short_stagnation_min_progress_r": [
-    0.25,
-    0.5,
-    1.0
+    0.5
   ],
   "long_breakout_channel_wick_weight": [
     0.0,
@@ -325,15 +265,10 @@
   ],
   "long_min_close_location": [
     0.0,
-    0.5,
-    0.65,
-    0.8
+    0.5
   ],
   "long_min_body_ratio": [
-    0.0,
-    0.2,
-    0.4,
-    0.6
+    0.0
   ],
   "long_max_breakout_distance_atr": [
     0.0,
@@ -342,38 +277,23 @@
     2.0
   ],
   "long_take_profit_r": [
-    0.0,
     0.75,
-    1.5,
-    2.0,
-    3.0,
-    5.0
-  ],
-  "long_profit_protect_activation_r": [
-    0.5,
-    1.0,
     1.5,
     2.0,
     3.0
   ],
-  "long_profit_giveback_r": [
-    0.0,
-    0.25,
-    0.5,
-    1.0,
+  "long_profit_protect_activation_r": [
     1.5
+  ],
+  "long_profit_giveback_r": [
+    0.0
   ],
   "short_min_close_location": [
     0.0,
-    0.5,
-    0.65,
-    0.8
+    0.5
   ],
   "short_min_body_ratio": [
-    0.0,
-    0.2,
-    0.4,
-    0.6
+    0.0
   ],
   "short_max_breakout_distance_atr": [
     0.0,
@@ -382,31 +302,20 @@
     2.0
   ],
   "short_take_profit_r": [
-    0.0,
     0.75,
-    1.5,
-    2.0,
-    3.0,
-    5.0
-  ],
-  "short_profit_protect_activation_r": [
-    0.5,
-    1.0,
     1.5,
     2.0,
     3.0
   ],
-  "short_profit_giveback_r": [
-    0.0,
-    0.25,
-    0.5,
-    1.0,
+  "short_profit_protect_activation_r": [
     1.5
+  ],
+  "short_profit_giveback_r": [
+    0.0
   ],
   "long_entry_confirmation_bars": [
     1,
-    2,
-    3
+    2
   ],
   "long_trend_exit_confirm_bars": [
     0,
@@ -415,21 +324,18 @@
     3
   ],
   "long_loss_cooldown_bars": [
-    0,
     5,
     15,
     30
   ],
   "long_min_reward_cost_ratio": [
-    0.0,
     1.5,
     2.0,
     3.0
   ],
   "short_entry_confirmation_bars": [
     1,
-    2,
-    3
+    2
   ],
   "short_trend_exit_confirm_bars": [
     0,
@@ -438,13 +344,11 @@
     3
   ],
   "short_loss_cooldown_bars": [
-    0,
     5,
     15,
     30
   ],
   "short_min_reward_cost_ratio": [
-    0.0,
     1.5,
     2.0,
     3.0
@@ -452,33 +356,23 @@
   "long_entry_retest_bars": [
     0,
     3,
-    6,
-    12
+    6
   ],
   "long_retest_tolerance_atr": [
-    0.1,
-    0.25,
-    0.5
+    0.25
   ],
   "long_retest_failure_atr": [
-    0.25,
-    0.5,
-    1.0
+    0.5
   ],
   "short_entry_retest_bars": [
     0,
     3,
-    6,
-    12
+    6
   ],
   "short_retest_tolerance_atr": [
-    0.1,
-    0.25,
-    0.5
+    0.25
   ],
   "short_retest_failure_atr": [
-    0.25,
-    0.5,
-    1.0
+    0.5
   ]
 }

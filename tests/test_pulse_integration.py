@@ -25,7 +25,7 @@ class PulseIntegrationTests(unittest.TestCase):
             grid=root/'grid.json'
             grid.write_text(json.dumps({**{k: [pulse.side_value(pulse.PulseConfig(), k.split('_',1)[0], k.split('_',1)[1]) if k.startswith(('long_','short_')) else getattr(pulse.PulseConfig(), k)] for k in pulse.SHARED_PARAM_GRID}, 'breakout_lookback_bars':[15,20],
                                         'stop_atr_mult':[1.5,2.], 'max_hold_bars':[10,15],
-                                        'leverage':[5.], 'trade_amount_percent':[.5],
+                                        'leverage':[5.], 'trade_amount_percent':[.2],
                                         'long_trend_ma_bars':[20], 'short_trend_ma_bars':[60]}))
             # Keep local campaign checkpoints from becoming implicit transfer seeds.
             base = root/'base.json'
