@@ -51,7 +51,6 @@ def legal_tune(tune):
 
 def main():
     import pulse_strategy as new
-    from pulse_strategy_config import PARAMETER_PROFILES
     from strategy_adapter import resolve_strategy
     from strategy_output import portable
     from research_quality import frequency_quality
@@ -101,7 +100,7 @@ def main():
             evaluations_per_minute=60 / medians['evaluation'], repeats=9,
             samples=samples, cache='warm data/features; serial interleaved medians'))
     search = {k: dict(dimensions=len(v), varying=sum(len(x)>1 for x in v.values()),
-                       size=str(math.prod(map(len, v.values())))) for k, v in PARAMETER_PROFILES.items()}
+                       size=str(math.prod(map(len, v.values())))) for k, v in resolve_strategy('pulse').discovered_profiles().items()}
     report = dict(comparisons=comparisons, cost_stress=stress, benchmarks=benchmarks,
                   search_after=search)
     (OUT / 'comparison.json').write_text(json.dumps(report, indent=2, allow_nan=False))

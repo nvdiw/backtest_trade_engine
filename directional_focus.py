@@ -30,9 +30,6 @@ def materialize_ma(grid, tune):
         for target in targets:
             # An explicit direction-specific search range takes precedence.
             options = list(grid.get(target, values))
-            value = base[target]
-            if len(options) > 1 and value not in options:
-                options.append(value)
             expanded[target] = options
     return expanded, base
 
@@ -107,7 +104,7 @@ def generate_focused(generator, count, plan, anchor):
     if not mutable or not count:
         return []
     full_anchor = dict(anchor)
-    anchor = {key: anchor[key] for key in generator.keys}
+    anchor = generator.project(anchor)
     protected = set(anchor) - set(mutable)
     output = []
     original_keys = generator.mutable_keys

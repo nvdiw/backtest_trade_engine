@@ -15,6 +15,8 @@
 
 استراتژی تنها وقتی پوزیشن ندارد ورود می‌دهد. خروج فقط برای سمت موجود و با `trade_id` همان snapshot درخواست می‌شود. ورود هم‌زمان، scale، trailing و pyramiding وجود ندارند. اگر موتور ورودی را رد کند یا خروج حفاظتی رخ دهد، چهار عمل تضمین‌شده نیستند؛ چهار عمل دقیق در fixture کنترل‌شدهٔ تست اثبات می‌شوند.
 
+قرارداد فعلی پروفایل‌ها و فایل JSON: [parameter_profiles.md](parameter_profiles.md). دامنهٔ مجاز در config است و مقادیر جست‌وجو فقط در JSON هستند.
+
 ## هفت مرحلهٔ ساخت پلاگین
 
 ۱. فایل‌های `example_strategy.py`، `example_strategy_config.py` و `example_backtest.py` را کپی کنید. نام کلاس، ماژول‌ها، entry point، شناسهٔ workspace و پوشهٔ خروجی را تغییر دهید. [قواعد مالکیت و قفل workspace](STRATEGY_WORKSPACES_FA.md) را رعایت کنید.
@@ -24,8 +26,12 @@
 ۳. دامنه‌ها را کنار config قرار دهید و در ماژول پلاگین export کنید:
 
 ```python
-FULL_PARAM_GRID = {'allocation': [0.10, 0.20], 'leverage': [1.0, 2.0]}
-param_grid = FULL_PARAM_GRID
+from pathlib import Path
+CANONICAL_PARAMETER_DOMAINS = {'allocation': [0.10, 0.20], 'leverage': [1.0, 2.0]}
+OPTIMIZER_PROFILE_SOURCES = {
+    'focused': Path(__file__).parent / 'param_grids/example_focused.json',
+    'full': Path(__file__).parent / 'param_grids/example_focused.json',
+}
 ```
 
 فقط چهار ترکیب وجود دارد. پروفایل‌های `focused`، `full` و `risk` همین دامنه را دارند. نمونه یک مرحلهٔ اختیاری `STAGED_PHASES = (('risk', 'risk'),)` دارد. پارامترهای crossover نسخهٔ قدیمی مثل `fast_period` حذف شده‌اند؛ فایل best_params قدیمی را برای این نسخه استفاده نکنید.

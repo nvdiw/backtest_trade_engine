@@ -1,0 +1,687 @@
+{
+  "protocol": "synthetic-broad-temporal-v1",
+  "budget": 128,
+  "seeds": [
+    11,
+    29,
+    47
+  ],
+  "windows": [
+    {
+      "window_id": 1,
+      "tier": "recent",
+      "months": 7,
+      "start": "2025-05-27 00:00:00",
+      "end": "2025-12-27 00:00:00",
+      "start_label": "2025-05-27 00:00:00",
+      "end_label": "2025-12-27 00:00:00"
+    },
+    {
+      "window_id": 2,
+      "tier": "recent",
+      "months": 7,
+      "start": "2025-02-26 00:00:00",
+      "end": "2025-09-26 00:00:00",
+      "start_label": "2025-02-26 00:00:00",
+      "end_label": "2025-09-26 00:00:00"
+    },
+    {
+      "window_id": 3,
+      "tier": "recent",
+      "months": 8,
+      "start": "2024-06-26 00:00:00",
+      "end": "2025-02-26 00:00:00",
+      "start_label": "2024-06-26 00:00:00",
+      "end_label": "2025-02-26 00:00:00"
+    },
+    {
+      "window_id": 4,
+      "tier": "recent",
+      "months": 3,
+      "start": "2023-02-01 00:00:00",
+      "end": "2023-05-01 00:00:00",
+      "start_label": "2023-02-01 00:00:00",
+      "end_label": "2023-05-01 00:00:00"
+    },
+    {
+      "window_id": 5,
+      "tier": "recent",
+      "months": 3,
+      "start": "2023-10-14 00:00:00",
+      "end": "2024-01-14 00:00:00",
+      "start_label": "2023-10-14 00:00:00",
+      "end_label": "2024-01-14 00:00:00"
+    },
+    {
+      "window_id": 6,
+      "tier": "recent",
+      "months": 3,
+      "start": "2025-04-24 00:00:00",
+      "end": "2025-07-24 00:00:00",
+      "start_label": "2025-04-24 00:00:00",
+      "end_label": "2025-07-24 00:00:00"
+    },
+    {
+      "window_id": 7,
+      "tier": "recent",
+      "months": 4,
+      "start": "2023-03-18 00:00:00",
+      "end": "2023-07-18 00:00:00",
+      "start_label": "2023-03-18 00:00:00",
+      "end_label": "2023-07-18 00:00:00"
+    },
+    {
+      "window_id": 8,
+      "tier": "recent",
+      "months": 8,
+      "start": "2024-11-13 00:00:00",
+      "end": "2025-07-13 00:00:00",
+      "start_label": "2024-11-13 00:00:00",
+      "end_label": "2025-07-13 00:00:00"
+    },
+    {
+      "window_id": 9,
+      "tier": "recent",
+      "months": 8,
+      "start": "2024-12-15 00:00:00",
+      "end": "2025-08-15 00:00:00",
+      "start_label": "2024-12-15 00:00:00",
+      "end_label": "2025-08-15 00:00:00"
+    },
+    {
+      "window_id": 10,
+      "tier": "recent",
+      "months": 8,
+      "start": "2023-08-10 00:00:00",
+      "end": "2024-04-10 00:00:00",
+      "start_label": "2023-08-10 00:00:00",
+      "end_label": "2024-04-10 00:00:00"
+    },
+    {
+      "window_id": 11,
+      "tier": "recent",
+      "months": 5,
+      "start": "2024-11-23 00:00:00",
+      "end": "2025-04-23 00:00:00",
+      "start_label": "2024-11-23 00:00:00",
+      "end_label": "2025-04-23 00:00:00"
+    },
+    {
+      "window_id": 12,
+      "tier": "recent",
+      "months": 6,
+      "start": "2023-05-09 00:00:00",
+      "end": "2023-11-09 00:00:00",
+      "start_label": "2023-05-09 00:00:00",
+      "end_label": "2023-11-09 00:00:00"
+    }
+  ],
+  "runs": [
+    {
+      "seed": 11,
+      "method": "single_stage",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 59,
+      "qualified_per_1000_backtests": 35.45673076923077,
+      "finalist_rate": 0.4609375,
+      "first_qualified": 3,
+      "first_known_robust_region": 9,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 60,
+      "finalist_regions": 16,
+      "wall_seconds": 0.153373601147905,
+      "best_qualified_evidence": 0.9231315222582306,
+      "fixed_window_winner": {
+        "x": 35,
+        "y": 35
+      },
+      "fixed_window_winner_temporal_status": "WATCH",
+      "accepted_winner": {
+        "x": 21,
+        "y": 21
+      }
+    },
+    {
+      "seed": 11,
+      "method": "random",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 31,
+      "qualified_per_1000_backtests": 18.629807692307693,
+      "finalist_rate": 0.2421875,
+      "first_qualified": 3,
+      "first_known_robust_region": 9,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 63,
+      "finalist_regions": 15,
+      "wall_seconds": 0.050261101219803095,
+      "best_qualified_evidence": 0.9117683222586938,
+      "fixed_window_winner": {
+        "x": 35,
+        "y": 35
+      },
+      "fixed_window_winner_temporal_status": "WATCH",
+      "accepted_winner": {
+        "x": 20,
+        "y": 18
+      }
+    },
+    {
+      "seed": 11,
+      "method": "two_stage",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 59,
+      "qualified_per_1000_backtests": 35.45673076923077,
+      "finalist_rate": 0.4609375,
+      "first_qualified": 3,
+      "first_known_robust_region": 9,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 60,
+      "finalist_regions": 16,
+      "wall_seconds": 0.1134669987950474,
+      "best_qualified_evidence": 0.9231315222582306,
+      "fixed_window_winner": {
+        "x": 35,
+        "y": 35
+      },
+      "fixed_window_winner_temporal_status": "WATCH",
+      "accepted_winner": {
+        "x": 21,
+        "y": 21
+      }
+    },
+    {
+      "seed": 11,
+      "method": "current_smart",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 57,
+      "qualified_per_1000_backtests": 34.25480769230769,
+      "finalist_rate": 0.4453125,
+      "first_qualified": 3,
+      "first_known_robust_region": 9,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 56,
+      "finalist_regions": 14,
+      "wall_seconds": 0.014837600057944655,
+      "best_qualified_evidence": 0.9309226439602254,
+      "fixed_window_winner": {
+        "x": 20,
+        "y": 20
+      },
+      "fixed_window_winner_temporal_status": "ACCEPT",
+      "accepted_winner": {
+        "x": 20,
+        "y": 20
+      }
+    },
+    {
+      "seed": 11,
+      "method": "smart_mutation_guidance",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 52,
+      "qualified_per_1000_backtests": 31.25,
+      "finalist_rate": 0.40625,
+      "first_qualified": 3,
+      "first_known_robust_region": 9,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 58,
+      "finalist_regions": 14,
+      "wall_seconds": 0.020039800088852644,
+      "best_qualified_evidence": 0.9309226439602254,
+      "fixed_window_winner": {
+        "x": 20,
+        "y": 20
+      },
+      "fixed_window_winner_temporal_status": "ACCEPT",
+      "accepted_winner": {
+        "x": 20,
+        "y": 20
+      }
+    },
+    {
+      "seed": 29,
+      "method": "two_stage",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 57,
+      "qualified_per_1000_backtests": 34.25480769230769,
+      "finalist_rate": 0.4453125,
+      "first_qualified": 6,
+      "first_known_robust_region": 6,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 55,
+      "finalist_regions": 15,
+      "wall_seconds": 0.11310349870473146,
+      "best_qualified_evidence": 0.9231315222582306,
+      "fixed_window_winner": {
+        "x": 35,
+        "y": 35
+      },
+      "fixed_window_winner_temporal_status": "WATCH",
+      "accepted_winner": {
+        "x": 19,
+        "y": 19
+      }
+    },
+    {
+      "seed": 29,
+      "method": "single_stage",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 57,
+      "qualified_per_1000_backtests": 34.25480769230769,
+      "finalist_rate": 0.4453125,
+      "first_qualified": 6,
+      "first_known_robust_region": 6,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 55,
+      "finalist_regions": 15,
+      "wall_seconds": 0.14966650027781725,
+      "best_qualified_evidence": 0.9231315222582306,
+      "fixed_window_winner": {
+        "x": 35,
+        "y": 35
+      },
+      "fixed_window_winner_temporal_status": "WATCH",
+      "accepted_winner": {
+        "x": 19,
+        "y": 19
+      }
+    },
+    {
+      "seed": 29,
+      "method": "random",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 24,
+      "qualified_per_1000_backtests": 14.423076923076923,
+      "finalist_rate": 0.1875,
+      "first_qualified": 6,
+      "first_known_robust_region": 6,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 61,
+      "finalist_regions": 13,
+      "wall_seconds": 0.050095001235604286,
+      "best_qualified_evidence": 0.9231315222582306,
+      "fixed_window_winner": {
+        "x": 35,
+        "y": 35
+      },
+      "fixed_window_winner_temporal_status": "WATCH",
+      "accepted_winner": {
+        "x": 19,
+        "y": 19
+      }
+    },
+    {
+      "seed": 29,
+      "method": "current_smart",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 58,
+      "qualified_per_1000_backtests": 34.85576923076923,
+      "finalist_rate": 0.453125,
+      "first_qualified": 6,
+      "first_known_robust_region": 6,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 56,
+      "finalist_regions": 14,
+      "wall_seconds": 0.02401120006106794,
+      "best_qualified_evidence": 0.9309226439602254,
+      "fixed_window_winner": {
+        "x": 20,
+        "y": 20
+      },
+      "fixed_window_winner_temporal_status": "ACCEPT",
+      "accepted_winner": {
+        "x": 20,
+        "y": 20
+      }
+    },
+    {
+      "seed": 29,
+      "method": "smart_mutation_guidance",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 60,
+      "qualified_per_1000_backtests": 36.05769230769231,
+      "finalist_rate": 0.46875,
+      "first_qualified": 6,
+      "first_known_robust_region": 6,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 55,
+      "finalist_regions": 15,
+      "wall_seconds": 0.02325530000962317,
+      "best_qualified_evidence": 0.9309226439602254,
+      "fixed_window_winner": {
+        "x": 20,
+        "y": 20
+      },
+      "fixed_window_winner_temporal_status": "ACCEPT",
+      "accepted_winner": {
+        "x": 20,
+        "y": 20
+      }
+    },
+    {
+      "seed": 47,
+      "method": "random",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 29,
+      "qualified_per_1000_backtests": 17.427884615384617,
+      "finalist_rate": 0.2265625,
+      "first_qualified": 5,
+      "first_known_robust_region": 5,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 56,
+      "finalist_regions": 13,
+      "wall_seconds": 0.05309539916925132,
+      "best_qualified_evidence": 0.8953700704164876,
+      "fixed_window_winner": {
+        "x": 35,
+        "y": 35
+      },
+      "fixed_window_winner_temporal_status": "WATCH",
+      "accepted_winner": {
+        "x": 17,
+        "y": 21
+      }
+    },
+    {
+      "seed": 47,
+      "method": "single_stage",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 57,
+      "qualified_per_1000_backtests": 34.25480769230769,
+      "finalist_rate": 0.4453125,
+      "first_qualified": 5,
+      "first_known_robust_region": 5,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 54,
+      "finalist_regions": 16,
+      "wall_seconds": 0.16341849928721786,
+      "best_qualified_evidence": 0.9117683222586938,
+      "fixed_window_winner": {
+        "x": 35,
+        "y": 35
+      },
+      "fixed_window_winner_temporal_status": "WATCH",
+      "accepted_winner": {
+        "x": 22,
+        "y": 22
+      }
+    },
+    {
+      "seed": 47,
+      "method": "two_stage",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 57,
+      "qualified_per_1000_backtests": 34.25480769230769,
+      "finalist_rate": 0.4453125,
+      "first_qualified": 5,
+      "first_known_robust_region": 5,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 54,
+      "finalist_regions": 16,
+      "wall_seconds": 0.1508897002786398,
+      "best_qualified_evidence": 0.9117683222586938,
+      "fixed_window_winner": {
+        "x": 35,
+        "y": 35
+      },
+      "fixed_window_winner_temporal_status": "WATCH",
+      "accepted_winner": {
+        "x": 22,
+        "y": 22
+      }
+    },
+    {
+      "seed": 47,
+      "method": "current_smart",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 57,
+      "qualified_per_1000_backtests": 34.25480769230769,
+      "finalist_rate": 0.4453125,
+      "first_qualified": 5,
+      "first_known_robust_region": 5,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 51,
+      "finalist_regions": 13,
+      "wall_seconds": 0.02937709982506931,
+      "best_qualified_evidence": 0.9309226439602254,
+      "fixed_window_winner": {
+        "x": 20,
+        "y": 20
+      },
+      "fixed_window_winner_temporal_status": "ACCEPT",
+      "accepted_winner": {
+        "x": 20,
+        "y": 20
+      }
+    },
+    {
+      "seed": 47,
+      "method": "smart_mutation_guidance",
+      "candidate_evaluations": 128,
+      "synthetic_backtests": 1664,
+      "qualified": 58,
+      "qualified_per_1000_backtests": 34.85576923076923,
+      "finalist_rate": 0.453125,
+      "first_qualified": 5,
+      "first_known_robust_region": 5,
+      "canonical_unique_ratio": 1.0,
+      "regions_covered": 56,
+      "finalist_regions": 15,
+      "wall_seconds": 0.02887680009007454,
+      "best_qualified_evidence": 0.9231315222582306,
+      "fixed_window_winner": {
+        "x": 21,
+        "y": 21
+      },
+      "fixed_window_winner_temporal_status": "ACCEPT",
+      "accepted_winner": {
+        "x": 21,
+        "y": 21
+      }
+    }
+  ],
+  "controls": {
+    "stable": {
+      "label": 0.9309226439602254,
+      "eligible": true,
+      "objective_score": 0.9309226439602254,
+      "result": {
+        "total_profit_percent": 10.0
+      },
+      "error": null,
+      "temporal": {
+        "status": "ACCEPT",
+        "windows_evaluated": 12,
+        "expected_windows": 12,
+        "positive_window_count": 12,
+        "positive_window_ratio": 1.0,
+        "qualified_window_count": 12,
+        "qualified_window_ratio": 1.0,
+        "median_return": 10.0,
+        "mean_return": 10.0,
+        "worst_return": 9.5,
+        "median_drawdown": 5.0,
+        "worst_drawdown": 5.0,
+        "median_trade_count": 80.0,
+        "insufficient_trade_windows": 0,
+        "liquidation_windows": 0,
+        "total_liquidations": 0.0,
+        "performance_dispersion": 0.408248290463863,
+        "failed_window_count": 0,
+        "scope": "repeated selection evidence; overlapping windows are not independent"
+      },
+      "known_robust_region": true,
+      "fixed_window_spike": false
+    },
+    "date_spike": {
+      "label": 0.5497680809127968,
+      "eligible": false,
+      "objective_score": 0.5497680809127968,
+      "result": {
+        "total_profit_percent": 450.0
+      },
+      "error": null,
+      "temporal": {
+        "status": "WATCH",
+        "windows_evaluated": 12,
+        "expected_windows": 12,
+        "positive_window_count": 6,
+        "positive_window_ratio": 0.5,
+        "qualified_window_count": 6,
+        "qualified_window_ratio": 0.5,
+        "median_return": 20.0,
+        "mean_return": 25.416666666666668,
+        "worst_return": -45.0,
+        "median_drawdown": 5.0,
+        "worst_drawdown": 5.0,
+        "median_trade_count": 80.0,
+        "insufficient_trade_windows": 0,
+        "liquidation_windows": 0,
+        "total_liquidations": 0.0,
+        "performance_dispersion": 59.00064735991368,
+        "failed_window_count": 0,
+        "scope": "repeated selection evidence; overlapping windows are not independent"
+      },
+      "known_robust_region": false,
+      "fixed_window_spike": true
+    },
+    "negative": {
+      "label": 0.2087060342726701,
+      "eligible": false,
+      "objective_score": 0.2087060342726701,
+      "result": {
+        "total_profit_percent": 0.0
+      },
+      "error": null,
+      "temporal": {
+        "status": "WATCH",
+        "windows_evaluated": 12,
+        "expected_windows": 12,
+        "positive_window_count": 0,
+        "positive_window_ratio": 0.0,
+        "qualified_window_count": 0,
+        "qualified_window_ratio": 0.0,
+        "median_return": -10.0,
+        "mean_return": -10.0,
+        "worst_return": -10.5,
+        "median_drawdown": 5.0,
+        "worst_drawdown": 5.0,
+        "median_trade_count": 80.0,
+        "insufficient_trade_windows": 0,
+        "liquidation_windows": 0,
+        "total_liquidations": 0.0,
+        "performance_dispersion": 0.408248290463863,
+        "failed_window_count": 0,
+        "scope": "repeated selection evidence; overlapping windows are not independent"
+      },
+      "known_robust_region": false,
+      "fixed_window_spike": false
+    }
+  },
+  "exploration_floor_comparison": [
+    {
+      "seed": 11,
+      "exploration_floor": false,
+      "evaluations": 12,
+      "actual_sources": {
+        "quality_acquisition": 2,
+        "uncertainty": 0,
+        "diversity_novelty": 0,
+        "random": 0,
+        "fallback_quality": 10
+      },
+      "canonical_unique": 12,
+      "within_bucket_regions": 3,
+      "qualified": 12
+    },
+    {
+      "seed": 11,
+      "exploration_floor": true,
+      "evaluations": 12,
+      "actual_sources": {
+        "quality_acquisition": 2,
+        "uncertainty": 0,
+        "diversity_novelty": 0,
+        "random": 10,
+        "fallback_quality": 0
+      },
+      "canonical_unique": 12,
+      "within_bucket_regions": 7,
+      "qualified": 12
+    },
+    {
+      "seed": 29,
+      "exploration_floor": false,
+      "evaluations": 12,
+      "actual_sources": {
+        "quality_acquisition": 2,
+        "uncertainty": 0,
+        "diversity_novelty": 0,
+        "random": 0,
+        "fallback_quality": 10
+      },
+      "canonical_unique": 12,
+      "within_bucket_regions": 3,
+      "qualified": 12
+    },
+    {
+      "seed": 29,
+      "exploration_floor": true,
+      "evaluations": 12,
+      "actual_sources": {
+        "quality_acquisition": 2,
+        "uncertainty": 0,
+        "diversity_novelty": 0,
+        "random": 10,
+        "fallback_quality": 0
+      },
+      "canonical_unique": 12,
+      "within_bucket_regions": 8,
+      "qualified": 12
+    },
+    {
+      "seed": 47,
+      "exploration_floor": false,
+      "evaluations": 12,
+      "actual_sources": {
+        "quality_acquisition": 2,
+        "uncertainty": 0,
+        "diversity_novelty": 0,
+        "random": 0,
+        "fallback_quality": 10
+      },
+      "canonical_unique": 12,
+      "within_bucket_regions": 3,
+      "qualified": 12
+    },
+    {
+      "seed": 47,
+      "exploration_floor": true,
+      "evaluations": 12,
+      "actual_sources": {
+        "quality_acquisition": 2,
+        "uncertainty": 0,
+        "diversity_novelty": 0,
+        "random": 10,
+        "fallback_quality": 0
+      },
+      "canonical_unique": 12,
+      "within_bucket_regions": 7,
+      "qualified": 12
+    }
+  ],
+  "limitations": "Synthetic objective and complete per-candidate temporal labels; not a live campaign performance claim."
+}

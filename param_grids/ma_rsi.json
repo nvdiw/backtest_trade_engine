@@ -1,0 +1,20 @@
+{
+  "rsi_trade_monthly_filter_on": [false, true],
+  "rsi_long_open_monthly_profit": [10, 15, 20, 25, 30, 35],
+  "rsi_long_close_monthly_profit": [60, 70, 79, 80, 85, 90],
+  "rsi_short_open_monthly_profit": [55, 60, 65, 70, 75, 80],
+  "rsi_short_close_monthly_profit": [10, 15, 20, 25, 30, 35],
+  "rsi_long_tp_pct": [0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1],
+  "rsi_long_sl_pct": [0.02, 0.03, 0.04, 0.05, 0.06, 0.08],
+  "rsi_short_tp_pct": [0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1],
+  "rsi_short_sl_pct": [0.01, 0.02, 0.03, 0.04, 0.05, 0.06],
+  "rsi_max_open_trades": [1, 2, 3, 4],
+  "rsi_trade_amount_percent": [0.1, 0.2, 0.3, 0.4, 0.5],
+  "rsi_leverage": [1, 2, 3, 4, 5, 6, 8],
+  "rsi_cooldown_filter": [false, true],
+  "rsi_cooldown_bars": [0, 4, 8, 10, 12, 16, 24, 48],
+  "lowest_rsi_last_n_value": [1, 2, 3, 5, 8, 13],
+  "highest_rsi_last_n_value": [1, 2, 3, 5, 8, 13],
+  "rsi_entry_buffer": [2, 4, 6, 8, 10, 12],
+  "rsi_distance_threshold": [4, 6, 8, 10, 12, 15, 20]
+}

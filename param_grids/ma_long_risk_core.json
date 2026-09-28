@@ -1,0 +1,12 @@
+{
+  "long_trade_amount_percent": [0.2, 0.3, 0.4, 0.5, 0.6],
+  "long_leverage": [1, 2, 3, 4, 5, 7, 10],
+  "long_safe_leverage_low": [1, 2, 3, 4],
+  "long_safe_leverage_med": [2, 3, 4, 5, 6],
+  "long_safe_leverage_high": [3, 4, 5, 6, 8],
+  "long_safe_leverage_balance_pct_low": [60, 70, 75, 80],
+  "long_safe_leverage_balance_pct_med": [70, 75, 80, 85],
+  "long_safe_leverage_balance_pct_high": [80, 85, 90, 95],
+  "long_max_open_trades": [1, 2, 3, 4],
+  "long_cooldown_after_big_pnl": [0, 4, 8, 12, 24, 48, 96]
+}

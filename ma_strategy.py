@@ -22,15 +22,10 @@ from ma_strategy_config import (
     normalize_ma_strategy_tune,
     directional_config,
     DIRECTIONAL_FIELDS,
-    FULL_PARAM_GRID, FOCUSED_PARAM_GRID, PARAMETER_PROFILES, param_grid,
+    CANONICAL_PARAMETER_DOMAINS, OPTIMIZER_PROFILE_SOURCES, validate_parameter_grid,
+    OPTIMIZER_PARAMETER_GROUPS, is_valid_shared_candidate, canonicalize_shared_candidate,
     STAGED_AUTO_PHASES,
 )
-
-OPTIMIZER_PARAMETER_GROUPS = {
-    'moving_averages': tuple(key for key in FULL_PARAM_GRID if key.startswith(('ema_', 'ma_'))),
-    'atr_adx': tuple(key for key in FULL_PARAM_GRID if 'atr' in key or 'adx' in key),
-    **{name: tuple(PARAMETER_PROFILES[profile]) for name, profile in STAGED_AUTO_PHASES},
-}
 
 DEFAULT_BEST_PARAMS_PATH = output_path("ma_strategy:ma_strategy", "optimize") / "best_params.json"
 TIMEFRAME = "auto"
@@ -220,6 +215,8 @@ def _side_cross_events(arrays, prices, lookback):
 
 def is_valid_candidate(params):
     """Reject invalid side-specific periods and leverage tiers before evaluation."""
+    if not is_valid_shared_candidate(params):
+        return False
     for side in ('long', 'short'):
         for names in (('ema_16_period', 'ma_50_period', 'ma_100_period', 'ma_200_period'),
                       ('safe_leverage_low', 'safe_leverage_med', 'safe_leverage_high', 'leverage')):
@@ -236,7 +233,7 @@ def is_valid_candidate(params):
 
 def canonicalize_candidate(params, baseline):
     """Collapse inactive side parameters without altering the executed strategy."""
-    candidate = dict(params)
+    candidate = canonicalize_shared_candidate(params, baseline)
     for side in ('long', 'short'):
         prefix = side + '_'
         for key in candidate:
@@ -1564,3 +1561,11 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# Legacy imports delegate to lazy, detached config views.
+def __getattr__(name):
+    if name in {"FULL_PARAM_GRID", "FOCUSED_PARAM_GRID", "LEGACY_FOCUSED_PARAM_GRID", "PARAMETER_PROFILES", "PHASE_A_GRID", "param_grid"}:
+        import ma_strategy_config as config
+        return getattr(config, name)
+    raise AttributeError(name)

@@ -1,11 +1,11 @@
-"""Additive MA search-space upgrades without rewriting historical results."""
+"""Legacy explicit directional preparation using the current authoritative profile."""
 import hashlib
 import json
 from pathlib import Path
 
 
 def upgraded_grid(state, source, adapter, grid_source_override=None):
-    """Expand advertised built-in keys/ranges; keep custom grids and fixed values."""
+    """Resolve the current profile for explicit preparation, never for resume."""
     from directional_focus import materialize_ma
     config = state['config']
     tune = config.get('base_tune') or {}
@@ -31,22 +31,13 @@ def upgraded_grid(state, source, adapter, grid_source_override=None):
     if managed:
         profiles = adapter.discovered_profiles()
     else:
-        # A missing old grid must not make an otherwise valid checkpoint unusable.
-        if not grid_source or not Path(grid_source).is_file():
-            return saved, False
         from strategy_adapter import load_grid_source
-        profiles = load_grid_source(grid_source)
-    current = profiles.get(profile)
-    if current is None:
-        return saved, managed
-    current, _ = materialize_ma(current, tune)
-    merged = dict(saved)
-    for key, values in current.items():
-        if key not in merged:
-            merged[key] = list(values)
-        elif len(merged[key]) > 1 or not managed:
-            merged[key] = [*merged[key], *(v for v in values if v not in merged[key])]
-    return merged, managed
+        profiles = load_grid_source(grid_source, strategy_adapter=adapter)
+    if profile not in profiles:
+        raise ValueError(f'Unknown profile {profile!r}; available profiles: {", ".join(profiles)}')
+    current, _ = materialize_ma(profiles[profile], tune)
+    # Explicit evolution selects the current profile; old domains never union in.
+    return current, managed
 
 
 def grid_signature(grid):

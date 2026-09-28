@@ -60,7 +60,7 @@ class ResearchProtocolTests(unittest.TestCase):
             seeds = _load_research_seed_candidates(
                 path, {"x": [1, 3]}, {}, resolve_strategy("ma")
             )
-        self.assertEqual(seeds, [{"x": 2.5}, {"x": 3}])
+        self.assertEqual(seeds, [{"x": 3}])  # Projected parents obey the active discrete profile.
 
     def test_cycle_snapshot_exports_individual_top_params(self):
         hall = [{

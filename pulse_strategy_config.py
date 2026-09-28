@@ -173,7 +173,7 @@ ENHANCEMENT_KEYS += ('min_close_location', 'min_body_ratio', 'max_breakout_dista
 ENHANCEMENT_KEYS += ('entry_confirmation_bars', 'trend_exit_confirm_bars', 'loss_cooldown_bars', 'min_reward_cost_ratio')
 ENHANCEMENT_KEYS += ('entry_retest_bars', 'retest_tolerance_atr', 'retest_failure_atr')
 # Search only trading decisions. Capital, costs and exchange constraints live above.
-SHARED_PARAM_GRID = {
+_SHARED_PARAMETER_DOMAINS = {
     'entry_retest_bars': [0, 3, 6, 12],
     'retest_tolerance_atr': [0.1, 0.25, 0.5],
     'retest_failure_atr': [0.25, 0.5, 1.],
@@ -239,7 +239,7 @@ _PROFILE_DOMAIN_EXTENSIONS = {
 }
 CANONICAL_PARAMETER_DOMAINS = {
     key: list(dict.fromkeys([*values, *_PROFILE_DOMAIN_EXTENSIONS.get(key, ())]))
-    for key, values in SHARED_PARAM_GRID.items()
+    for key, values in _SHARED_PARAMETER_DOMAINS.items()
 }
 CANONICAL_PARAMETER_DOMAINS.update({
     f'{side}_{key}': list(values)
@@ -251,66 +251,39 @@ CANONICAL_PARAMETER_DOMAINS.update(
     signal_ema_period=[30, 50, 80], max_hold_minutes=[60, 120, 180])
 
 
-def _load_parameter_profile(filename):
-    from strategy_adapter import normalize_grid, validate_profile_domains
-    path = Path(__file__).parent / 'param_grids' / filename
-    grid = normalize_grid(json.loads(path.read_text(encoding='utf-8')))
-    validate_profile_domains(grid, CANONICAL_PARAMETER_DOMAINS, profile_name=path.stem)
-    return grid
 
+# Search ranges live only in these JSON sources. Paths are independent of cwd.
+OPTIMIZER_PROFILE_SOURCES = {
+    'entries': Path(__file__).parent / 'param_grids/pulse_entries.json',
+    'mtf_breakout': Path(__file__).parent / 'param_grids/pulse_mtf_breakout.json',
+    'intraday': Path(__file__).parent / 'param_grids/pulse_intraday.json',
+    'quality': {'default': Path(__file__).parent / 'param_grids/pulse_quality_1m.json', '1m': Path(__file__).parent / 'param_grids/pulse_quality_1m.json', '15m': Path(__file__).parent / 'param_grids/pulse_quality_15m.json'},
+    'focused': Path(__file__).parent / 'param_grids/pulse_focused.json',
+    'full': Path(__file__).parent / 'param_grids/pulse_full.json',
+    'signal': Path(__file__).parent / 'param_grids/pulse_focused.json',
+    'filters': Path(__file__).parent / 'param_grids/pulse_filters.json',
+    'exits': Path(__file__).parent / 'param_grids/pulse_exits.json',
+    'sizing': Path(__file__).parent / 'param_grids/pulse_sizing.json',
+    'directional': Path(__file__).parent / 'param_grids/pulse_full.json',
+    'sizing_low': Path(__file__).parent / 'param_grids/pulse_sizing_low.json',
+}
+from parameter_profiles import ProfileViews
+PARAMETER_PROFILES = ProfileViews(OPTIMIZER_PROFILE_SOURCES)
 
-# Same file-based focused workflow as MA; independent from the full grid.
-FOCUSED_PARAM_GRID = _load_parameter_profile('pulse_focused.json')
-PHASE_A_GRID = {key: list(SHARED_PARAM_GRID[key]) for key in SIGNAL_KEYS}
-PHASE_A_GRID['breakout_lookback_bars'] = [15, 20, 30, 45, 60, 90, 120]
-FULL_PARAM_GRID = {f'{side}_{key}': list(values)
-                   for side in ('long', 'short') for key, values in SHARED_PARAM_GRID.items()}
-FULL_PARAM_GRID.update(enable_long=[True], enable_short=[True])
-PARAMETER_PROFILES = {
-    'entries': _load_parameter_profile('pulse_entries.json'),
-    'mtf_breakout': _load_parameter_profile('pulse_mtf_breakout.json'),
-    'intraday': _load_parameter_profile('pulse_intraday.json'),
-    'quality': _load_parameter_profile('pulse_quality_1m.json'),
-    'focused': FOCUSED_PARAM_GRID,
-    'full': FULL_PARAM_GRID,
-    'signal': PHASE_A_GRID,
-    'filters': {k: SHARED_PARAM_GRID[k] for k in (*ENHANCEMENT_KEYS[:6], 'max_entry_gap_atr', 'entry_score_min', 'max_atr_expansion', 'min_close_location', 'min_body_ratio', 'max_breakout_distance_atr')},
-    'exits': {k: SHARED_PARAM_GRID[k] for k in ('max_hold_bars', *ENHANCEMENT_KEYS[6:9], 'failed_breakout_bars', 'breakeven_activation_r', 'stagnation_exit_bars', 'stagnation_min_progress_r', 'take_profit_r', 'profit_protect_activation_r', 'profit_giveback_r')},
-    'sizing': {k: SHARED_PARAM_GRID[k] for k in SIZING_KEYS},
-    'directional': {f'{side}_{key}': list(values)
-                    for side in ('long', 'short')
-                    for key, values in SHARED_PARAM_GRID.items() if key in (*SIGNAL_KEYS, *ENHANCEMENT_KEYS, *SIZING_KEYS)}
-                   | {'enable_long': [True], 'enable_short': [True]},
-}
-param_grid = FULL_PARAM_GRID
-OPTIMIZER_DEFAULTS = {
-    'profile': 'quality', 'auto_tests': 256, 'auto_validation_top': 64,
-    'auto_stress_top': 32, 'auto_walk_forward_top': 16, 'auto_walk_forward_folds': 3,
-    'auto_final_top': 16, 'auto_hall_size': 100, 'auto_advanced_min_candidates': 32,
-    'auto_cycles': 4, 'snapshot_cycles': 4, 'snapshot_top': 8,
-    'auto_halving_rungs': 0, 'auto_learning_target': 'profit-evidence',
-    'auto_trade_count_policy': 'duration', 'min_trades': 30, 'max_drawdown': 25,
-}
-for _profile, _keys in {'filters': ('min_reward_cost_ratio',), 'exits': ('trend_exit_confirm_bars', 'loss_cooldown_bars')}.items():
-    PARAMETER_PROFILES[_profile].update({key: SHARED_PARAM_GRID[key] for key in _keys})
-STAGED_PHASES = (('signal','signal'), ('filters','filters'), ('exits','exits'), ('sizing','sizing'))
-# Independent side fields prevent a frozen directional incumbent from masking
-# shared parameter changes in subsequent staged phases.
-for _name, _profile in STAGED_PHASES:
-    PARAMETER_PROFILES[_profile] = {
-        f'{side}_{key}': list(values)
-        for side in ('long', 'short') for key, values in PARAMETER_PROFILES[_profile].items()
-    }
-OPTIMIZER_PARAMETER_GROUPS = {name: tuple(PARAMETER_PROFILES[profile]) for name, profile in STAGED_PHASES}
-OPTIMIZER_PARAMETER_GROUPS['signal'] += tuple(f'{side}_{key}' for side in ('long', 'short') for key in ('entry_confirmation_bars', 'entry_retest_bars', 'retest_tolerance_atr', 'retest_failure_atr'))
-OPTIMIZER_MUTATION_BUNDLES = tuple(tuple(f'{side}_{key}' for key in SIZING_KEYS)
-                                 for side in ('long', 'short'))
-PARAMETER_PROFILES['sizing_low'] = {
-    f'{side}_{key}': values for side in ('long', 'short')
-    for key, values in dict(leverage=[1., 2., 3.], trade_amount_percent=[.1, .2, .5],
-                            risk_per_trade=[.001, .0025, .005], max_gross_exposure=[1., 2., 3.]).items()}
-EXECUTION_SCENARIOS = {'base': {}, 'adverse': {'fee_rate': .0007, 'slippage_rate': .0002},
-                       'severe': {'fee_rate': .001, 'slippage_rate': .0005}}
+# Compatibility only: each access returns a detached JSON view.
+def __getattr__(name):
+    aliases = {'FULL_PARAM_GRID': 'full', 'FOCUSED_PARAM_GRID': 'focused', 'param_grid': 'full'}
+    if name in aliases:
+        return PARAMETER_PROFILES[aliases[name]]
+    if name == 'PHASE_A_GRID':
+        return {key: values for key, values in ((k.removeprefix('long_'), v) for k, v in PARAMETER_PROFILES['signal'].items() if k.startswith('long_'))}
+    raise AttributeError(name)
+
+OPTIMIZER_DEFAULTS = {'profile': 'quality', 'auto_tests': 256, 'auto_validation_top': 64, 'auto_stress_top': 32, 'auto_walk_forward_top': 16, 'auto_walk_forward_folds': 3, 'auto_final_top': 16, 'auto_hall_size': 100, 'auto_advanced_min_candidates': 32, 'auto_cycles': 4, 'snapshot_cycles': 4, 'snapshot_top': 8, 'auto_halving_rungs': 0, 'auto_learning_target': 'profit-evidence', 'auto_trade_count_policy': 'duration', 'min_trades': 30, 'max_drawdown': 25}
+STAGED_PHASES = (('signal', 'signal'), ('filters', 'filters'), ('exits', 'exits'), ('sizing', 'sizing'))
+OPTIMIZER_PARAMETER_GROUPS = {'signal': ('long_breakout_lookback_bars', 'long_stop_atr_mult', 'long_max_hold_bars', 'short_breakout_lookback_bars', 'short_stop_atr_mult', 'short_max_hold_bars', 'long_entry_confirmation_bars', 'long_entry_retest_bars', 'long_retest_tolerance_atr', 'long_retest_failure_atr', 'short_entry_confirmation_bars', 'short_entry_retest_bars', 'short_retest_tolerance_atr', 'short_retest_failure_atr'), 'filters': ('long_breakout_buffer_atr', 'long_trend_ma_bars', 'long_min_efficiency_ratio', 'long_min_volume_ratio', 'long_min_atr_cost_ratio', 'long_max_signal_range_atr', 'long_max_entry_gap_atr', 'long_entry_score_min', 'long_max_atr_expansion', 'long_min_close_location', 'long_min_body_ratio', 'long_max_breakout_distance_atr', 'long_min_reward_cost_ratio', 'short_breakout_buffer_atr', 'short_trend_ma_bars', 'short_min_efficiency_ratio', 'short_min_volume_ratio', 'short_min_atr_cost_ratio', 'short_max_signal_range_atr', 'short_max_entry_gap_atr', 'short_entry_score_min', 'short_max_atr_expansion', 'short_min_close_location', 'short_min_body_ratio', 'short_max_breakout_distance_atr', 'short_min_reward_cost_ratio'), 'exits': ('long_max_hold_bars', 'long_trailing_stop_atr_mult', 'long_trailing_activation_r', 'long_cooldown_bars', 'long_failed_breakout_bars', 'long_breakeven_activation_r', 'long_stagnation_exit_bars', 'long_stagnation_min_progress_r', 'long_take_profit_r', 'long_profit_protect_activation_r', 'long_profit_giveback_r', 'long_trend_exit_confirm_bars', 'long_loss_cooldown_bars', 'short_max_hold_bars', 'short_trailing_stop_atr_mult', 'short_trailing_activation_r', 'short_cooldown_bars', 'short_failed_breakout_bars', 'short_breakeven_activation_r', 'short_stagnation_exit_bars', 'short_stagnation_min_progress_r', 'short_take_profit_r', 'short_profit_protect_activation_r', 'short_profit_giveback_r', 'short_trend_exit_confirm_bars', 'short_loss_cooldown_bars'), 'sizing': ('long_risk_per_trade', 'long_max_gross_exposure', 'long_leverage', 'long_trade_amount_percent', 'short_risk_per_trade', 'short_max_gross_exposure', 'short_leverage', 'short_trade_amount_percent')}
+OPTIMIZER_MUTATION_BUNDLES = (('long_risk_per_trade', 'long_max_gross_exposure', 'long_leverage', 'long_trade_amount_percent'), ('short_risk_per_trade', 'short_max_gross_exposure', 'short_leverage', 'short_trade_amount_percent'))
+EXECUTION_SCENARIOS = {'base': {}, 'adverse': {'fee_rate': 0.0007, 'slippage_rate': 0.0002}, 'severe': {'fee_rate': 0.001, 'slippage_rate': 0.0005}}
 
 def side_value(cfg, side, key):
     value = getattr(cfg, f'{side}_{key}')
@@ -467,19 +440,8 @@ def search_parameter_bounds(key):
 
 
 def optimizer_parameter_profiles(timeframe='1m'):
-    """Timeframe-specific search through optimize.py; never mutate shared profiles."""
-    profiles = {name: {key: list(values) for key, values in grid.items()}
-                for name, grid in PARAMETER_PROFILES.items()}
-    if timeframe == '15m':
-        settings = dict(breakout_lookback_bars=[3, 5, 10, 20, 30, 60],
-                        max_hold_bars=[4, 8, 16, 32], trend_ma_bars=[0, 16, 32, 64],
-                        cooldown_bars=[0, 1, 2, 4])
-        for side in ('long', 'short'):
-            for key, values in settings.items():
-                profiles['quality'][f'{side}_{key}'] = values
-    for name, grid in profiles.items():
-        try:
-            validate_parameter_grid(grid)
-        except ValueError as exc:
-            raise ValueError(f'Parameter profile {name!r}: {exc}') from exc
-    return profiles
+    """Compatibility accessor; the adapter uses the manifest directly."""
+    return dict(ProfileViews(OPTIMIZER_PROFILE_SOURCES, timeframe))
+
+# Compatibility domain view (not an optimizer search profile).
+SHARED_PARAM_GRID = _SHARED_PARAMETER_DOMAINS

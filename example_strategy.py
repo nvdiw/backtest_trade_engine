@@ -10,12 +10,11 @@ from strategy_contract import HOLD, StrategyContext, StrategyDecision
 from strategy_workspace import output_session
 from example_strategy_config import (
     ExampleStrategyConfig, build_strategy_config, load_strategy_tune,
-    is_valid_candidate, PARAMETER_PROFILES, FULL_PARAM_GRID, STAGED_PHASES,
+    is_valid_candidate, CANONICAL_PARAMETER_DOMAINS, OPTIMIZER_PROFILE_SOURCES, STAGED_PHASES,
 )
 
 DATA_FILE = Path(__file__).resolve().parent / 'data_candle' / 'btc_1m_data_2025_to_2026.csv'
 TIMEFRAME = '1m'
-param_grid = FULL_PARAM_GRID
 
 
 class ExampleStrategy:
@@ -79,3 +78,11 @@ def example_strategy(tune=None, start=0, end='latest', **options):
 
 if __name__ == '__main__':
     print(example_strategy())
+
+
+# Legacy imports delegate to lazy, detached config views.
+def __getattr__(name):
+    if name in {"FULL_PARAM_GRID", "FOCUSED_PARAM_GRID", "LEGACY_FOCUSED_PARAM_GRID", "PARAMETER_PROFILES", "PHASE_A_GRID", "param_grid"}:
+        import example_strategy_config as config
+        return getattr(config, name)
+    raise AttributeError(name)

@@ -28,28 +28,10 @@ def _nearest_value(values, target):
 
 def is_valid_candidate(candidate, strategy_adapter=None):
     """Reject combinations that violate basic parameter relationships."""
-    if strategy_adapter is not None and not strategy_adapter.validate_candidate(candidate):
-        return False
-    ma_periods = [
-        candidate.get("ema_16_period"), candidate.get("ma_50_period"),
-        candidate.get("ma_100_period"), candidate.get("ma_200_period"),
-    ]
-    if all(value is not None for value in ma_periods) and ma_periods != sorted(ma_periods):
-        return False
-    leverage_tiers = [
-        candidate.get("safe_leverage_low"), candidate.get("safe_leverage_med"),
-        candidate.get("safe_leverage_high"), candidate.get("leverage"),
-    ]
-    if all(value is not None for value in leverage_tiers) and leverage_tiers != sorted(leverage_tiers):
-        return False
-    balance_tiers = [
-        candidate.get("safe_leverage_balance_pct_low"),
-        candidate.get("safe_leverage_balance_pct_med"),
-        candidate.get("safe_leverage_balance_pct_high"),
-    ]
-    if all(value is not None for value in balance_tiers) and balance_tiers != sorted(balance_tiers):
-        return False
-    return True
+    if strategy_adapter is not None:
+        return strategy_adapter.validate_candidate(candidate)
+    from ma_strategy_config import is_valid_shared_candidate
+    return is_valid_shared_candidate(candidate)
 
 class SmartCandidateGenerator:
     """Reproducible adaptive search over discrete or locally refined values."""
@@ -71,7 +53,9 @@ class SmartCandidateGenerator:
         self.keys = tuple(self.grid)
         self.mutable_keys = tuple(key for key, values in self.grid.items() if len(values) > 1)
         self.random = random.Random(seed)
-        self.continuous_refinement = bool(continuous_refinement)
+        self.strict_profile = strategy_adapter is not None
+        # Registered JSON arrays enumerate the search space, including gaps.
+        self.continuous_refinement = bool(continuous_refinement) and not self.strict_profile
         self.refinement_round = max(1, int(refinement_round))
         self.strategy_adapter = strategy_adapter
         supplied_importance = parameter_importance or {}
@@ -84,6 +68,9 @@ class SmartCandidateGenerator:
             key: dict(supplied_guidance.get(key, {})) for key in self.mutable_keys
         }
         self.seen = set()
+        self.generation_stats = dict(proposed=0, canonical_unique=0, previously_seen=0,
+                                     invalid=0, canonicalized=0, sources={})
+        self.generation_sources = {}
         self.local_queue = []
         self.local_queued = set()
         self.baseline_attempted = False
@@ -123,58 +110,44 @@ class SmartCandidateGenerator:
     def _signature(self, candidate):
         return tuple(candidate[key] for key in self.keys)
 
+    def _accept_generated(self, candidate, source):
+        stats = self.generation_stats
+        stats['proposed'] += 1
+        entry = stats['sources'].setdefault(source, dict(proposed=0, canonical_unique=0))
+        entry['proposed'] += 1
+        canonical = self._canonicalize(candidate)
+        stats['canonicalized'] += canonical != candidate
+        signature = self._signature(canonical)
+        if signature in self.seen:
+            stats['previously_seen'] += 1
+            return None
+        if not is_valid_candidate(canonical, self.strategy_adapter):
+            stats['invalid'] += 1
+            return None
+        self.seen.add(signature)
+        self.generation_sources[signature] = source
+        stats['canonical_unique'] += 1
+        entry['canonical_unique'] += 1
+        return canonical
+
     def _canonicalize(self, candidate):
         """Collapse inactive conditional parameters to avoid duplicate backtests."""
         candidate = dict(candidate)
-        if candidate.get("scale_in_enabled") is False:
-            for key in self.keys:
-                if key.startswith(("scale_entry_", "profit_scale_entry_")):
-                    candidate[key] = self.baseline[key]
-        else:
-            if candidate.get("scale_entry_on_profit_enabled") is False:
-                for key in ("scale_entry_profit_trigger_pct",):
-                    if key in candidate:
-                        candidate[key] = self.baseline[key]
-            if candidate.get("scale_entry_on_loss_enabled") is False:
-                for key in ("scale_entry_loss_trigger_pct",):
-                    if key in candidate:
-                        candidate[key] = self.baseline[key]
-            if candidate.get("profit_scale_entry_filter_enabled") is False:
-                for key in (
-                    "profit_scale_entry_min_score",
-                    "profit_scale_entry_atr_ratio_min",
-                ):
-                    if key in candidate:
-                        candidate[key] = self.baseline[key]
-        if candidate.get("rsi_trade_monthly_filter_on") is False:
-            for key in self.keys:
-                if (
-                    key.startswith(("rsi_", "lowest_rsi_", "highest_rsi_"))
-                    and key != "rsi_trade_monthly_filter_on"
-                ):
-                    candidate[key] = self.baseline[key]
-        elif candidate.get("rsi_cooldown_filter") is False:
-            if "rsi_cooldown_bars" in candidate:
-                candidate["rsi_cooldown_bars"] = self.baseline["rsi_cooldown_bars"]
-        inactive_filter_settings = (
-            ("adx_filter", ("entry_adx_threshold", "entry_score_adx")),
-            ("atr_filter", ("entry_atr_threshold",)),
-            ("volume_filter", ("volume_spike_multiplier", "entry_score_volume")),
-            (
-                "consecutive_losses_month_stop_filter",
-                ("consecutive_losses_stop_until_month",),
-            ),
-        )
-        for switch, dependent_keys in inactive_filter_settings:
-            if candidate.get(switch) is False:
-                for key in dependent_keys:
-                    if key in candidate:
-                        candidate[key] = self.baseline[key]
         if self.strategy_adapter is not None:
             candidate = self.strategy_adapter.canonicalize_candidate(
                 candidate, self.baseline
             )
-        return candidate
+        else:
+            from ma_strategy_config import canonicalize_shared_candidate
+            candidate = canonicalize_shared_candidate(candidate, self.baseline)
+        return self.project(candidate)
+
+    def project(self, candidate):
+        """Project proposal parents, never historical scores, onto this space."""
+        return {key: (_nearest_value(values, candidate.get(key, self.baseline[key]))
+                      if self.strict_profile or len(values) == 1
+                      else candidate.get(key, self.baseline[key]))
+                for key, values in self.grid.items()}
 
     def _random_candidate(self):
         candidate = {key: self.random.choice(values) for key, values in self.grid.items()}
@@ -320,9 +293,9 @@ class SmartCandidateGenerator:
         # Occasionally cross two good candidates, then mutate. Mutation becomes
         # narrower as the budget is consumed (exploration -> exploitation).
         parent = self._elite_choice(elites)
-        candidate = {key: parent["params"][key] for key in self.keys}
+        candidate = self.project(parent['params'])
         if len(elites) > 1 and self.random.random() < crossover_probability:
-            other = self._elite_choice(elites)["params"]
+            other = self.project(self._elite_choice(elites)['params'])
             side_choices = {side: self.random.random() < 0.5 for side in ('long', 'short')}
             for key in self.mutable_keys:
                 # Preserve a parent's complete directional setup rather than
@@ -353,7 +326,7 @@ class SmartCandidateGenerator:
     def _queue_elite_neighbors(self, elites):
         """Queue deterministic one-step neighbors around the current elites."""
         for elite in elites:
-            parent = {key: elite["params"][key] for key in self.keys}
+            parent = self.project(elite['params'])
             ordered_keys = sorted(
                 self.mutable_keys,
                 key=lambda key: self.parameter_importance.get(key, 1.0),
@@ -383,22 +356,22 @@ class SmartCandidateGenerator:
         while len(candidates) < count and attempts < max_attempts:
             attempts += 1
             if not self.baseline_attempted:
+                source = 'baseline'
                 candidate = dict(self.baseline)
                 self.baseline_attempted = True
             elif self.local_queue and self.random.random() < (0.35 + 0.50 * progress):
+                source = 'neighbor'
                 candidate = self.local_queue.pop(0)
                 self.local_queued.discard(self._signature(candidate))
             elif elites and self.random.random() >= max(0.12, 0.40 * (1.0 - progress)):
+                source = 'mutation'
                 candidate = self._guided_candidate(elites, progress=progress)
             else:
+                source = 'random'
                 candidate = self._random_candidate()
-            candidate = self._canonicalize(candidate)
-            signature = self._signature(candidate)
-            if signature in self.seen or not is_valid_candidate(
-                candidate, self.strategy_adapter
-            ):
+            candidate = self._accept_generated(candidate, source)
+            if candidate is None:
                 continue
-            self.seen.add(signature)
             candidates.append(candidate)
             if progress_label and (
                 len(candidates) == count
@@ -419,25 +392,26 @@ class SmartCandidateGenerator:
             attempts += 1
             roll = self.random.random()
             if roll < 0.25:
+                source = 'random'
                 candidate = self._random_candidate()
             elif roll < 0.40:
+                source = 'crossover'
                 candidate = self._crossover_candidate(elites, progress=0.85)
             elif roll < 0.65:
+                source = 'wide_mutation'
                 candidate = self._guided_candidate(elites, wide=True)
             elif self.local_queue and self.random.random() < 0.50:
+                source = 'neighbor'
                 candidate = self.local_queue.pop(0)
                 self.local_queued.discard(self._signature(candidate))
             else:
+                source = 'mutation'
                 candidate = self._guided_candidate(
                     elites, progress=0.85, crossover_probability=0.0
                 )
-            candidate = self._canonicalize(candidate)
-            signature = self._signature(candidate)
-            if signature in self.seen or not is_valid_candidate(
-                candidate, self.strategy_adapter
-            ):
+            candidate = self._accept_generated(candidate, source)
+            if candidate is None:
                 continue
-            self.seen.add(signature)
             candidates.append(candidate)
             if progress_label and (
                 len(candidates) == count

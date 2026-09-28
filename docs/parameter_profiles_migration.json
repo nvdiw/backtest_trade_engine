@@ -1,0 +1,296 @@
+[
+  {
+    "strategy": "ma",
+    "profile": "focused",
+    "source": "param_grids\\ma_focused.json",
+    "fingerprint": "f9c7a1e012a2908312b39c55b6a33d082e8de3345ab8614e47db2e8897d77d0a",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "focused_legacy",
+    "source": "param_grids\\ma_focused_legacy.json",
+    "fingerprint": "7124d5a1d3827c0bf177ee5f8dfc886ca53cb0385463d3fdd1e7a76703458775",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "signal",
+    "source": "param_grids\\ma_signal.json",
+    "fingerprint": "5b3c1f26e77c87899525d8477e62143879adee1805f461c1728a1aa7ab1b8fae",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "exit",
+    "source": "param_grids\\ma_exit.json",
+    "fingerprint": "e23bc6d59c46f32da06479267e721f2c1e4e6a488314393074c76fffce29db92",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "risk",
+    "source": "param_grids\\ma_risk.json",
+    "fingerprint": "5d3846d208f2ee18c39b15a6c3178737be1cab638f9d8deb54f4268ebf31a48e",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "risk_core",
+    "source": "param_grids\\ma_risk_core.json",
+    "fingerprint": "fc775cebbe9807c1f7ed2514254e82069809e0140d6df1e5d18b99f64c7e52eb",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "rsi",
+    "source": "param_grids\\ma_rsi.json",
+    "fingerprint": "6db5c5db945dc5c66f73f285ff6ac6aaef85f5a405248f85f7c2902cdb5bcdeb",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "scale",
+    "source": "param_grids\\ma_scale.json",
+    "fingerprint": "bf66bc1290508b933d9def6287138eda3ed93be6775ce88789ff908cf5b55df9",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "full",
+    "source": "param_grids\\ma_full.json",
+    "fingerprint": "36b21e91dfe4a99bab2e523adbd03dfa9380c14515b213f41acdc8ee08232b63",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "long_focused",
+    "source": "param_grids\\ma_long_focused.json",
+    "fingerprint": "dab926e12fa6c42df99b316b75a975b4d0a317f9c7956566d1a73f1e51e8d13f",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "long_signal",
+    "source": "param_grids\\ma_long_signal.json",
+    "fingerprint": "261fff02d27633e9bf68552ccd1134b1bfc6b0d5957b27a21ac7160408a0de87",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "long_exit",
+    "source": "param_grids\\ma_long_exit.json",
+    "fingerprint": "889d26776574026684eed14879b82cd77ff45702d7cee3fce06ddfc607f6d60d",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "long_risk_core",
+    "source": "param_grids\\ma_long_risk_core.json",
+    "fingerprint": "e18f927b969d149377e45520c808e50279c5d452141da7766f8665929a4a5ec9",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "long_rsi",
+    "source": "param_grids\\ma_long_rsi.json",
+    "fingerprint": "31f6978d3468dad5a20aa2bcb6ec6cc70fb60d9ee61ead89cdc4eadb0aeda78a",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "long_scale",
+    "source": "param_grids\\ma_long_scale.json",
+    "fingerprint": "1de1f8f3536a27b3cf72a312b37627fd56918ca0e1d003a0056e4b5aa62f30a8",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "long_full",
+    "source": "param_grids\\ma_long_full.json",
+    "fingerprint": "cabfaab32b05ac146c0dcf34767ac7be0e36fb5e7fd2d363b457c3db5244d933",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "long",
+    "source": "param_grids\\ma_long_full.json",
+    "fingerprint": "cabfaab32b05ac146c0dcf34767ac7be0e36fb5e7fd2d363b457c3db5244d933",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "short_focused",
+    "source": "param_grids\\ma_short_focused.json",
+    "fingerprint": "7241a86907fa0fb8648c19cce5c04b188cc5256ab83cdb2cfd5107ba66e46d8e",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "short_signal",
+    "source": "param_grids\\ma_short_signal.json",
+    "fingerprint": "10af11b6efba22a63fde8f15e50320db129238edeeddab3de1b21695048abca7",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "short_exit",
+    "source": "param_grids\\ma_short_exit.json",
+    "fingerprint": "c398c129a19f5020fa0850670515d3bd61f7e4271c48267a8af68fe52899e4cc",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "short_risk_core",
+    "source": "param_grids\\ma_short_risk_core.json",
+    "fingerprint": "f8ce5133bd20b2d4fc051f98d400b06c56264fe86ed4b457446ac5fcebe84379",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "short_rsi",
+    "source": "param_grids\\ma_short_rsi.json",
+    "fingerprint": "1c2203066e25c841502097ac13fa8c5d1faa3cd0f876ae7cd39ab1798500d6df",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "short_scale",
+    "source": "param_grids\\ma_short_scale.json",
+    "fingerprint": "e54f8076bc7918a0a9d6a785496110fb3109cbf8f066e10dbb3c21114bceb402",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "short_full",
+    "source": "param_grids\\ma_short_full.json",
+    "fingerprint": "cfd00423ce49781655d8f5e9a6cba9fb51bb4e2f8199d49e3718ab0bab438f7a",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "short",
+    "source": "param_grids\\ma_short_full.json",
+    "fingerprint": "cfd00423ce49781655d8f5e9a6cba9fb51bb4e2f8199d49e3718ab0bab438f7a",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "portfolio",
+    "source": "param_grids\\ma_portfolio.json",
+    "fingerprint": "5e475359965e7b39965571fd7dcd8678c0d71a2d75e93ded9925ae0ec1a4931e",
+    "preserved": true
+  },
+  {
+    "strategy": "ma",
+    "profile": "directional",
+    "source": "param_grids\\ma_directional.json",
+    "fingerprint": "9a1c1d8d1ca551e2a8c5ba8e8bbad096b0913593d71e67e96aa1f85e07e8cf50",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "entries",
+    "source": "param_grids\\pulse_entries.json",
+    "fingerprint": "357abd1b1a114af694d5ba9f89eb96dfb901a057327c07c544d72b00c344c54e",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "mtf_breakout",
+    "source": "param_grids\\pulse_mtf_breakout.json",
+    "fingerprint": "9966a2af210a2d90b1cac4120f3b66d61bf127c1d0c5ba8869f80c0cb50e616f",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "intraday",
+    "source": "param_grids\\pulse_intraday.json",
+    "fingerprint": "2af633966783898e2bcdb79e3921f7dd00ab032c31ba07423bb85413088df9ce",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "quality",
+    "source": "param_grids\\pulse_quality_1m.json",
+    "fingerprint": "642a015bd4abeef0c2fe956462ce0b0e282cca8b3475c75c76e3ac19913d51df",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "focused",
+    "source": "param_grids\\pulse_focused.json",
+    "fingerprint": "9842db7023a7ff2c1082fab6b3eb702f93bb37678a12dfbd3e320cd86e1d3d95",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "full",
+    "source": "param_grids\\pulse_full.json",
+    "fingerprint": "bdf1ecd895b2c8eda23864248fb8397d15369265f106b7df769fc28cc552aaa9",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "signal",
+    "source": "param_grids\\pulse_focused.json",
+    "fingerprint": "9842db7023a7ff2c1082fab6b3eb702f93bb37678a12dfbd3e320cd86e1d3d95",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "filters",
+    "source": "param_grids\\pulse_filters.json",
+    "fingerprint": "c2e24cbce54c2630fb3b3e4de330f2c306afcc014bf35f89a53d114daf5417f5",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "exits",
+    "source": "param_grids\\pulse_exits.json",
+    "fingerprint": "62cda90e74ad7ae578d67fc0a75e3b38df52554cacff7b68c11c7611e9363d4d",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "sizing",
+    "source": "param_grids\\pulse_sizing.json",
+    "fingerprint": "b1e1809f184db7dec8e59b7bae1549eb0b7324b70f849ef83566e32e6bc24a11",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "directional",
+    "source": "param_grids\\pulse_full.json",
+    "fingerprint": "bdf1ecd895b2c8eda23864248fb8397d15369265f106b7df769fc28cc552aaa9",
+    "preserved": true
+  },
+  {
+    "strategy": "pulse",
+    "profile": "sizing_low",
+    "source": "param_grids\\pulse_sizing_low.json",
+    "fingerprint": "56db04623ecc7b799ed4690ea545a209e06e08d2ce1d1abf404d3fb6e0b8383f",
+    "preserved": true
+  },
+  {
+    "strategy": "example",
+    "profile": "focused",
+    "source": "param_grids\\example_focused.json",
+    "fingerprint": "1a686829d101889d71b2e680992fd208cab98aa36b856af0822582da9e83fdc2",
+    "preserved": true
+  },
+  {
+    "strategy": "example",
+    "profile": "full",
+    "source": "param_grids\\example_focused.json",
+    "fingerprint": "1a686829d101889d71b2e680992fd208cab98aa36b856af0822582da9e83fdc2",
+    "preserved": true
+  },
+  {
+    "strategy": "example",
+    "profile": "risk",
+    "source": "param_grids\\example_focused.json",
+    "fingerprint": "1a686829d101889d71b2e680992fd208cab98aa36b856af0822582da9e83fdc2",
+    "preserved": true
+  }
+]

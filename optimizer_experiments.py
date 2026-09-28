@@ -32,6 +32,133 @@ def signature(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def adaptive_evidence_benchmark(directory, seeds=(11, 29, 47), budget=128):
+    """Matched sparse temporal learning and controlled Discovery experiments.
+
+    Synthetic ground truth measures recall without survivor bias. Oracle labels
+    are diagnostics only and are never supplied to the search model.
+    """
+    from optimize import _select_surrogate_candidates
+    from optimizer_temporal import TemporalPolicy, aggregate_temporal, digest
+    from optimizer_evidence import temporal_learning_overlay
+    from optimizer_discovery import annotate_rung, promote_with_uncertainty
+    if budget < 64 or budget % 32:
+        raise ValueError('Budget must be a multiple of 32 and at least 64')
+    class Adapter:
+        def default_values(self, params):
+            return dict(params)
+        def canonicalize_candidate(self, params, baseline):
+            return dict(params)
+    adapter = Adapter()
+    policy = TemporalPolicy(version=2, sample_mode='duration')
+    def observation(profit, trades=18, days=180, index=0):
+        return dict(window_id=index, pair_id=str(index), objective_score=profit,
+                    result=dict(score=profit, total_profit_percent=profit, maximum_drawdown=-5,
+                                liquidations=0, closed_trades=trades, backtest_days=days,
+                                long_trades=trades//2, short_trades=trades-trades//2,
+                                long_profit=profit/2, short_profit=profit/2))
+    def matrix(region):
+        returns = [8]*12 if region == 'A' else [20, -12]*6
+        return aggregate_temporal([observation(p, index=i) for i,p in enumerate(returns)], 12, policy)
+    controls = {}
+    for name, profits, trades in [('broad_robust', [8]*12, 80), ('narrow_fixed_spike', [20,-12]*6, 80),
+                                   ('low_frequency_robust', [8]*12, 18), ('high_frequency_weak', [-4]*12, 400)]:
+        rows = [observation(p, trades, index=i) for i,p in enumerate(profits)]
+        controls[name] = dict(normalized=aggregate_temporal(rows, 12, policy),
+                             fixed_30=aggregate_temporal(rows, 12, TemporalPolicy()))
+    learning = []
+    grid = dict(region=['A', 'B'], variant=list(range(budget*8)))
+    features = dict(surrogate_min_samples=32, surrogate_trees=12,
+                    surrogate_max_samples=512, exploration_floor=True, surrogate_model='single_stage')
+    for seed in seeds:
+        rng = random.Random(seed)
+        pools = []
+        variants = list(range(budget*8))
+        rng.shuffle(variants)
+        for batch in range(budget//32):
+            pool = [dict(region='A' if i%2 == 0 else 'B', variant=variants[batch*256+i]) for i in range(256)]
+            rng.shuffle(pool)
+            pools.append(pool)
+        for mode in ('off', 'bounded', 'completed'):
+            started = time.perf_counter()
+            history, evidence, selected, allocations = [], {}, [], []
+            for batch, pool in enumerate(pools):
+                overlay = temporal_learning_overlay(history, evidence, adapter, {}, 'synthetic-v2', mode)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    chosen, metadata = _select_surrogate_candidates(pool, overlay, 32, tuple(grid), grid, features, seed+batch)
+                for row in metadata.get('selection_provenance', []):
+                    allocations.append(dict(region=pool[row['pool_index']]['region'], source=row['source']))
+                for index, params in enumerate(chosen):
+                    history.append(dict(candidate_id=f'c{batch+1:06d}-{index:06d}', params=params, learning_score=.7))
+                # Exactly eight audits per batch in every arm; unaudited labels stay censored.
+                for params in chosen[:8]:
+                    current = matrix(params['region'])
+                    evidence[digest(params)] = dict(current_matrix=current, environment='synthetic-v2', **current)
+                selected.extend(chosen)
+            audited_accepts = sum(e['status']=='ACCEPT' for e in evidence.values())
+            evaluations = budget + (budget//32)*8*12
+            quality = [r for r in allocations if r['source'] == 'quality_acquisition']
+            learning.append(dict(seed=seed, mode=mode, proposed=budget*8, fixed_evaluations=budget,
+                temporal_evaluations=evaluations-budget, total_evaluations=evaluations,
+                selected_A=sum(p['region']=='A' for p in selected), selected_B=sum(p['region']=='B' for p in selected),
+                exploitation_A=sum(r['region']=='A' for r in quality), exploitation_B=sum(r['region']=='B' for r in quality),
+                random_B=sum(r['source']=='random' and r['region']=='B' for r in allocations),
+                temporal_accepts=audited_accepts, accepts_per_1000=1000*audited_accepts/evaluations,
+                qualified_per_1000=1000*sum(p['region']=='A' for p in selected)/evaluations,
+                coverage=len({(p['region'], p['variant']//64) for p in selected}), wall_seconds=time.perf_counter()-started))
+    discovery = []
+    for seed in seeds:
+        rng = random.Random(seed)
+        proposed = [dict(candidate_id=str(i), params={'x':i}, kind=('spike' if i<4 else 'robust' if i<84 else 'slow' if i<148 else 'weak')) for i in range(256)]
+        rng.shuffle(proposed)
+        oracle = {p['candidate_id'] for p in proposed if p['kind'] in ('robust', 'slow')}
+        for months in (3, 6, 9):
+            for mode in ('fixed', 'duration_uncertainty'):
+                started = time.perf_counter()
+                def evaluate(candidates, duration):
+                    rows=[]
+                    for p in candidates:
+                        kind=p['kind']
+                        trades=math.ceil(duration*(3 if kind=='slow' else 20))
+                        profit=(80 if kind=='spike' else 10+(int(p['candidate_id'])%17)/10 if kind=='robust' else 11 if kind=='slow' else -8)
+                        row=observation(profit, trades, duration*365.25/12)
+                        row.update(candidate_id=p['candidate_id'], params=p['params'], duration=duration/12)
+                        if mode=='fixed' and trades<30:
+                            row['objective_score']=None
+                        rows.append(row)
+                    if mode!='fixed':
+                        annotate_rung(rows, dict(mode='duration',minimum_per_month=2.5,directional_per_month=1.25), None, None, {})
+                    return rows
+                first=evaluate(proposed, months)
+                chosen=promote_with_uncertainty(first,64)
+                chosen_ids={p['candidate_id'] for p in chosen}
+                second=evaluate([p for p in proposed if p['candidate_id'] in chosen_ids], max(months, 9))
+                promoted=promote_with_uncertainty(second,16)
+                full_ids={p['candidate_id'] for p in promoted}
+                full=[p for p in proposed if p['candidate_id'] in full_ids]
+                # Identical 16 full evaluations and eight finalist audits, independent of arm.
+                finalists=sorted(full, key=lambda p:int(p['candidate_id']))[:8]
+                accepts=sum(p['candidate_id'] in oracle for p in finalists)
+                evaluations=256+64+16+8*12
+                work=256*months/12+64*max(months,9)/12+16+8*12*.5
+                discovery.append(dict(seed=seed, mode=mode, rung_months=months, proposed=256,
+                    evaluation_budget=evaluations, evaluations=evaluations, discovery_evaluations=336,
+                    finalist_recall=len(full_ids&oracle)/len(oracle), rung1_recall=len(chosen_ids&oracle)/len(oracle),
+                    promotion_precision=len(full_ids&oracle)/len(full_ids), temporal_accepts=accepts,
+                    best_qualified_evidence=1. if full_ids&oracle else None,
+                    qualified_per_1000=1000*len(full_ids&oracle)/evaluations, accepts_per_1000=1000*accepts/evaluations,
+                    modeled_service_units=work, compute_per_finalist=work/8,
+                    compute_per_accept=work/accepts if accepts else None,
+                    coverage=len({int(p['candidate_id'])//16 for p in full}),
+                    regions_per_1000=1000*len({int(p['candidate_id'])//16 for p in proposed})/evaluations,
+                    wall_seconds=time.perf_counter()-started))
+    report=dict(protocol='adaptive-evidence-v2', controls=controls, learning=learning, discovery=discovery,
+        defaults=dict(temporal_learning='off', adaptive_keep='disabled'),
+        limitations='Synthetic oracle recall is identifiable; historical counterfactual recall is not. Synthetic wall time is Python model overhead, not a backtest speedup. Learning uses sparse selected audits, overlapping windows never multiply confidence. Rung duration experiments have equal evaluation counts but different modeled duration-work budgets; no equal-CPU performance claim.')
+    save(Path(directory)/'adaptive_evidence.json', report)
+    return report
+
+
 def compare_methods(pools, evaluate, grid, features, directory, seed, batch_size, budget, identity, audit_evaluate=None):
     """Each arm gets the same proposal batches, warmup and evaluation count.
 
@@ -328,6 +455,116 @@ def main(argv=None):
         for key,value in previous.items():
             if value is None:os.environ.pop(key,None)
             else:os.environ[key]=value
+
+
+def synthetic_intelligence_benchmark(directory, seeds=(11, 29, 47), budget=128):
+    """Known broad region and date-specific spike; equal synthetic evaluation cost.
+
+    Every candidate receives one fixed-window observation plus 12 shared temporal
+    observations. This is an optimizer regression, never a financial return claim.
+    Reuses production generator, surrogate, mutation guidance and audit aggregation.
+    """
+    from optimizer_candidates import SmartCandidateGenerator
+    from optimizer_evidence import profit_evidence
+    from optimizer_learning import _learn_mutation_guidance
+    from optimizer_temporal import TemporalPolicy, aggregate_temporal, calendar_windows
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    grid = {'x': list(range(41)), 'y': list(range(41))}
+    adapter = SimpleNamespace(default_values=lambda base=None: {'x':0,'y':0, **(base or {})},
+        canonicalize_candidate=lambda p,b: dict(p), validate_candidate=lambda p: True,
+        module=SimpleNamespace(OPTIMIZER_MUTATION_BUNDLES=(('x','y'),)))
+    policy = TemporalPolicy()
+    windows = calendar_windows('2023-01-01', '2026-01-01', 12, 987, 3, 9)
+    def evaluate(params):
+        x, y = params['x'], params['y']
+        distance = max(abs(x-20), abs(y-20))
+        broad = distance <= 8
+        spike = x == y == 35
+        raw = 450. if spike else 10. - distance/2
+        returns = ([90,-35,-20,80,-40,75,-30,100,-45,60,-25,95] if spike else
+                   [10.-distance + (i%3-1)*.5 for i in range(12)])
+        rows = [dict(window_id=i, start=w['start'], end=w['end'], objective_score=value,
+                     result=dict(score=value, total_profit_percent=value, maximum_drawdown=-5.,
+                                 closed_trades=80, liquidations=0, monthly_returns=[value/100]))
+                for i, (w,value) in enumerate(zip(windows, returns))]
+        evidence = aggregate_temporal(rows, 12, policy)
+        label = statistics.fmean(profit_evidence(r['result']) for r in rows)
+        return dict(label=label, eligible=evidence['status']=='ACCEPT', objective_score=label,
+                    result={'total_profit_percent': raw}, error=None, temporal=evidence,
+                    known_robust_region=broad, fixed_window_spike=spike)
+    runs = []
+    for seed in seeds:
+        generator = SmartCandidateGenerator(grid, seed=seed, strategy_adapter=adapter)
+        pools = [generator.generate(128) for _ in range(math.ceil(budget/32))]
+        # Same spike observation in each arm's shared warmup, an explicit control.
+        for pool in pools:
+            pool[:] = [p for p in pool if p != {'x':35,'y':35}]
+        pools[0][0] = {'x':35,'y':35}
+        features = dict(surrogate_min_samples=32, surrogate_trees=8,
+                        surrogate_max_samples=512, learning_target='profit-evidence', exploration_floor=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            comparison = compare_methods(pools, evaluate, grid, features, directory/str(seed),
+                                         seed, 32, budget, {'benchmark':'broad-temporal-v1'})
+        method_rows = {method: json.loads((directory/str(seed)/(method+'.json')).read_text())['rows']
+                       for method in comparison}
+        times = {method: result['elapsed_seconds'] for method, result in comparison.items()}
+        for guided in (False, True):
+            name = 'smart_mutation_guidance' if guided else 'current_smart'
+            generator = SmartCandidateGenerator(grid, seed=seed, strategy_adapter=adapter)
+            rows, elites = [], []
+            started = time.perf_counter()
+            for batch in range(math.ceil(budget/32)):
+                proposals = generator.generate_auto(min(32, budget-len(rows)), elites=elites)
+                if not proposals:
+                    raise AssertionError('Synthetic candidate pool unexpectedly exhausted')
+                for params in proposals:
+                    rows.append({**evaluate(params), 'params':params,
+                                 'candidate_id':f'c{batch+1:06d}-{len(rows):06d}'})
+                elites = sorted([dict(r, learning_score=r['label']) for r in rows],
+                                key=lambda r:r['label'], reverse=True)[:8]
+                if guided:
+                    generator.mutation_guidance = _learn_mutation_guidance(
+                        [dict(r, learning_score=r['label']) for r in rows], tuple(grid), grid)
+            method_rows[name], times[name] = rows, time.perf_counter()-started
+        for method, rows in method_rows.items():
+            qualified = [r for r in rows if r['eligible']]
+            first = lambda predicate: next((i+1 for i,r in enumerate(rows) if predicate(r)), None)
+            raw_winner = max(rows, key=lambda r:r['result']['total_profit_percent'])
+            winner = max(qualified, key=lambda r:r['label'], default=None)
+            runs.append(dict(seed=seed, method=method, candidate_evaluations=len(rows),
+                synthetic_backtests=len(rows)*13, qualified=len(qualified),
+                qualified_per_1000_backtests=1000*len(qualified)/(13*len(rows)),
+                finalist_rate=len(qualified)/len(rows), first_qualified=first(lambda r:r['eligible']),
+                first_known_robust_region=first(lambda r:r['known_robust_region']),
+                canonical_unique_ratio=len({signature(r['params']) for r in rows})/len(rows),
+                regions_covered=len({(r['params']['x']//5,r['params']['y']//5) for r in rows}),
+                finalist_regions=len({(r['params']['x']//5,r['params']['y']//5) for r in qualified}),
+                wall_seconds=times[method], best_qualified_evidence=winner['label'] if winner else None,
+                fixed_window_winner=raw_winner['params'], fixed_window_winner_temporal_status=raw_winner['temporal']['status'],
+                accepted_winner=winner['params'] if winner else None))
+    control = dict(stable=evaluate({'x':20,'y':20}), date_spike=evaluate({'x':35,'y':35}),
+                   negative=evaluate({'x':0,'y':0}))
+    from optimize import _select_surrogate_candidates
+    floor_comparison = []
+    for seed in seeds:
+        for enabled in (False, True):
+            with contextlib.redirect_stdout(io.StringIO()):
+                chosen, metadata = _select_surrogate_candidates(
+                    [{'x':i} for i in range(50,90)],
+                    [dict(params={'x':i}, learning_score=i/40) for i in range(40)],
+                    12, ('x',), {'x':list(range(1001))},
+                    dict(surrogate_min_samples=4,surrogate_trees=4,exploration_floor=enabled), seed)
+            floor_comparison.append(dict(seed=seed, exploration_floor=enabled, evaluations=len(chosen),
+                actual_sources=metadata['actual_selection_counts'],
+                canonical_unique=len({p['x'] for p in chosen}),
+                within_bucket_regions=len({p['x']//5 for p in chosen}),
+                qualified=sum(50 <= p['x'] <= 89 for p in chosen)))
+    report = dict(protocol='synthetic-broad-temporal-v1', budget=budget, seeds=list(seeds),
+                  windows=windows, runs=runs, controls=control, exploration_floor_comparison=floor_comparison,
+                  limitations='Synthetic objective and complete per-candidate temporal labels; not a live campaign performance claim.')
+    save(directory/'benchmark.json', report)
+    return report
 
 
 if __name__ == '__main__':

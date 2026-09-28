@@ -1,0 +1,18 @@
+{
+  "outputs/ma/optimize/2026_09_24_no_monthly": {
+    "files": 36,
+    "sample_rows": 17225,
+    "median_trades_per_month": 7.842484956236324,
+    "p10": 2.597510940919037,
+    "p90": 10.034340659340659,
+    "scope": "First 36 stored stage files; selected, overlapping observations; not independent activity estimates"
+  },
+  "outputs/pulse/2026_09_27": {
+    "files": 36,
+    "sample_rows": 9216,
+    "median_trades_per_month": 2.118360805860806,
+    "p10": 0.0,
+    "p90": 30.660485347985347,
+    "scope": "First 36 stored stage files; selected, overlapping observations; not independent activity estimates"
+  }
+}

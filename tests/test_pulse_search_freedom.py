@@ -9,7 +9,7 @@ from pulse_features import rolling_features
 from tests.test_pulse_strategy import PulseTests, candles
 
 class SearchFreedomTests(unittest.TestCase):
-    def test_expansion_unique_valid_and_reproducible(self):
+    def test_profile_bounds_override_continuous_refinement(self):
         grid = {'long_breakout_lookback_bars': [15, 30], 'long_stop_atr_mult': [1., 2.], 'enable_short': [True]}
         def sample():
             g = SmartCandidateGenerator(grid, seed=7, continuous_refinement=True,
@@ -17,8 +17,8 @@ class SearchFreedomTests(unittest.TestCase):
             return g.generate_auto(100, elites=[{'params':g.baseline}])
         values = sample()
         self.assertEqual(values, sample())
-        self.assertEqual(len({tuple(p.values()) for p in values}), 100)
-        self.assertTrue(any(p['long_breakout_lookback_bars'] < 15 or p['long_breakout_lookback_bars'] > 30 for p in values))
+        self.assertEqual(len({tuple(p.values()) for p in values}), 4)
+        self.assertTrue(all(p['long_breakout_lookback_bars'] in [15, 30] and p['long_stop_atr_mult'] in [1., 2.] for p in values))
         self.assertTrue(all(resolve_strategy('pulse').validate_candidate(p) for p in values))
         self.assertTrue(all(p['enable_short'] is True for p in values))
 

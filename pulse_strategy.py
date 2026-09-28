@@ -16,8 +16,8 @@ from runtime_settings import add_runtime_arguments, configure_runtime, market_se
 from strategy_workspace import output_session
 from pulse_features import rolling_features, raw_breakouts, atr_expansion, quality_features
 from pulse_strategy_config import (
-    PulseConfig, SIGNAL_KEYS, ENHANCEMENT_KEYS, SIZING_KEYS, SHARED_PARAM_GRID, FULL_PARAM_GRID, FOCUSED_PARAM_GRID, PHASE_A_GRID,
-    PARAMETER_PROFILES, param_grid, STAGED_PHASES, EXECUTION_SCENARIOS,
+    PulseConfig, SIGNAL_KEYS, ENHANCEMENT_KEYS, SIZING_KEYS, SHARED_PARAM_GRID, CANONICAL_PARAMETER_DOMAINS, OPTIMIZER_PROFILE_SOURCES,
+    STAGED_PHASES, EXECUTION_SCENARIOS,
     OPTIMIZER_PARAMETER_GROUPS, OPTIMIZER_MUTATION_BUNDLES,
     AUTO_DATE_DEFAULTS, OPTIMIZER_DEFAULTS, IDENTIFIER, side_value, build_strategy_config,
     load_strategy_tune, is_valid_candidate, validate_parameter_grid, search_parameter_bounds, optimizer_parameter_profiles,
@@ -222,3 +222,11 @@ def main(argv=None):
 
 if __name__ == '__main__':
     raise SystemExit(main())
+
+
+# Legacy imports delegate to lazy, detached config views.
+def __getattr__(name):
+    if name in {"FULL_PARAM_GRID", "FOCUSED_PARAM_GRID", "LEGACY_FOCUSED_PARAM_GRID", "PARAMETER_PROFILES", "PHASE_A_GRID", "param_grid"}:
+        import pulse_strategy_config as config
+        return getattr(config, name)
+    raise AttributeError(name)

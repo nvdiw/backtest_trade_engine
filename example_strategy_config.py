@@ -22,9 +22,24 @@ class ExampleStrategyConfig:
     optimize: bool = False
 
 
-FULL_PARAM_GRID = {'allocation': [0.10, 0.20], 'leverage': [1.0, 2.0]}
-PARAMETER_PROFILES = {'focused': FULL_PARAM_GRID, 'full': FULL_PARAM_GRID,
-                      'risk': FULL_PARAM_GRID}
+CANONICAL_PARAMETER_DOMAINS = {'allocation': [0.1, 0.2], 'leverage': [1.0, 2.0]}
+
+# Search ranges live only in these JSON sources. Paths are independent of cwd.
+OPTIMIZER_PROFILE_SOURCES = {
+    'focused': Path(__file__).parent / 'param_grids/example_focused.json',
+    'full': Path(__file__).parent / 'param_grids/example_focused.json',
+    'risk': Path(__file__).parent / 'param_grids/example_focused.json',
+}
+from parameter_profiles import ProfileViews
+PARAMETER_PROFILES = ProfileViews(OPTIMIZER_PROFILE_SOURCES)
+
+# Compatibility only: each access returns a detached JSON view.
+def __getattr__(name):
+    aliases = {'FULL_PARAM_GRID': 'full', 'FOCUSED_PARAM_GRID': 'focused', 'param_grid': 'full'}
+    if name in aliases:
+        return PARAMETER_PROFILES[aliases[name]]
+    raise AttributeError(name)
+
 STAGED_PHASES = (('risk', 'risk'),)
 
 

@@ -37,7 +37,7 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
             continue
         history.append(dict(candidate_id='transfer-' + str(row[0]), learning_score=row[1],
                             learning_source=row[2], params=dict(zip(old_keys, row[3:]))))
-    cached_evidence = bool(history) and cache.get('version') == 2
+    cached_evidence = bool(history) and cache.get('version') in (2, 3)
     if not history:
         old_keys = list(previous.get('parameter_grid', {}))
         files = sorted((source / 'cycles').glob('cycle_*/discovery_results.csv*'))
@@ -65,18 +65,24 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
     sample = [ordered[round(i * (len(ordered)-1) / max(1, sample_count-1))]
               for i in range(sample_count)] if ordered else []
     proposals, seen = [], set()
+    classifications = dict(directly_representable=0, partially_reusable=0, proposal_only=0, incompatible=0)
     previous_grid = previous.get('parameter_grid', {})
     def old_options(key):
         if key in previous_grid:
             return previous_grid[key]
         return previous_grid.get(key.split('_', 1)[1], ()) if key.startswith(('long_', 'short_')) else ()
     new_keys = [key for key, values in grid.items() if len(values) > 1 and previous_grid
-                and len(old_options(key)) <= 1]
+                and (len(old_options(key)) <= 1 or any(v not in old_options(key) for v in values))]
     defaults = adapter.default_values(config.get('base_tune', {})) if hasattr(adapter, 'default_values') else {}
     random.Random(0).shuffle(sample)
     candidates = [record for pair in zip_longest(hall[:limit // 2], sample) for record in pair if record is not None]
     for record in candidates:
         original = {**previous.get('base_tune', {}), **(record.get('effective_params') or record.get('params', {}))}
+        matching = [key for key, values in grid.items() if original.get(key) in values]
+        fixed_match = all(original.get(key, value) == value for key, value in defaults.items() if key not in grid)
+        classification = ('directly_representable' if len(matching) == len(grid) and fixed_match
+                          else 'partially_reusable' if matching else 'proposal_only')
+        classifications[classification] += 1
         params = {}
         for key, values in grid.items():
             value = original.get(key, defaults.get(key))
@@ -96,9 +102,15 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
     # Retain old configurations, but give newly unlocked dimensions explicit
     # trials rather than mapping every transferred candidate to one default.
     if new_keys and proposals:
-        anchors = list(proposals)
+        # Reserve proposal capacity for new values even when history fills the cap.
+        anchors = list(proposals[:max(1, limit // 2)])
+        seen = {tuple(params.values()) for params in anchors}
         rng = random.Random(0)
-        options = {key: rng.sample(list(grid[key]), len(grid[key])) for key in new_keys}
+        options = {}
+        for key in new_keys:
+            added = [value for value in grid[key] if value not in old_options(key)]
+            retained = [value for value in grid[key] if value in old_options(key)]
+            options[key] = rng.sample(added, len(added)) + rng.sample(retained, len(retained))
         variants = []
         for index in range(max(0, limit - len(anchors))):
             params = dict(anchors[index % len(anchors)])
@@ -120,11 +132,14 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
                    source_hall_candidates=len(hall), source_history_samples=len(history),
                    proposal_count=len(proposals), training_samples=len(usable_history) if compatible else 0,
                    newly_unlocked_parameters=new_keys,
+                   representability=classifications,
                    mode='compatible_history' if compatible else 'retest_proposals',
                    explanation='Old scores are never copied into the new Hall of Fame; proposals run through the new funnel.')
     return dict(summary=summary, proposals=proposals, history=usable_history if compatible else [],
-                source_importance=read_json(source / 'parameter_importance.json', {}),
-                source_mutation_guidance=read_json(source / 'mutation_guidance.json', {}))
+                source_importance={k: v for k, v in read_json(source / 'parameter_importance.json', {}).items()
+                                   if k in grid and len(grid[k]) > 1},
+                source_mutation_guidance={k: v for k, v in read_json(source / 'mutation_guidance.json', {}).items()
+                                         if k in grid and len(grid[k]) > 1})
 
 
 def save_transfer(path, payload):

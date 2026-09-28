@@ -745,6 +745,7 @@ class OptimizerSearchTests(unittest.TestCase):
         self.assertEqual(bootstrap["params"], {"entry_score_threshold": 11})
         self.assertEqual(bootstrap["compatible_parameter_count"], 1)
 
+    @patch("ma_strategy.validate_parameter_grid", lambda grid: None)  # Synthetic x strategy
     def test_advanced_auto_reuses_history_for_surrogate_halving_and_walk_forward(self):
         args = build_parser().parse_args([
             "--auto", "--auto-tests", "64", "--auto-validation-top", "8",
@@ -798,6 +799,7 @@ class OptimizerSearchTests(unittest.TestCase):
             self.assertEqual(state["version"], 2)
             self.assertEqual(state["cycles_completed"], 2)
 
+    @patch("ma_strategy.validate_parameter_grid", lambda grid: None)  # Synthetic x strategy
     def test_auto_mode_runs_full_funnel_and_writes_resumable_state(self):
         args = build_parser().parse_args([
             "--auto", "--auto-tests", "4", "--auto-validation-top", "3",
@@ -876,6 +878,7 @@ class OptimizerSearchTests(unittest.TestCase):
         self.assertEqual(dashboard_chart_labels, [True, False])
         self.assertTrue(completed_checkpoints_removed)
 
+    @patch("ma_strategy.validate_parameter_grid", lambda grid: None)  # Synthetic x strategy
     def test_auto_resume_recovers_a_missing_cycle_boundary_snapshot(self):
         args = build_parser().parse_args([
             "--auto", "--auto-tests", "2", "--auto-validation-top", "1",
@@ -918,6 +921,7 @@ class OptimizerSearchTests(unittest.TestCase):
         self.assertTrue(recovered)
         self.assertTrue(snapshot_workbook)
 
+    @patch("ma_strategy.validate_parameter_grid", lambda grid: None)  # Synthetic x strategy
     def test_next_auto_cycle_continues_from_hall_of_fame_winner(self):
         args = build_parser().parse_args([
             "--auto", "--auto-tests", "4", "--auto-validation-top", "1",
@@ -957,8 +961,9 @@ class OptimizerSearchTests(unittest.TestCase):
         }
         self.assertEqual(parent["source"], "hall_of_fame")
         self.assertEqual(parent["params"]["x"], 20)
-        self.assertTrue(refined_values & {19, 21})
+        self.assertEqual(refined_values, set())  # Four legal values exhausted; no off-profile refinement.
 
+    @patch("ma_strategy.validate_parameter_grid", lambda grid: None)  # Synthetic x strategy
     def test_auto_resume_continues_the_interrupted_stage(self):
         args = build_parser().parse_args([
             "--auto", "--auto-tests", "2", "--auto-validation-top", "2",
@@ -1077,6 +1082,7 @@ class OptimizerSearchTests(unittest.TestCase):
 
         self.assertEqual(generator._signature(first), generator._signature(second))
 
+    @patch("ma_strategy.validate_parameter_grid", lambda grid: None)  # Synthetic x strategy
     def test_grid_run_writes_best_params_as_json_by_score(self):
         args = Namespace(
             output_dir=None, mode="grid", tests=99, workers=1, batch_size=2,

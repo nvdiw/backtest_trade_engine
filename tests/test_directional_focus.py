@@ -86,7 +86,8 @@ class DirectionFocusTests(unittest.TestCase):
         self.assertEqual(len({tuple(row.values()) for row in rows}), len(rows))
         for row in rows:
             self.assertTrue(any(row[key] != self.base[key] for key in plan['mutable_parameters']))
-            self.assertTrue(all(value == self.base[key] for key, value in row.items() if key not in plan['mutable_parameters']))
+            projected = SmartCandidateGenerator(self.grid, baseline_params=self.base, strategy_adapter=self.adapter).project(self.base)
+            self.assertTrue(all(value == projected[key] for key, value in row.items() if key not in plan['mutable_parameters']))
             self.assertTrue(self.adapter.validate_candidate({**self.base, **row}))
 
     def test_prepare_reads_source_only_and_preserves_protocol(self):
@@ -120,12 +121,8 @@ class DirectionFocusTests(unittest.TestCase):
             args._resume_state = state
             args.output_dir = str(source)
             args.workers = 3
-            command = automatic_continuation(args, ['--auto', '--resume', str(source), '-w', '3'], build_parser())
-            continued = build_parser().parse_args(command)
-            self.assertTrue(continued.auto_direction_focus)
-            self.assertEqual(continued.workers, 3)
-            self.assertEqual(Path(continued.output_dir), source.with_name('source_adaptive_auto'))
-            self.assertEqual(command, automatic_continuation(args, ['-w','3'], build_parser()))
+            self.assertIsNone(automatic_continuation(args, ['--auto', '--resume', str(source), '-w', '3'], build_parser()))
+            self.assertFalse(source.with_name('source_adaptive_auto').exists())
             self.assertEqual(before, {p.name:p.read_bytes() for p in source.iterdir()})
 
     def test_outcomes_count_actual_survivors_not_missing_as_zero_profit(self):

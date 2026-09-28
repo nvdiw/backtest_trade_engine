@@ -48,7 +48,7 @@ def restore_campaign(parser, args, arguments):
         # An embedded grid is sufficient even if the original grid file moved.
         args._resume_grid = config.get('parameter_grid')
         if 'param_grid' not in explicit:
-            args.param_grid = None
+            args.param_grid = config.get('parameter_grid_source') if config.get('active_profile') else None
     args.output_dir = str(directory)
     args.resume = True
     from strategy_adapter import resolve_strategy

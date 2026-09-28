@@ -26,7 +26,7 @@ class CampaignSearchSpaceTests(unittest.TestCase):
         self.assertEqual(directional_config(cfg, 'short').ma_50_period, 65)
         self.assertTrue(adapter.validate_candidate(tune))
 
-    def test_new_parameters_and_ranges_added_but_fixed_choices_preserved(self):
+    def test_explicit_upgrade_uses_current_profile_without_old_union(self):
         state = {'config':dict(parameter_grid={'ema_16_period':[16,24], 'monthly_profit_close_filter':[False]},
                                base_tune={}, profile='full', parameter_grid_source=None)}
         adapter = SimpleNamespace(discovered_profiles=lambda: {'full': {
@@ -36,7 +36,7 @@ class CampaignSearchSpaceTests(unittest.TestCase):
             self.assertTrue(managed)
             self.assertIn('short_ma_50_period', grid)
             self.assertIn(25, grid['short_ema_16_period'])
-            self.assertEqual(grid['monthly_profit_close_filter'], [False])
+            self.assertEqual(grid['monthly_profit_close_filter'], [False, True])
             # The upgraded checkpoint is stable: a second resume does not fork again.
             new_state = {'config':{**state['config'], 'parameter_grid':grid}}
             self.assertEqual(upgraded_grid(new_state, tmp, adapter)[0], grid)
@@ -44,16 +44,17 @@ class CampaignSearchSpaceTests(unittest.TestCase):
     def test_updated_external_grid_adds_parameters_without_importing_full_profile(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'grid.json'
-            path.write_text(json.dumps({'ema_16_period':[16,25], 'ma_50_period':[50,65]}))
+            # Use repository domains, independent of local MA domain extensions.
+            path.write_text(json.dumps({'ema_16_period':[16,24], 'ma_50_period':[50,60]}))
             state = {'config':dict(parameter_grid={'ema_16_period':[16]}, base_tune={},
                                    profile='full', parameter_grid_source=str(path))}
             grid, managed = upgraded_grid(state, tmp, resolve_strategy('ma'))
             self.assertFalse(managed)
             self.assertEqual(set(grid), {'long_ema_16_period','short_ema_16_period','long_ma_50_period','short_ma_50_period'})
-            self.assertIn(25, grid['short_ema_16_period'])
+            self.assertIn(24, grid['short_ema_16_period'])
             path.unlink()
-            self.assertEqual(upgraded_grid(state, tmp, resolve_strategy('ma'))[0],
-                             materialize_ma(state['config']['parameter_grid'], {})[0])
+            with self.assertRaises(FileNotFoundError):
+                upgraded_grid(state, tmp, resolve_strategy('ma'))
 
     def test_cycle_sixty_continues_at_sixty_one_with_separate_counters(self):
         result = lineage_state(dict(source_cycle=60, source_total_evaluations=120000, source='previous'))

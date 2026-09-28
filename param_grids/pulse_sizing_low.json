@@ -1,0 +1,10 @@
+{
+  "long_leverage": [1.0, 2.0, 3.0],
+  "long_trade_amount_percent": [0.1, 0.2, 0.5],
+  "long_risk_per_trade": [0.001, 0.0025, 0.005],
+  "long_max_gross_exposure": [1.0, 2.0, 3.0],
+  "short_leverage": [1.0, 2.0, 3.0],
+  "short_trade_amount_percent": [0.1, 0.2, 0.5],
+  "short_risk_per_trade": [0.001, 0.0025, 0.005],
+  "short_max_gross_exposure": [1.0, 2.0, 3.0]
+}

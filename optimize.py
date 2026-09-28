@@ -90,6 +90,7 @@ from pathlib import Path
 from strategy_adapter import (
     StrategyAdapter,
     load_grid_source,
+    normalize_grid,
     resolve_strategy,
 )
 
@@ -275,23 +276,28 @@ def _profiles_from_args(args):
         return cached
     adapter = _adapter_from_args(args)
     grid_source = getattr(args, "param_grid", None)
+    if grid_source and Path(grid_source).is_file():
+        grid_source = str(Path(grid_source).resolve())
+        args.param_grid = grid_source
+    selected_timeframe = getattr(args, '_detected_timeframe', None) or getattr(args, 'timeframe', None)
+    if selected_timeframe in (None, 'auto'):
+        source = adapter.market_data_source(getattr(args, 'data_file', None))
+        if source is not None and source.data_file.is_file():
+            selected_timeframe = source.coverage()['timeframe']
+    selected_timeframe = selected_timeframe or adapter.timeframe
     if grid_source:
-        profiles = load_grid_source(grid_source)
+        profiles = load_grid_source(grid_source, profile_name=getattr(args, 'profile', None) or 'focused')
     else:
-        profile_builder = getattr(adapter.module, 'optimizer_parameter_profiles', None)
-        selected_timeframe = getattr(args, '_detected_timeframe', None)
-        if callable(profile_builder) and selected_timeframe is None:
-            source = adapter.market_data_source(getattr(args, 'data_file', None))
-            if source is not None:
-                selected_timeframe = source.coverage()['timeframe']
-        profiles = (profile_builder(selected_timeframe or getattr(args, 'timeframe', None) or adapter.timeframe)
-                    if callable(profile_builder) else adapter.discovered_profiles())
+        profiles = adapter.discovered_profiles(timeframe=selected_timeframe)
         if not profiles:
-            raise ValueError(
-                f"strategy {adapter.identifier} does not expose param_grid or "
-                "PARAMETER_PROFILES; provide --param-grid JSON|module:attribute"
-            )
+            raise ValueError(f'{adapter.identifier}: no registered profiles; provide --param-grid')
     profiles = adapter.validate_profiles(profiles, source=grid_source)
+    from parameter_profiles import profile_metadata
+    args._profile_metadata = {
+        name: profile_metadata(name, grid_source or adapter.profile_source(name, selected_timeframe),
+                               grid, selected_timeframe)
+        for name, grid in profiles.items()
+    }
     try:
         args._parameter_profiles = profiles
     except Exception:
@@ -444,6 +450,10 @@ def _objective_score(result, min_trades=0, max_drawdown=None):
     value = _score(result)
     if not result or value == -math.inf:
         return -math.inf
+    # Reject invalid observations without rewriting any financial metric.
+    for metric in ('closed_trades', 'total_profit_percent', 'maximum_drawdown', 'liquidations'):
+        if metric in result and _finite_number(result[metric]) is None:
+            return -math.inf
     if int(result.get("closed_trades", 0) or 0) < min_trades:
         return -math.inf
     if max_drawdown is not None:
@@ -787,6 +797,7 @@ def _run_research_preflight(args, output_dir, resolved_config):
         resolved_config,
         code_root=Path(__file__).resolve().parent,
     )
+    args._temporal_fingerprints = fingerprints.to_dict()
     manifest = {
         "created_at": _timestamp_now(),
         "workflow": workflow,
@@ -1258,7 +1269,9 @@ def _write_best_params_manifest(
     _write_json(Path(output_dir) / "best_params_manifest.json", {
         "schema_version": 1,
         "recommended_file": "best_params.json",
-        "instruction": "Use best_params.json for the selected winner in this directory.",
+        "instruction": ("Research candidate only; no temporally accepted winner is available."
+                        if status in ('WATCH_research_candidate', 'REJECT_no_accepted_candidate', 'legacy_random_window_research_candidate')
+                        else "Use best_params.json for the selected candidate in this directory."),
         "status": status,
         "rank": rank,
         "candidate_id": candidate_id,
@@ -1609,9 +1622,12 @@ def _auto_configuration(args, profile, grid, base_tune, base_description, resolv
 def _auto_feature_configuration(args):
     """Settings for the version-2 search engine, stored outside legacy config."""
     return {
+        "exploration_floor": bool(getattr(args, '_auto_exploration_floor', True)),
         "direction_focus": bool(getattr(args, 'auto_direction_focus', False)),
         "block_search": bool(getattr(args, 'auto_block_search', False)),
         "learning_target": getattr(args, 'auto_learning_target', 'rank'),
+        "temporal_learning": getattr(args, 'auto_temporal_learning', 'off'),
+        "rung_sample_uncertainty": bool(getattr(args, 'auto_rung_sample_uncertainty', False)),
         "minimum_trades_per_day": float(getattr(args, "auto_min_trades_per_day", 0.0)),
         "minimum_trades_policy": getattr(args, 'auto_trade_count_policy', 'fixed'),
         "advanced_min_candidates": int(args.auto_advanced_min_candidates),
@@ -1633,6 +1649,12 @@ def _auto_feature_configuration(args):
 
 def _restore_auto_resume_args(args, state):
     """Restore persisted search settings before validating a legacy checkpoint."""
+    args._saved_temporal_policy = state.get('temporal_policy')
+    args.auto_temporal_learning = (state.get('optimizer_features') or {}).get('temporal_learning', 'off')
+    args.auto_rung_sample_uncertainty = (state.get('optimizer_features') or {}).get('rung_sample_uncertainty', False)
+    for key, value in (state.get('temporal_policy') or {}).items():
+        if key != 'version':
+            setattr(args, 'temporal_audit_' + key, value)
     config = state.get("config") or {}
     saved_strategy = config.get("strategy", "ma_strategy:ma_strategy")
     requested_strategy = _adapter_from_args(args).identifier
@@ -1686,6 +1708,7 @@ def _restore_auto_resume_args(args, state):
         args.auto_end = ranges["final"][1]
 
     features = state.get("optimizer_features") or {}
+    args._auto_exploration_floor = features.get('exploration_floor', False)
     args.auto_direction_focus = features.get('direction_focus', False)
     args.auto_block_search = features.get('block_search', False)
     feature_mapping = {
@@ -2196,9 +2219,12 @@ def _select_surrogate_candidates(
                 selection_sources[index] = source
                 selected_buckets[fingerprint] = selected_buckets.get(fingerprint, 0) + 1
 
-    quality_target = max(1, round(count * quality_fraction))
-    uncertainty_target = min(count, quality_target + round(count * 0.20))
-    diversity_target = min(count, uncertainty_target + round(count * 0.20))
+    enforce_exploration = features.get('exploration_floor', False)
+    exploration_floor = max(1, math.ceil(count * (0.60 - quality_fraction))) if count > 1 and enforce_exploration else 0
+    exploit_limit = count - exploration_floor
+    quality_target = min(exploit_limit, max(1, round(count * quality_fraction)))
+    uncertainty_target = min(exploit_limit, quality_target + round(count * 0.20))
+    diversity_target = min(exploit_limit, uncertainty_target + round(count * 0.20))
     add(ranked_quality, quality_target, 'quality_acquisition')
     add(ranked_uncertainty, uncertainty_target, 'uncertainty')
     add(ranked_diverse, diversity_target, 'diversity_novelty')
@@ -2206,7 +2232,10 @@ def _select_surrogate_candidates(
     random.Random(seed + 7919).shuffle(remaining)
     add(remaining, count, 'random')
     if len(selected_indices) < count:
-        add(ranked_quality, count, 'fallback_quality', enforce_bucket_limit=False)
+        if enforce_exploration:
+            add(remaining, count, 'random', enforce_bucket_limit=False)
+        else:
+            add(ranked_quality, count, 'fallback_quality', enforce_bucket_limit=False)
     selected = [candidates[index] for index in selected_indices[:count]]
     selected_predictions = [predictions[index] for index in selected_indices[:count]]
     return selected, {
@@ -2225,6 +2254,7 @@ def _select_surrogate_candidates(
         "training_sample_method": SAMPLE_METHOD,
         "candidate_pool": len(candidates),
         "selected_candidates": len(selected),
+        "random_exploration_floor": exploration_floor,
         "selection_provenance": [
             {'pool_index': index, 'source': selection_sources[index],
              'predicted_mean': predictions[index][0], 'predicted_std': predictions[index][1]}
@@ -2252,6 +2282,9 @@ def _select_surrogate_candidates(
 
 
 def _promote_candidates(records, keep_count):
+    if any(record.get('sample_uncertain') for record in records):
+        from optimizer_discovery import promote_with_uncertainty
+        return promote_with_uncertainty(records, keep_count)
     ranked = sorted(
         records,
         key=lambda record: (
@@ -2832,7 +2865,62 @@ def _gate_auto_records(records, state, base_tune, range_start=None, range_end=No
     return records
 
 
-def _run_auto_stage(
+def _record_stage_compute(state, cycle, stage, records, wall_seconds):
+    """Observed cost only; worker durations are elapsed service time, not CPU."""
+    key = f'{cycle}:{stage}'
+    previous = state.setdefault('compute_budget', {}).get(key, {})
+    eligible = sum(_record_comparable_score(r) is not None and not r.get('error') for r in records)
+    state['compute_budget'][key] = dict(cycle=cycle, stage=stage, evaluations=len(records),
+        eligible=eligible, rejected=len(records)-eligible,
+        evaluation_seconds=sum(float(r.get('duration', 0) or 0) for r in records),
+        wall_seconds=previous.get('wall_seconds', 0.) + wall_seconds,
+        cpu_seconds=None, promoted=previous.get('promoted'), cost_per_promoted_candidate=None)
+
+
+def _run_auto_stage(args, cycle, stage, candidates, range_start, range_end, base_tune,
+                    cycle_dir, state, state_path, min_trades_override=None, fixed_warmup_override=None):
+    """Reuse only canonical aliases in this exact stage invocation and its resume."""
+    from optimizer_discovery import canonical_groups, annotate_rung
+    from optimizer_temporal import TemporalPolicy, sample_policy, environment_identity
+    policy = TemporalPolicy(**state.get('temporal_policy', {}))
+    fingerprints = state.get('temporal_fingerprints') or {}
+    adapter = _adapter_from_spec(state['config'].get('strategy', 'ma'))
+    groups = [[c] for c in candidates]
+    if policy.version >= 2 and stage.startswith('discovery') and all(
+            fingerprints.get(k) for k in ('code_sha256', 'data_sha256', 'strategy_code_sha256')):
+        groups = canonical_groups(candidates, adapter, base_tune)
+    representatives = [group[0] for group in groups]
+    if len(representatives) < len(candidates):
+        if fixed_warmup_override is None:
+            fixed_warmup_override = max((adapter.warmup_candles({**base_tune, **c['params']}) for c in candidates), default=0) if state['config'].get('indicator_warmup') else 0
+        _write_json(Path(cycle_dir) / f'{stage}_reuse.json', dict(environment=environment_identity(state),
+            start=range_start, end=range_end, warmup=fixed_warmup_override,
+            aliases={g[0]['candidate_id']: [c['candidate_id'] for c in g[1:]] for g in groups if len(g)>1},
+            scope='Only same invocation canonical full parameters; no cross-campaign observation cache'))
+    rows, interrupted = _run_auto_stage_observations(args, cycle, stage, representatives, range_start, range_end,
+        base_tune, cycle_dir, state, state_path, min_trades_override, fixed_warmup_override)
+    by_id = {r['candidate_id']: r for r in rows}
+    expanded = []
+    for group in groups:
+        observation = by_id.get(group[0]['candidate_id'])
+        if observation is not None:
+            for index, candidate in enumerate(group):
+                expanded.append({**observation, 'candidate_id': candidate['candidate_id'], 'params': candidate['params'],
+                    **({'duration': 0., 'observation_reused_from': group[0]['candidate_id']} if index else {})})
+    if policy.version >= 2:
+        sample = sample_policy(policy)
+        for row in expanded:
+            row['sample_policy'] = sample
+        if stage.startswith('discovery_rung'):
+            annotate_rung(expanded, sample, _format_range_bound(range_start), _format_range_bound(range_end),
+                          base_tune, args.max_drawdown or policy.max_drawdown)
+            if not (state.get('optimizer_features') or {}).get('rung_sample_uncertainty', False):
+                for row in expanded:
+                    row['sample_uncertainty_observed'] = row.pop('sample_uncertain')
+    return expanded, interrupted
+
+
+def _run_auto_stage_observations(
     args,
     cycle,
     stage,
@@ -2844,9 +2932,16 @@ def _run_auto_stage(
     state,
     state_path,
     min_trades_override=None,
+    fixed_warmup_override=None,
 ):
     """Evaluate one auto stage and persist every yielded result for exact resume."""
     keys = tuple(state["config"]["parameter_grid"])
+    if state['config'].get('active_profile'):
+        from parameter_profiles import representable
+        fixed = _adapter_from_args(args).default_values(state['config'].get('base_tune', {}))
+        for candidate in candidates:
+            if not representable(candidate['params'], state['config']['parameter_grid'], fixed):
+                raise ValueError(f"{stage}: candidate {candidate['candidate_id']} violates active profile")
     results_path = Path(cycle_dir) / f"{stage}_results.csv"
     _upgrade_auto_stage_csv(results_path, keys)
     existing = _read_auto_stage_records(results_path, candidates,
@@ -2870,6 +2965,7 @@ def _run_auto_stage(
         f"{'-' * 72}", flush=True,
     )
     if not pending:
+        _record_stage_compute(state, cycle, stage, existing, 0.)
         _write_auto_stage_checkpoint(
             cycle_dir, stage, existing, base_tune, len(existing), total, state
         )
@@ -2913,7 +3009,7 @@ def _run_auto_stage(
     ]
     fixed_warmup = _maximum_candidate_warmup(
         strategy_spec, base_tune, tasks, use_indicator_warmup
-    )
+    ) if fixed_warmup_override is None else fixed_warmup_override
 
     with results_path.open("a" if append else "w", newline="", encoding="utf-8") as csv_file:
         writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
@@ -3082,6 +3178,8 @@ def _run_auto_stage(
     )
     if not interrupted:
         _clear_auto_stage_checkpoint(cycle_dir, stage)
+    _record_stage_compute(state, cycle, stage, ordered, time.perf_counter()-started)
+    _write_json(state_path, state)
     print(f"{stage.upper()} | {'INTERRUPTED' if interrupted else 'COMPLETE'} | Run end: {log_time(_timestamp_now())} UTC | "
           f"elapsed={time.perf_counter() - started:.2f}s | "
           f"eligible={progress.eligible} rejected={progress.rejected} errors={progress.errors}", flush=True)
@@ -3385,6 +3483,7 @@ def _flatten_hall_record(record, keys, rank, state=None):
 
 
 def _candidate_summary(record, rank, parameter_file, state=None):
+    from optimizer_evidence import CandidateEvidence
     final_metrics = record.get("stage_metrics", {}).get("final", {}) or {}
     summary = {
         "rank": rank,
@@ -3400,6 +3499,9 @@ def _candidate_summary(record, rank, parameter_file, state=None):
         "parameter_file": str(parameter_file).replace("\\", "/"),
         "stage_scores": record.get("stage_scores", {}),
         "stage_metrics": record.get("stage_metrics", {}),
+        "temporal_required": record.get('temporal_required', False),
+        "temporal_evidence": record.get('temporal_evidence'),
+        "candidate_evidence": CandidateEvidence.from_record(record).to_dict(),
         "effective_params": record.get("effective_params") or record.get("params") or {},
     }
     summary["monthly_performance"] = _monthly_performance_summary(
@@ -3817,6 +3919,8 @@ def _save_auto_recovery_files(output_dir, hall, importance, state):
     """Bounded JSON saves only: no history scans, analytics, or workbooks."""
     output_dir = Path(output_dir)
     for record in hall:
+        if state.get('temporal_policy'):
+            record['temporal_required'] = True
         record.update(_auto_candidate_decision(record))
     ranked_hall = sorted(hall, key=_auto_candidate_rank_key, reverse=True)
     _write_json(output_dir / "hall_of_fame.json", ranked_hall)
@@ -3919,6 +4023,8 @@ def _write_auto_reports(output_dir, hall, importance, state, keys, excel_enabled
         "hall_of_fame_size": len(ranked_hall),
         "best_robust_score": ranked_hall[0]["robust_score"] if ranked_hall else None,
         "best_decision": ranked_hall[0].get("decision") if ranked_hall else None,
+        "accepted_candidates": sum(record.get('decision') == 'ACCEPT' for record in ranked_hall),
+        "acceptance_requires_temporal_evidence": bool(state.get('temporal_policy')),
         "best_recency_score": ranked_hall[0].get("recency_score") if ranked_hall else None,
         "best_params": ranked_hall[0]["effective_params"] if ranked_hall else None,
         "recommended_params_file": "best_params.json",
@@ -3959,6 +4065,9 @@ def _write_auto_reports(output_dir, hall, importance, state, keys, excel_enabled
         _write_best_params_manifest(
             output_dir,
             status=(
+                ('temporally_validated_ACCEPT' if best_record.get('decision') == 'ACCEPT'
+                 else 'WATCH_research_candidate' if best_record.get('decision') == 'WATCH'
+                 else 'REJECT_no_accepted_candidate') if state.get('temporal_policy') else
                 "final" if state.get("status") == "completed"
                 else "best_available_auto_checkpoint"
             ),
@@ -4099,6 +4208,10 @@ def run_auto_optimization(args, grid=None):
     profile = getattr(args, "profile", None) or (
         "full" if "full" in profiles else next(iter(profiles))
     )
+    from parameter_profiles import assert_resume_profile
+    active_profile = getattr(args, '_profile_metadata', {}).get(profile)
+    if saved_config and active_profile:
+        assert_resume_profile(saved_config.get('active_profile'), active_profile)
     if saved_config and saved_config.get("parameter_grid"):
         grid = {
             key: list(values)
@@ -4136,6 +4249,11 @@ def run_auto_optimization(args, grid=None):
     config = _auto_configuration(
         args, profile, grid, base_tune, base_description, resolved_end
     )
+    from parameter_profiles import fingerprint
+    if active_profile:
+        config['active_profile'] = active_profile
+        config['canonical_domain_fingerprint'] = fingerprint(_adapter_from_args(args).parameter_domains)
+        config['base_config_fingerprint'] = fingerprint(_adapter_from_args(args).default_values(base_tune))
     optimizer_features = _auto_feature_configuration(args)
     focus_seed = _load_json(output_dir / 'direction_focus_seed.json', {})
     if optimizer_features['direction_focus']:
@@ -4188,17 +4306,25 @@ def run_auto_optimization(args, grid=None):
         saved_runtime_config.setdefault(
             "snapshot_top", int(getattr(args, "snapshot_top", 100))
         )
+        # Legacy checkpoints have no source fingerprint: pin their saved semantics,
+        # rather than silently blessing a different current profile.
+        if 'active_profile' not in saved_runtime_config:
+            for key in ('active_profile', 'canonical_domain_fingerprint', 'base_config_fingerprint'):
+                config.pop(key, None)
         state["config"] = saved_runtime_config
         if state.get("config") != config:
             raise ValueError(
                 "auto checkpoint settings differ from this command; use the original "
-                "profile, ranges, test counts, base parameters, and constraints"
+                "profile, ranges, test counts, base parameters, and constraints; changed: " + repr({k: (state["config"].get(k), config.get(k)) for k in set(config) | set(state["config"]) if state["config"].get(k) != config.get(k)})
             )
         saved_features = state.get("optimizer_features")
         if saved_features is not None:
+            saved_features.setdefault('exploration_floor', False)
             saved_features.setdefault('block_search', False)
             saved_features.setdefault('direction_focus', False)
             saved_features.setdefault('learning_target', 'rank')
+            saved_features.setdefault('temporal_learning', 'off')
+            saved_features.setdefault('rung_sample_uncertainty', False)
             saved_features.setdefault('minimum_trades_policy', 'fixed')
             saved_features.setdefault('minimum_trades_per_day', 0.0)
         if saved_features is not None and "surrogate_max_samples" not in saved_features:
@@ -4308,6 +4434,37 @@ def run_auto_optimization(args, grid=None):
         if transfer['summary']['mode'] == 'compatible_history' and not resume_existing:
             importance = transfer.get('source_importance') or importance
             mutation_guidance = transfer.get('source_mutation_guidance') or mutation_guidance
+    from dataclasses import asdict
+    from optimizer_temporal import policy_from_args
+    temporal_policy = state.get('temporal_policy') or asdict(policy_from_args(args))
+    if state.get('temporal_policy') and state['temporal_policy'] != temporal_policy:
+        raise ValueError('Temporal audit policy differs from the saved experiment')
+    if 'temporal_policy' not in state and resume_existing:
+        state['temporal_migration'] = dict(cycle=state['cycle'],
+            reason='Fixed-window ACCEPT becomes WATCH until recent temporal evidence is available; existing plans preserved')
+    state['temporal_policy'] = temporal_policy
+    fingerprints = getattr(args, '_temporal_fingerprints', None)
+    if fingerprints is None and config.get('data_file') and Path(config['data_file']).is_file():
+        fingerprints = build_run_fingerprints(config['data_file'], Path(__file__).resolve().parent,
+                                              config, code_root=Path(__file__).resolve().parent).to_dict()
+    fingerprints = dict(fingerprints or {})
+    strategy_source = getattr(_adapter_from_args(args).module, '__file__', None)
+    if strategy_source and Path(strategy_source).is_file():
+        import hashlib
+        fingerprints['strategy_code_sha256'] = hashlib.sha256(Path(strategy_source).read_bytes()).hexdigest()
+    previous_fingerprints = state.get('temporal_fingerprints') or {}
+    if previous_fingerprints and fingerprints and any(previous_fingerprints.get(key) != fingerprints.get(key)
+            for key in ('code_sha256', 'data_sha256', 'strategy_code_sha256')):
+        raise ValueError('Campaign code/data fingerprints changed; create a new evolution campaign to retest proposals')
+    state['temporal_fingerprints'] = fingerprints or {}
+    if not state.get('date_protocol', {}).get('holdout_start') and getattr(args, 'holdout_start', None):
+        state.setdefault('date_protocol', {})['holdout_start'] = args.holdout_start
+    # Reclassify legacy and resumed hall records before any report can publish ACCEPT.
+    from optimizer_temporal import apply_evidence, environment_identity
+    temporal_environment = environment_identity(state)
+    temporal_output_dir = Path(getattr(args, '_temporal_output_dir', output_dir))
+    temporal_evidence = _load_json(temporal_output_dir / 'temporal_audit' / temporal_environment / 'evidence.json', {}) or {}
+    apply_evidence(hall, temporal_evidence, _adapter_from_args(args), base_tune, temporal_environment)
     removed_files, compressed_csvs, removed_bytes = _safe_cleanup_completed_auto_cycles(
         output_dir, state["cycle"], show_progress=resume_existing
     )
@@ -4488,7 +4645,7 @@ def run_auto_optimization(args, grid=None):
                 if optimizer_features.get('block_search'):
                     from optimizer_blocks import parameter_blocks, plan_block
                     from directional_focus import generate_focused
-                    block_plan = plan_block(parameter_blocks(_adapter_from_args(args), grid),
+                    block_plan = plan_block(parameter_blocks(_adapter_from_args(args), grid, profiles),
                                             state.get('block_search'))
                     if block_plan:
                         anchor = {**base_tune, **continuation_base, **generator.baseline}
@@ -4498,8 +4655,7 @@ def run_auto_optimization(args, grid=None):
                     from directional_focus import plan_focus, generate_focused
                     focus_plan = plan_focus(eligible_parents or focus_seed.get('hall', []), grid,
                         _adapter_from_args(args).identifier, state.get('direction_focus'), continuation_base)
-                    anchor = {**base_tune, **continuation_base,
-                              **{key: continuation_base.get(key, generator.baseline[key]) for key in keys}}
+                    anchor = {**base_tune, **generator.project(continuation_base)}
                     focus_plan.update(anchor_candidate_id=(continuation_parent or {}).get('candidate_id'),
                                       evidence_origin='current_campaign' if eligible_parents else 'source_snapshot')
                     focused = generate_focused(generator, int(args.auto_tests * focus_plan['fraction']), focus_plan, anchor)
@@ -4525,9 +4681,15 @@ def run_auto_optimization(args, grid=None):
                         f"\nCandidate pool reached {len(generated_pool):,}/{pool_target:,} "
                         "unique valid configurations; continuing with the available pool."
                     )
+                from optimizer_evidence import temporal_learning_overlay
+                learning_environment = environment_identity(state)
+                learning_history = temporal_learning_overlay(history,
+                    _load_json(temporal_output_dir / 'temporal_audit' / learning_environment / 'evidence.json', {}) or {},
+                    _adapter_from_args(args), base_tune, learning_environment,
+                    optimizer_features.get('temporal_learning', 'off'))
                 generated, surrogate_metadata = _select_surrogate_candidates(
                     generated_pool,
-                    history,
+                    learning_history,
                     args.auto_tests - len(focused),
                     keys,
                     grid,
@@ -4571,6 +4733,15 @@ def run_auto_optimization(args, grid=None):
                 bind_selection_provenance(surrogate_metadata, selected_before_transfer, discovery_pool, keys, imported, focused,
                                           focus_plan.get('reference_candidate_id'),
                                           focus_source='parameter_block' if block_plan else 'direction_focus')
+                generation_rows = [{'candidate_id': row['candidate_id'],
+                    'source': generator.generation_sources.get(_candidate_signature(row['params'], keys), 'seed_or_focused')}
+                    for row in discovery_pool]
+                _write_json(cycle_dir / 'candidate_generation.json', {
+                    **generator.generation_stats, 'selected': len(discovery_pool),
+                    'focused_selected': len(focused), 'transferred_selected': len(imported),
+                    'material_region_proxy_count': len({_diversity_fingerprint(row['params'], keys, grid) for row in discovery_pool}),
+                    'region_definition': 'configured-domain bins; coverage proxy, not proven robust regions',
+                    'selection_provenance': generation_rows})
                 if focus_plan:
                     focus_plan.update(cycle=cycle, requested_tests=int(args.auto_tests * focus_plan['fraction']),
                         actual_tests=len(focused), total_tests=len(discovery_pool),
@@ -4603,6 +4774,10 @@ def run_auto_optimization(args, grid=None):
                             f"fallback {mix['fallback_quality']:.0%} | "
                             f"transfer {mix['transfer']:.0%}"
                         )
+            if getattr(_adapter_from_args(args).module, 'OPTIMIZER_PROFILE_SOURCES', None):
+                from parameter_profiles import representable
+                if any(not representable(row['params'], grid) for row in discovery_pool):
+                    raise ValueError('Candidate plan violates the active search profile; use evolve to retest historical proposals')
             if not discovery_pool:
                 state.update({"status": "exhausted", "updated_at": _timestamp_now()})
                 _write_json(state_path, state)
@@ -4610,6 +4785,7 @@ def run_auto_optimization(args, grid=None):
                 break
 
             stage_results = {}
+            rung_results = {}
             from directional_focus import retain_reference
             saved_focus_plan = _load_json(cycle_dir / 'direction_focus.json', {})
             focus_reference = next((row for row in discovery_pool
@@ -4673,6 +4849,8 @@ def run_auto_optimization(args, grid=None):
                     if interrupted:
                         _save_auto_recovery_files(output_dir, hall, importance, state)
                         return hall[0] if hall else None
+
+                    rung_results[rung_stage] = previous_records
 
                 discovery_plan_path = cycle_dir / "discovery_candidates.json"
                 if discovery_plan_path.is_file():
@@ -4851,6 +5029,9 @@ def run_auto_optimization(args, grid=None):
                     return hall[0] if hall else None
 
             finalists = _combine_auto_stage_records(stage_results, average_ties=optimizer_features.get('direction_focus', False))
+            for finalist in finalists:
+                finalist['temporal_required'] = True
+                finalist.update(_auto_candidate_decision(finalist))
             block_path = cycle_dir / 'block_search.json'
             if block_path.is_file():
                 from optimizer_blocks import update_block
@@ -4873,6 +5054,11 @@ def run_auto_optimization(args, grid=None):
                 if saved_selection.get('selection_provenance'):
                     saved_selection['selection_outcomes'] = selection_outcomes(saved_selection, stage_results)
                     _write_json(provenance_path, saved_selection)
+            generation_path = cycle_dir / 'candidate_generation.json'
+            if generation_path.is_file():
+                generation = _load_json(generation_path)
+                generation['selection_outcomes'] = selection_outcomes(generation, stage_results)
+                _write_json(generation_path, generation)
             if history_cache is not None:
                 # Restore this cycle's complete Discovery rows before applying
                 # final labels: interim cache compaction must not hide finalists.
@@ -4901,6 +5087,43 @@ def run_auto_optimization(args, grid=None):
                 args.auto_hall_size,
                 _adapter_from_args(args),
             )
+            temporal_cycle = cycle + int(getattr(args, '_temporal_cycle_offset', 0))
+            temporal_pool = hall + list(getattr(args, '_temporal_archive', []))
+            _run_random_window_audit(args, temporal_pool, temporal_output_dir, temporal_cycle, ranges['final'][1],
+                temporal_context=dict(state=state, grid=grid, adapter=_adapter_from_args(args), base=base_tune))
+            hall.sort(key=_auto_candidate_rank_key, reverse=True)
+            temporal_environment = environment_identity(state)
+            apply_evidence(finalists, _load_json(temporal_output_dir / 'temporal_audit' / temporal_environment / 'evidence.json', {}) or {},
+                           _adapter_from_args(args), base_tune, temporal_environment)
+            from optimizer_discovery import funnel_metrics, source_yield, bounded_coverage
+            accepted_ids = [r['candidate_id'] for r in finalists if (r.get('temporal_evidence') or {}).get('status') == 'ACCEPT']
+            observed_stages = {**rung_results, **stage_results}
+            yield_report = funnel_metrics(observed_stages, accepted_ids,
+                temporal_compute=state.get('temporal_audits', {}).get(str(temporal_cycle)))
+            yield_report['allocation_source_yield'] = source_yield(
+                (_load_json(provenance_path, {}) or {}).get('selection_provenance', []), observed_stages, accepted_ids)
+            yield_report['generation_source_yield'] = source_yield(
+                (_load_json(generation_path, {}) or {}).get('selection_provenance', []), observed_stages, accepted_ids)
+            yield_report['generation_counts'] = {key: value for key, value in (_load_json(generation_path, {}) or {}).items()
+                                                 if key not in ('selection_provenance', 'selection_outcomes')}
+            yield_report['coverage'] = bounded_coverage(discovery_pool, grid)
+            yield_report['regions_per_1000'] = 1000*yield_report['coverage']['effective_regions']/yield_report['evaluations'] if yield_report['evaluations'] else None
+            _write_json(cycle_dir / 'funnel_yield.json', yield_report)
+            ordered_stages = [s for s in AUTO_STAGE_ORDER if s in stage_results]
+            for position, stage in enumerate(ordered_stages[:-1]):
+                budget_row = state.get('compute_budget', {}).get(f'{cycle}:{stage}')
+                if budget_row is not None:
+                    promoted = len(stage_results[ordered_stages[position+1]])
+                    budget_row['promoted'] = promoted
+                    budget_row['cost_per_promoted_candidate'] = budget_row['evaluation_seconds']/promoted if promoted else None
+            temporal_cost = state.get('temporal_audits', {})
+            stage_wall = sum(r['wall_seconds'] for r in state.get('compute_budget', {}).values())
+            temporal_wall = sum(r['wall_time'] for r in temporal_cost.values())
+            _write_json(output_dir / 'compute_budget.json', dict(stages=state.get('compute_budget', {}),
+                temporal_audits=temporal_cost, temporal_audit_evaluations=sum(r['evaluations_executed'] for r in temporal_cost.values()),
+                temporal_audit_wall_time=temporal_wall,
+                temporal_percentage_of_measured_stage_wall_time=100*temporal_wall/(stage_wall+temporal_wall) if stage_wall+temporal_wall else None,
+                cpu_time_available=False))
             progress = update_search_progress(state, finalists, cycle, time.perf_counter()-cycle_timer,
                                               int(state.get('total_evaluations', 0))-cycle_evaluations_before)
             _write_json(output_dir / 'search_progress.json', progress)
@@ -5125,6 +5348,10 @@ def _staged_report_rows(records):
 
 def _write_staged_ranking(output_dir, records, top_n, *, snapshot_dir=None,
                           excel_enabled=True, state=None):
+    if any(record.get('temporal_required') for record in records):
+        records = sorted(records, key=_auto_candidate_rank_key, reverse=True)
+        for record in records:
+            record.update(_auto_candidate_decision(record))
     ranked = list(records)[:max(1, int(top_n))]
     if not ranked:
         return
@@ -5137,7 +5364,8 @@ def _write_staged_ranking(output_dir, records, top_n, *, snapshot_dir=None,
     _write_json(output_dir / "best_params.json", ranked[0]["effective_params"])
     _write_best_params_manifest(
         output_dir,
-        status="final",
+        status=(('temporally_validated_ACCEPT' if ranked[0].get('decision') == 'ACCEPT' else 'WATCH_research_candidate')
+                if ranked[0].get('temporal_required') else 'final'),
         selection_basis="rank #1 robust winner across completed staged optimization phases",
         metrics=ranked[0].get("stage_metrics", {}).get("final", {}),
         candidate_id=ranked[0].get("candidate_id"),
@@ -5165,7 +5393,8 @@ def _write_staged_ranking(output_dir, records, top_n, *, snapshot_dir=None,
         _write_json(snapshot_dir / "best_params.json", ranked[0]["effective_params"])
         _write_best_params_manifest(
             snapshot_dir,
-            status="immutable_snapshot",
+            status=(('temporally_validated_ACCEPT' if ranked[0].get('decision') == 'ACCEPT' else 'WATCH_research_candidate')
+                    if ranked[0].get('temporal_required') else 'immutable_snapshot'),
             selection_basis="rank #1 staged winner captured by this snapshot",
             metrics=ranked[0].get("stage_metrics", {}).get("final", {}),
             candidate_id=ranked[0].get("candidate_id"),
@@ -5240,7 +5469,8 @@ def _write_auto_cycle_snapshot(output_dir, hall, cycle, top_n, grid, state):
         _write_json(snapshot_dir / "best_params.json", selected[0]["effective_params"])
         _write_best_params_manifest(
             snapshot_dir,
-            status="immutable_snapshot",
+            status=(('temporally_validated_ACCEPT' if selected[0].get('decision') == 'ACCEPT' else 'WATCH_research_candidate')
+                    if selected[0].get('temporal_required') else 'immutable_snapshot'),
             selection_basis="rank #1 plateau-adjusted Auto winner at this cycle boundary",
             metrics=selected[0].get("stage_metrics", {}).get("final", {}),
             candidate_id=selected[0].get("candidate_id"),
@@ -5338,8 +5568,12 @@ def _write_auto_cycle_snapshot(output_dir, hall, cycle, top_n, grid, state):
 def _generate_random_audit_windows(
     earliest, recent_start, end, count, recent_ratio, seed,
     min_months=6, max_months=12,
+    *, calendar_months=False, max_overlap=.9,
 ):
     """Build deterministic, unique random windows with a recent-data quota."""
+    if calendar_months:
+        from optimizer_temporal import calendar_windows
+        return calendar_windows(earliest, end, count, seed, min_months, max_months, max_overlap)
     earliest_index = _bound_index(earliest)
     recent_index = max(earliest_index, _bound_index(recent_start))
     end_index = _bound_index(end)
@@ -5396,8 +5630,14 @@ def _generate_random_audit_windows(
     return windows
 
 
-def _aggregate_random_audit(records, candidates, expected_windows):
+def _aggregate_random_audit(records, candidates, expected_windows, temporal_policy=None, temporal_accumulated=False):
     """Rank candidates by cross-window percentile, downside, and consistency."""
+    if temporal_policy is not None:
+        from optimizer_temporal import aggregate_temporal
+        return [dict(candidate_id=c['candidate_id'], **aggregate_temporal(
+            [r for r in records if r['candidate_id'] == c['candidate_id']], expected_windows, temporal_policy,
+            require_complete=not temporal_accumulated))
+            for c in candidates]
     candidate_map = {record["candidate_id"]: record for record in candidates}
     by_window = {}
     for record in records:
@@ -5472,8 +5712,15 @@ def _aggregate_random_audit(records, candidates, expected_windows):
     return summaries
 
 
-def _run_random_window_audit(args, candidates, output_dir, block, final_end):
+def _run_random_window_audit(args, candidates, output_dir, block, final_end, *, temporal_context=None):
     """Evaluate staged finalists on shared random periods and publish robust winner."""
+    if temporal_context is not None:
+        from optimizer_temporal import run_periodic_audit
+        return run_periodic_audit(args, candidates, output_dir, block, **temporal_context)
+    if any(candidate.get('temporal_required') for candidate in candidates):
+        # Modern staged campaigns already audit at global cycle boundaries.
+        # Do not rerun the legacy block audit or overwrite temporal decisions.
+        return None
     candidate_count = min(int(args.random_audit_top), len(candidates))
     if candidate_count <= 0 or int(args.random_audit_tests) <= 0:
         return None
@@ -5612,7 +5859,7 @@ def _run_random_window_audit(args, candidates, output_dir, block, final_end):
         _write_json(output_dir / "best_params.json", summaries[0]["effective_params"])
         _write_best_params_manifest(
             output_dir,
-            status="final_random_window_audit",
+            status="legacy_random_window_research_candidate",
             selection_basis="rank #1 finalist by development random-window robustness audit",
             metrics=summaries[0],
             candidate_id=summaries[0].get("candidate_id"),
@@ -6999,6 +7246,10 @@ def run_staged_optimization(args):
         "random_audit_min_months": int(args.random_audit_min_months),
         "random_audit_max_months": int(args.random_audit_max_months),
     }
+    if not persisted_state or 'profile_fingerprints' in persisted_state.get('config', {}):
+        from parameter_profiles import fingerprint
+        staged_config['profile_fingerprints'] = {
+            name: fingerprint(parameter_profiles[name]) for _, name in staged_phases}
     if state_path.is_file():
         state = persisted_state or {}
         saved_staged_config = state.get("config") or {}
@@ -7084,6 +7335,9 @@ def run_staged_optimization(args):
         phase_args = argparse.Namespace(**vars(args))
         phase_args.__dict__.pop('_scope_base_tune', None)
         phase_args.staged = False
+        phase_args._temporal_cycle_offset = int(state['cycles_completed'])
+        phase_args._temporal_output_dir = str(output_dir)
+        phase_args._temporal_archive = archive
         phase_args.profile = profile_name
         phase_args.output_dir = str(phase_dir)
         phase_args.auto_cycles = int(args.stage_cycles)
@@ -7253,6 +7507,19 @@ def run_optimization(args, grid=None):
     base_tune, base_description = _load_base_tune(args)
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    from parameter_profiles import fingerprint, assert_resume_profile
+    manifest_path = output_dir / 'parameter_profile.json'
+    active_profile = getattr(args, '_profile_metadata', {}).get(profile)
+    profile_manifest = dict(strategy=_adapter_from_args(args).identifier, active_profile=active_profile,
+                            parameter_grid=grid, grid_fingerprint=fingerprint(grid),
+                            canonical_domain_fingerprint=fingerprint(_adapter_from_args(args).parameter_domains),
+                            base_config_fingerprint=fingerprint(_adapter_from_args(args).default_values(base_tune)))
+    if getattr(args, 'resume', False) and manifest_path.is_file():
+        previous_manifest = _load_json(manifest_path)
+        assert_resume_profile(previous_manifest.get('active_profile'), active_profile or {})
+        if previous_manifest != profile_manifest:
+            raise ValueError('Search profile or base configuration changed; start a new experiment')
+    _write_json(manifest_path, profile_manifest)
     results_path = output_dir / "optimization_results.csv"
     fieldnames = _result_fieldnames(keys)
 
@@ -7617,6 +7884,11 @@ def _main(argv=None):
     try:
         args._strategy_adapter = _adapter_from_spec(args.strategy)
         if getattr(args, '_resume_grid', None):
+            if (getattr(args, '_resume_state', {}).get('config') or {}).get('active_profile'):
+                _profiles_from_args(args)  # Read current source before using the saved search grid.
+                from parameter_profiles import assert_resume_profile
+                assert_resume_profile(args._resume_state['config']['active_profile'],
+                                      args._profile_metadata[args.profile])
             args._parameter_profiles = {args.profile: args._resume_grid}
         else:
             args._parameter_profiles = _profiles_from_args(args)
@@ -7668,7 +7940,13 @@ def _main(argv=None):
     if args.list_profiles:
         print(f"Strategy: {args._strategy_adapter.identifier}")
         for name, grid in args._parameter_profiles.items():
-            print(f"{name}: {len(grid)} parameters | {grid_size(grid):,} grid combinations")
+            metadata = args._profile_metadata.get(name, {})
+            source_spec = (args._strategy_adapter.profile_sources() or {}).get(name)
+            applicability = ','.join(source_spec) if isinstance(source_spec, dict) else 'all timeframes'
+            print(f"{name}: source={metadata.get('source')} | timeframe={metadata.get('timeframe')} | "
+                  f"applies={applicability} | "
+                  f"{sum(len(v)>1 for v in grid.values())} mutable | {sum(len(v)==1 for v in grid.values())} singleton | "
+                  f"{grid_size(grid):,} raw combinations | fingerprint={metadata.get('fingerprint')}")
         return
     try:
         _activate_strategy_market_data(args, args._strategy_adapter)
@@ -8063,6 +8341,7 @@ def _main(argv=None):
     if getattr(args, '_market_data_source', None) is not None:
         resolved_cli_config['data_file'] = str(args._market_data_source.data_file)
     resolved_cli_config["resolved_parameter_profiles"] = args._parameter_profiles
+    resolved_cli_config['profile_metadata'] = getattr(args, '_profile_metadata', {})
     campaign_config_path = Path(args.output_dir) / 'campaign_config.json'
     if not campaign_config_path.exists():
         if not args.auto and not args.research and not args.sealed_holdout:

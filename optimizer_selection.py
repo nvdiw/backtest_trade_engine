@@ -110,6 +110,8 @@ def _combine_auto_stage_records(stage_records, average_ties=False):
             "stage_scores": stage_scores,
             "stage_metrics": stage_metrics,
         }
+        if latest.get('sample_policy'):
+            combined_record['sample_policy'] = latest['sample_policy']
         combined_record.update(_auto_candidate_decision(combined_record))
         combined.append(combined_record)
     combined.sort(key=_auto_candidate_rank_key, reverse=True)
@@ -124,14 +126,25 @@ def _auto_candidate_decision(record):
     stages = record.get("stage_metrics", {}) or {}
     final_metrics = stages.get("final", {}) or {}
     from optimizer_evidence import directional_evidence
-    side_evidence = directional_evidence(final_metrics, record.get('effective_params') or record.get('params'))
+    params = record.get('effective_params') or record.get('params')
+    side_evidence = directional_evidence(final_metrics, params)
+    sample = None
+    if record.get('sample_policy'):
+        from optimizer_policy import sample_evidence
+        sample = sample_evidence(final_metrics, record['sample_policy'], params,
+                                 final_metrics.get('range_start'), final_metrics.get('range_end'))
+        if sample['directional']:
+            side_evidence = sample['directional']
     final_return = _finite_number(final_metrics.get("total_profit_percent"))
     final_drawdown = _finite_number(final_metrics.get("maximum_drawdown"))
-    liquidations = sum(
-        int((metrics or {}).get("liquidations", 0) or 0)
-        for metrics in stages.values()
-    )
+    liquidation_values = [_finite_number((metrics or {}).get('liquidations', 0)) for metrics in stages.values()]
+    liquidations = sum(value for value in liquidation_values if value is not None)
     reject_reasons = []
+    if any(value is None for value in liquidation_values):
+        reject_reasons.append('invalid liquidation observation')
+    if any(key in final_metrics and _finite_number(final_metrics[key]) is None
+           for key in ('total_profit_percent', 'maximum_drawdown', 'closed_trades')):
+        reject_reasons.append('invalid final financial observation')
     if robust is None:
         reject_reasons.append("invalid robust score")
     if liquidations > 0:
@@ -189,6 +202,18 @@ def _auto_candidate_decision(record):
             decision = 'WATCH'
             reasons = [reason for reason in reasons if reason != 'eligible for independent Research validation']
         reasons += side_reasons
+    if sample is not None and sample['sample_status'] != 'SUFFICIENT':
+        if decision == 'ACCEPT':
+            decision = 'WATCH'
+        reasons.append('Final duration-normalized sample is insufficient')
+    if record.get('temporal_required'):
+        temporal = record.get('temporal_evidence') or {}
+        if temporal.get('status') == 'REJECT':
+            decision = 'REJECT'
+            reasons.append('temporal safety or repeated generalization failure')
+        elif temporal.get('status') != 'ACCEPT' and decision == 'ACCEPT':
+            decision = 'WATCH'
+            reasons.append('recent temporal evidence is missing, incomplete or mixed')
     return {
         "decision": decision,
         "directional_evidence": side_evidence,
@@ -209,6 +234,8 @@ def _auto_candidate_rank_key(record):
     return (
         decision_priority[decision['decision']],
         coverage,
+        ((record.get('temporal_evidence') or {}).get('qualified_window_ratio', 0)
+         if record.get('temporal_required') else 0),
         score('robust_score'),
         score('recency_score'),
         score('stage_consistency_score'),

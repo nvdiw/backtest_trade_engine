@@ -1,12 +1,50 @@
 """Bounded learning targets using measured net results on selection data only."""
 import math
 import statistics
+from dataclasses import dataclass, field, asdict
+
+
+@dataclass
+class CandidateEvidence:
+    """Serializable observations, separate from eligibility, learning and rank.
+
+    None means unmeasured; overlapping stage counts are never pooled as samples.
+    """
+    profitability: dict = field(default_factory=dict)
+    risk: dict = field(default_factory=dict)
+    sample_quality: dict = field(default_factory=dict)
+    generalization: dict = field(default_factory=dict)
+    stability: dict = field(default_factory=dict)
+    cost_robustness: dict = field(default_factory=dict)
+    statistical: dict = field(default_factory=dict)
+
+    @classmethod
+    def from_record(cls, record):
+        from optimizer_policy import sample_evidence
+        stages = record.get('stage_metrics') or {}
+        final = stages.get('final') or {}
+        def measured(*keys):
+            return {key: finite(final.get(key), None) for key in keys}
+        return cls(measured('total_profit_percent', 'profit_factor', 'expectancy_percent'),
+                   measured('maximum_drawdown', 'liquidations'),
+                   sample_evidence(final, record.get('sample_policy'), record.get('effective_params') or record.get('params'),
+                                   final.get('range_start'), final.get('range_end')),
+                   dict(stage_returns={stage: finite(metrics.get('total_profit_percent'), None)
+                                       for stage, metrics in stages.items()},
+                        temporal=record.get('temporal_evidence')),
+                   dict(stage_consistency=record.get('stage_consistency_score'),
+                        parameter_neighborhood=record.get('plateau_stability')),
+                   measured('total_fees', 'estimated_slippage', 'trades_per_day'),
+                   {key: record.get(key) for key in ('bootstrap', 'psr', 'dsr', 'pbo')})
+
+    def to_dict(self):
+        return asdict(self)
 
 
 DIRECTIONAL_MIN_TRADES = 30
 
 
-def directional_evidence(result, parameters=None):
+def directional_evidence(result, parameters=None, minimum=DIRECTIONAL_MIN_TRADES):
     """Per-side sample coverage, not a probability or independent validation.
 
     Use one evaluation window only, never sum overlapping funnel trade counts.
@@ -23,11 +61,11 @@ def directional_evidence(result, parameters=None):
             status = 'DISABLED'
         elif count is None or count < 0 or profit is None:
             status = 'MISSING'
-        elif count < DIRECTIONAL_MIN_TRADES:
+        elif count < minimum:
             status = 'INSUFFICIENT'
         else:
             status = 'SUFFICIENT'
-        evidence[side] = dict(status=status, trades=count, minimum_trades=DIRECTIONAL_MIN_TRADES,
+        evidence[side] = dict(status=status, trades=count, minimum_trades=minimum,
                               net_profit=profit, profitable=profit is not None and profit > 0,
                               liquidations=result.get(side + '_liquidations'))
     return evidence
@@ -110,3 +148,51 @@ def chronological_probe_indices(history):
     validation = [index for cycle in held_cycles for index in cycles[cycle]]
     fit = [index for cycle in sorted(cycles) if cycle not in held_cycles for index in cycles[cycle]]
     return (validation, fit) if len(validation) >= 4 and len(fit) >= 8 else None
+
+
+def temporal_learning_evidence(summary, mode='bounded'):
+    """Bounded observed support, never a return target or confidence probability."""
+    if not summary:
+        return dict(observed=False, value=None, reason='NOT_OBSERVED')
+    latest = summary.get('current_matrix') or summary
+    if (not latest.get('windows_evaluated') or latest.get('failed_window_count') or
+            (mode == 'completed' and latest.get('windows_evaluated', 0) < latest.get('expected_windows', 1))):
+        return dict(observed=False, value=None, reason='INCOMPLETE')
+    positive = finite(latest.get('positive_window_ratio'), None)
+    qualified = finite(latest.get('qualified_window_ratio'), None)
+    if positive is None or qualified is None:
+        return dict(observed=False, value=None, reason='NOT_OBSERVED')
+    # Missing samples are uncertainty, not evidence of an economic loss.
+    if latest.get('insufficient_sample_windows', 0):
+        return dict(observed=False, value=None, reason='INSUFFICIENT_SAMPLE')
+    value = .5 * max(0., min(1., positive)) + .5 * max(0., min(1., qualified))
+    value = .7 * value + (.3 if latest.get('status') == 'ACCEPT' else 0.)
+    if latest.get('hard_failure') or summary.get('irreversible_failure'):
+        value = 0.
+    return dict(observed=True, value=value, reason='OBSERVED',
+                scope='bounded search guidance; overlapping windows do not increase confidence')
+
+
+def temporal_learning_overlay(history, summaries, adapter, base, environment, mode='off'):
+    """Ephemeral labels: leave persisted funnel labels and missing rows unchanged.
+
+    Rebuild from exact compatible temporal evidence each selection, including resume.
+    No temporally modified labels enter generic history transfer/cache.
+    """
+    from optimizer_temporal import digest
+    output = []
+    for row in history:
+        updated = dict(row)
+        if mode != 'off':
+            params = adapter.canonicalize_candidate(adapter.default_values({**base, **row.get('params', {})}),
+                                                     adapter.default_values(base))
+            summary = summaries.get(digest(params))
+            summary = summary if summary and summary.get('environment') == environment else None
+            evidence = temporal_learning_evidence(summary, mode)
+            updated['temporal_learning_evidence'] = evidence
+            if evidence['observed'] and finite(row.get('learning_score'), None) is not None:
+                updated['funnel_learning_score'] = row['learning_score']
+                updated['learning_score'] = max(0., min(1., row['learning_score'] + .2*(evidence['value']-.5)))
+                updated['learning_source'] = 'temporal_overlay_v1'
+        output.append(updated)
+    return output

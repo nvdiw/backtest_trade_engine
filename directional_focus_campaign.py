@@ -120,52 +120,9 @@ def focus_command(arguments, optimizer_parser):
 
 
 def automatic_continuation(args, arguments, parser):
-    """Continue old shared-grid MA campaigns through the ordinary Auto command.
+    """Compatibility entry point: resume never creates a changed experiment.
 
-    A sibling checkpoint keeps historical parameter columns and model labels
-    intact. Repeating the original resume command finds the same continuation.
+    Use the existing evolve command to request a new profile or direction.
+    Explicit legacy focus preparation remains available for old scripts.
     """
-    from directional_focus import auto_search_space
-    state = getattr(args, '_resume_state', None)
-    if state and (state.get('optimizer_features') or {}).get('block_search'):
-        return None  # Group campaigns preserve their own schedule; evolve upgrades their grid.
-    if not state or not args.auto or any(getattr(args, key, False) for key in
-            ('staged', 'research', 'sealed_holdout', 'dry_run', 'list_params', 'list_profiles', 'refresh_auto_report')):
-        return None
-    config = state['config']
-    if not auto_search_space(config.get('parameter_grid') or {}, config.get('base_tune', {}),
-                             config.get('strategy', 'ma_strategy:ma_strategy'))[2]:
-        return None
-    source = Path(args.output_dir).resolve()
-    from campaign_search_space import upgraded_grid, grid_signature
-    from optimize import _adapter_from_spec
-    grid_override = getattr(args, 'param_grid', None)
-    desired, managed = upgraded_grid(state, source, _adapter_from_spec(config.get('strategy', 'ma')), grid_override)
-    already_adaptive = (state.get('optimizer_features') or {}).get('direction_focus')
-    if already_adaptive and desired == config['parameter_grid']:
-        return None
-    hall_path = source / 'hall_of_fame.json'
-    if not hall_path.is_file() or not json.loads(hall_path.read_text(encoding='utf-8')):
-        return None
-    suffix = '_space_' + grid_signature(desired) if already_adaptive else '_adaptive_auto'
-    target = source.with_name(source.name + suffix)
-    marker = target / 'direction_focus_seed.json'
-    if marker.is_file():
-        origin = json.loads(marker.read_text(encoding='utf-8')).get('source')
-        if Path(origin or '').resolve() != source:
-            raise ValueError('Existing Auto continuation belongs to another source: ' + str(target))
-        if (target / 'auto_state.json').is_file():
-            command = ['--resume', str(target)]
-        else:
-            command = json.loads((target / 'focus_arguments.json').read_text(encoding='utf-8'))
-    else:
-        command, _ = prepare(source, target, parser, grid_override=desired, managed_builtin_grid=managed,
-                             grid_source_override=grid_override)
-    for names, dest in ((('--workers', '-w'), 'workers'), (('--performance',), 'performance'),
-                        (('--auto-cycles', '--cycles'), 'auto_cycles')):
-        if any(token.split('=', 1)[0] in names for token in arguments):
-            command.extend([names[0], str(getattr(args, dest))])
-    print(f"Auto: continuing at cycle {int(state.get('cycles_completed', 0)) + 1} with upgraded Long/Short parameters. "
-          'Historical results remain in ' + str(source))
-    print('Auto continuation: ' + str(target))
-    return command
+    return None

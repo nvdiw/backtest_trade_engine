@@ -363,6 +363,11 @@ def parameter_plateau_scores(
                 if params.get(key) == other.get(key):
                     continue
                 differences += 1
+                if any(isinstance(value, bool) or not isinstance(value, (int, float))
+                       for value in parameter_grid[key]):
+                    # Categorical labels have no adjacent numeric boundary.
+                    adjacent = False
+                    break
                 left = positions[key].get(params.get(key))
                 right = positions[key].get(other.get(key))
                 if left is None or right is None or abs(left - right) > 1:
@@ -383,6 +388,10 @@ def parameter_plateau_scores(
                     continue
                 distances = []
                 for key, configured_values in parameter_grid.items():
+                    if any(isinstance(value, bool) or not isinstance(value, (int, float))
+                           for value in configured_values):
+                        distances.append(float(params.get(key) != other.get(key)))
+                        continue
                     left = grid_ordinal_position(configured_values, params.get(key))
                     right = grid_ordinal_position(configured_values, other.get(key))
                     if left is None or right is None:

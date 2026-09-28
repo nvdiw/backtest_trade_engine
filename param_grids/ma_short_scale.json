@@ -1,0 +1,11 @@
+{
+  "short_scale_in_enabled": [false, true],
+  "short_scale_entry_amount_percent": [0.05, 0.1, 0.15, 0.2, 0.3],
+  "short_scale_entry_profit_trigger_pct": [0.005, 0.01, 0.02, 0.03, 0.039, 0.04, 0.06],
+  "short_scale_entry_loss_trigger_pct": [0.005, 0.01, 0.02, 0.03, 0.04, 0.06],
+  "short_scale_entry_on_profit_enabled": [false, true],
+  "short_scale_entry_on_loss_enabled": [false, true],
+  "short_profit_scale_entry_filter_enabled": [false, true],
+  "short_profit_scale_entry_min_score": [2, 3, 4, 5, 6],
+  "short_profit_scale_entry_atr_ratio_min": [0.8, 0.9, 1.0, 1.1, 1.25, 1.5]
+}

@@ -500,7 +500,7 @@ def load_ma_strategy_tune(path):
 # Every key is an existing MAStrategyConfig setting.  Defaults in
 # ma_strategy_config.py remain unchanged; the optimizer only passes candidates via
 # ``tune`` and writes the winning values to JSON.
-FULL_PARAM_GRID = {
+CANONICAL_PARAMETER_DOMAINS = {
     # Capital baseline (singletons prevent meaningless score scaling)
     "balance": [1000],
     "save_money": [0],
@@ -634,120 +634,157 @@ FULL_PARAM_GRID = {
     "plot_post_cross_penalty_markers": [True],
 }
 
-LEGACY_FOCUSED_PARAM_GRID = {
-    "entry_score_threshold": [6, 7, 8, 9, 10, 11, 12],
-    "exit_score_threshold": [4, 5, 6, 7, 8, 9, 10],
-    # Score weights
-    "entry_score_cross": [1, 2, 3, 4],
-    "entry_score_ema_vs_ma50": [1, 2, 3, 4],
-    "entry_score_ma_trend": [1, 2, 3],
-    "entry_score_ma_distance_or_candle": [1, 2, 3],
-    "entry_score_adx": [1, 2, 3],
-    "entry_score_volume": [1, 2, 3],
-    "entry_late_penalty": [0, 1, 2, 3, 4],
-    "exit_score_loss_guard_1": [1, 2, 3, 4],
-    "exit_score_loss_guard_2": [1, 2, 3, 4],
-    "exit_score_profit_guard_1": [1, 2, 3, 4],
-    "exit_score_profit_guard_2": [1, 2, 3, 4],
-    "exit_score_ema_slope": [1, 2, 3, 4],
-    "exit_score_ema_cross": [1, 2, 3, 4],
-    "exit_score_ma_trend": [1, 2, 3],
-    "exit_score_trailing": [1, 2, 3, 4],
-    "exit_score_adx": [1, 2, 3],
-    "exit_score_opposite_candle": [1, 2, 3],
-    "post_cross_penalty_score": [0, 1, 2, 3, 4, 5],
-    # Tune the indicators that create the signals as well as their scores.
-    "ema_16_period": [10, 12, 14, 16, 18, 20, 24],
-    "ma_50_period": [35, 40, 45, 50, 55, 60, 70],
-    "ma_100_period": [80, 90, 100, 102, 110, 125, 140],
-    "ma_200_period": [160, 180, 198, 200, 220, 240, 260],
-    "period_adx": [8, 10, 12, 14, 16, 18, 21],
-    "period_atr": [8, 10, 12, 14, 16, 18, 21],
-    "period_atr_ma": [7, 10, 14, 18, 21, 28, 35],
-    "period_vol_avg": [6, 8, 10, 12, 15, 18, 21, 30],
-    "period_rsi": [7, 9, 11, 14, 18, 21],
-    "entry_adx_threshold": [12, 15, 18, 20, 20.5, 22, 25, 28, 32],
-    "entry_atr_threshold": [0.7, 0.85, 1.0, 1.1, 1.2, 1.35, 1.5],
-    "volume_spike_multiplier": [0.9, 1.0, 1.1, 1.2, 1.24, 1.3, 1.45, 1.6, 1.8],
-    "rsi_entry_buffer": [2, 4, 6, 8, 10, 12],
-    "rsi_distance_threshold": [4, 6, 8, 10, 12, 15, 20],
+
+CANONICAL_PARAMETER_DOMAINS.update(long_enabled=[False, True], short_enabled=[False, True])
+CANONICAL_PARAMETER_DOMAINS.update({side + "_" + key: list(values) for side in ("long", "short") for key, values in list(CANONICAL_PARAMETER_DOMAINS.items()) if key in DIRECTIONAL_FIELDS})
+
+# Search ranges live only in these JSON sources. Paths are independent of cwd.
+OPTIMIZER_PROFILE_SOURCES = {
+    'focused': Path(__file__).parent / 'param_grids/ma_focused.json',
+    'focused_legacy': Path(__file__).parent / 'param_grids/ma_focused_legacy.json',
+    'signal': Path(__file__).parent / 'param_grids/ma_signal.json',
+    'exit': Path(__file__).parent / 'param_grids/ma_exit.json',
+    'risk': Path(__file__).parent / 'param_grids/ma_risk.json',
+    'risk_core': Path(__file__).parent / 'param_grids/ma_risk_core.json',
+    'rsi': Path(__file__).parent / 'param_grids/ma_rsi.json',
+    'scale': Path(__file__).parent / 'param_grids/ma_scale.json',
+    'full': Path(__file__).parent / 'param_grids/ma_full.json',
+    'long_focused': Path(__file__).parent / 'param_grids/ma_long_focused.json',
+    'long_signal': Path(__file__).parent / 'param_grids/ma_long_signal.json',
+    'long_exit': Path(__file__).parent / 'param_grids/ma_long_exit.json',
+    'long_risk_core': Path(__file__).parent / 'param_grids/ma_long_risk_core.json',
+    'long_rsi': Path(__file__).parent / 'param_grids/ma_long_rsi.json',
+    'long_scale': Path(__file__).parent / 'param_grids/ma_long_scale.json',
+    'long_full': Path(__file__).parent / 'param_grids/ma_long_full.json',
+    'long': Path(__file__).parent / 'param_grids/ma_long_full.json',
+    'short_focused': Path(__file__).parent / 'param_grids/ma_short_focused.json',
+    'short_signal': Path(__file__).parent / 'param_grids/ma_short_signal.json',
+    'short_exit': Path(__file__).parent / 'param_grids/ma_short_exit.json',
+    'short_risk_core': Path(__file__).parent / 'param_grids/ma_short_risk_core.json',
+    'short_rsi': Path(__file__).parent / 'param_grids/ma_short_rsi.json',
+    'short_scale': Path(__file__).parent / 'param_grids/ma_short_scale.json',
+    'short_full': Path(__file__).parent / 'param_grids/ma_short_full.json',
+    'short': Path(__file__).parent / 'param_grids/ma_short_full.json',
+    'portfolio': Path(__file__).parent / 'param_grids/ma_portfolio.json',
+    'directional': Path(__file__).parent / 'param_grids/ma_directional.json',
 }
+from parameter_profiles import ProfileViews
+PARAMETER_PROFILES = ProfileViews(OPTIMIZER_PROFILE_SOURCES)
+
+# Compatibility only: each access returns a detached JSON view.
+def __getattr__(name):
+    aliases = {'FULL_PARAM_GRID': 'full', 'FOCUSED_PARAM_GRID': 'focused', 'param_grid': 'full', 'LEGACY_FOCUSED_PARAM_GRID': 'focused_legacy'}
+    if name in aliases:
+        return PARAMETER_PROFILES[aliases[name]]
+    raise AttributeError(name)
+
+STAGED_AUTO_PHASES = (('signal', 'signal'), ('exit', 'exit'), ('risk', 'risk_core'), ('rsi', 'rsi'), ('scale', 'scale'))
+OPTIMIZER_PARAMETER_GROUPS = {'moving_averages': ('ma_distance_threshold', 'ema_16_period', 'ma_50_period', 'ma_100_period', 'ma_200_period'), 'atr_adx': ('late_entry_atr_mult', 'adx_exit_threshold', 'adx_exit_lookback', 'opposite_atr_body_mult', 'period_adx', 'period_atr', 'period_atr_ma', 'entry_adx_threshold', 'entry_atr_threshold', 'adx_filter', 'atr_filter', 'entry_score_adx', 'exit_score_adx', 'profit_scale_entry_atr_ratio_min'), 'signal': ('entry_score_threshold', 'ma_distance_threshold', 'candle_move_threshold', 'impulse_move_threshold_pct', 'impulse_lookback', 'late_entry_atr_mult', 'late_entry_body_ratio', 'late_entry_ema_pct', 'ema_16_period', 'ma_50_period', 'ma_100_period', 'ma_200_period', 'period_adx', 'period_atr', 'period_atr_ma', 'period_vol_avg', 'period_rsi', 'entry_adx_threshold', 'entry_atr_threshold', 'volume_spike_multiplier', 'adx_filter', 'atr_filter', 'volume_filter', 'entry_score_cross', 'entry_score_ema_vs_ma50', 'entry_score_ma_trend', 'entry_score_ma_distance_or_candle', 'entry_score_adx', 'entry_score_volume', 'entry_late_penalty'), 'exit': ('exit_score_threshold', 'slope_window', 'trail_activate_pct', 'trail_retrace_pct', 'loss_exit_pct_1', 'loss_exit_pct_2', 'profit_exit_pct_1', 'profit_exit_pct_2', 'loss_lock_step_pct', 'adx_exit_threshold', 'adx_exit_lookback', 'opposite_atr_body_mult', 'sharp_move_threshold_pct', 'sharp_move_lookback_candles', 'post_cross_penalty_candles', 'exit_score_loss_guard_1', 'exit_score_loss_guard_2', 'exit_score_profit_guard_1', 'exit_score_profit_guard_2', 'exit_score_ema_slope', 'exit_score_ema_cross', 'exit_score_ma_trend', 'exit_score_trailing', 'exit_score_adx', 'exit_score_opposite_candle', 'post_cross_penalty_score'), 'risk': ('trade_amount_percent', 'leverage', 'safe_leverage_low', 'safe_leverage_med', 'safe_leverage_high', 'safe_leverage_balance_pct_low', 'safe_leverage_balance_pct_med', 'safe_leverage_balance_pct_high', 'save_money_recover_trigger_pct', 'max_open_trades', 'cooldown_after_big_pnl', 'monthly_profit_percent_stop_trade', 'monthly_loss_percent_stop_trade', 'monthly_compound', 'monthly_profit_close_filter', 'monthly_loss_close_filter', 'consecutive_losses_month_stop_filter', 'consecutive_losses_stop_until_month', 'skip_logic'), 'rsi': ('rsi_trade_monthly_filter_on', 'rsi_long_open_monthly_profit', 'rsi_long_close_monthly_profit', 'rsi_short_open_monthly_profit', 'rsi_short_close_monthly_profit', 'rsi_long_tp_pct', 'rsi_long_sl_pct', 'rsi_short_tp_pct', 'rsi_short_sl_pct', 'rsi_max_open_trades', 'rsi_trade_amount_percent', 'rsi_leverage', 'rsi_cooldown_filter', 'rsi_cooldown_bars', 'lowest_rsi_last_n_value', 'highest_rsi_last_n_value', 'rsi_entry_buffer', 'rsi_distance_threshold'), 'scale': ('scale_in_enabled', 'scale_entry_amount_percent', 'scale_entry_profit_trigger_pct', 'scale_entry_loss_trigger_pct', 'scale_entry_on_profit_enabled', 'scale_entry_on_loss_enabled', 'profit_scale_entry_filter_enabled', 'profit_scale_entry_min_score', 'profit_scale_entry_atr_ratio_min')}
+
+def validate_parameter_grid(grid):
+    from strategy_adapter import validate_profile_domains
+    validate_profile_domains(grid, CANONICAL_PARAMETER_DOMAINS, profile_name='MA')
+
+# Additional legal directional indicator values; independent of JSON search choices.
+_DIRECTIONAL_INDICATOR_DOMAINS = {'ema_16_period': [5,
+                   6,
+                   7,
+                   8,
+                   9,
+                   10,
+                   11,
+                   12,
+                   13,
+                   14,
+                   15,
+                   16,
+                   17,
+                   18,
+                   19,
+                   20,
+                   22,
+                   24,
+                   25,
+                   26,
+                   28,
+                   30,
+                   32,
+                   35,
+                   40],
+ 'ma_50_period': [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 100, 110, 120],
+ 'ma_100_period': [50, 60, 70, 80, 90, 100, 102, 110, 120, 125, 130, 140, 150, 160, 175, 190, 200, 220],
+ 'ma_200_period': [100, 120, 140, 160, 180, 198, 200, 220, 240, 260, 280, 300, 325, 350, 375, 400]}
+CANONICAL_PARAMETER_DOMAINS.update({side + "_" + key: list(values)
+    for side in ("long", "short") for key, values in _DIRECTIONAL_INDICATOR_DOMAINS.items()})
 
 
-# Editable directional MA/entry search; shared weights remain at the seed values.
-FOCUSED_PARAM_GRID = json.loads(
-    (Path(__file__).parent / 'param_grids' / 'ma_focused.json').read_text(encoding='utf-8')
-)
+def is_valid_shared_candidate(candidate):
+    ma_periods = [
+        candidate.get("ema_16_period"), candidate.get("ma_50_period"),
+        candidate.get("ma_100_period"), candidate.get("ma_200_period"),
+    ]
+    if all(value is not None for value in ma_periods) and ma_periods != sorted(ma_periods):
+        return False
+    leverage_tiers = [
+        candidate.get("safe_leverage_low"), candidate.get("safe_leverage_med"),
+        candidate.get("safe_leverage_high"), candidate.get("leverage"),
+    ]
+    if all(value is not None for value in leverage_tiers) and leverage_tiers != sorted(leverage_tiers):
+        return False
+    balance_tiers = [
+        candidate.get("safe_leverage_balance_pct_low"),
+        candidate.get("safe_leverage_balance_pct_med"),
+        candidate.get("safe_leverage_balance_pct_high"),
+    ]
+    if all(value is not None for value in balance_tiers) and balance_tiers != sorted(balance_tiers):
+        return False
+    return True
 
-FULL_PARAM_GRID.update(long_enabled=[True], short_enabled=[True])
 
-
-def _grid_subset(*prefixes, extra=()):
-    keys = set(extra)
-    for key in FULL_PARAM_GRID:
-        if key.startswith(prefixes):
-            keys.add(key)
-    return {key: values for key, values in FULL_PARAM_GRID.items() if key in keys}
-
-
-PARAMETER_PROFILES = {
-    # Directional focus starts from the supplied winner; legacy grid remains available.
-    "focused": FOCUSED_PARAM_GRID,
-    "focused_legacy": LEGACY_FOCUSED_PARAM_GRID,
-    "signal": _grid_subset(
-        "entry_", "ma_distance", "candle_move", "impulse_", "late_entry_",
-        "period_", "volume_spike", "adx_filter", "atr_filter", "volume_filter",
-        extra=("ema_16_period", "ma_50_period", "ma_100_period", "ma_200_period"),
-    ),
-    "exit": _grid_subset(
-        "exit_", "trail_", "loss_exit", "profit_exit", "loss_lock",
-        "adx_exit", "opposite_", "sharp_move", "post_cross_", "slope_window",
-    ),
-    "risk": _grid_subset(
-        "safe_leverage", "monthly_", "scale_", "profit_scale_", "consecutive_",
-        extra=(
-            "trade_amount_percent", "leverage", "save_money_recover_trigger_pct",
-            "max_open_trades", "cooldown_after_big_pnl", "skip_logic",
+def canonicalize_shared_candidate(params, baseline):
+    candidate = dict(params)
+    if candidate.get("scale_in_enabled") is False:
+        for key in candidate:
+            if key.startswith(("scale_entry_", "profit_scale_entry_")):
+                candidate[key] = baseline[key]
+    else:
+        if candidate.get("scale_entry_on_profit_enabled") is False:
+            for key in ("scale_entry_profit_trigger_pct",):
+                if key in candidate:
+                    candidate[key] = baseline[key]
+        if candidate.get("scale_entry_on_loss_enabled") is False:
+            for key in ("scale_entry_loss_trigger_pct",):
+                if key in candidate:
+                    candidate[key] = baseline[key]
+        if candidate.get("profit_scale_entry_filter_enabled") is False:
+            for key in (
+                "profit_scale_entry_min_score",
+                "profit_scale_entry_atr_ratio_min",
+            ):
+                if key in candidate:
+                    candidate[key] = baseline[key]
+    if candidate.get("rsi_trade_monthly_filter_on") is False:
+        for key in candidate:
+            if (
+                key.startswith(("rsi_", "lowest_rsi_", "highest_rsi_"))
+                and key != "rsi_trade_monthly_filter_on"
+            ):
+                candidate[key] = baseline[key]
+    elif candidate.get("rsi_cooldown_filter") is False:
+        if "rsi_cooldown_bars" in candidate:
+            candidate["rsi_cooldown_bars"] = baseline["rsi_cooldown_bars"]
+    inactive_filter_settings = (
+        ("adx_filter", ("entry_adx_threshold", "entry_score_adx")),
+        ("atr_filter", ("entry_atr_threshold",)),
+        ("volume_filter", ("volume_spike_multiplier", "entry_score_volume")),
+        (
+            "consecutive_losses_month_stop_filter",
+            ("consecutive_losses_stop_until_month",),
         ),
-    ),
-    "risk_core": _grid_subset(
-        "safe_leverage", "monthly_", "consecutive_",
-        extra=(
-            "trade_amount_percent", "leverage", "save_money_recover_trigger_pct",
-            "max_open_trades", "cooldown_after_big_pnl", "skip_logic",
-        ),
-    ),
-    "rsi": _grid_subset("rsi_", "lowest_rsi_", "highest_rsi_"),
-    "scale": _grid_subset("scale_", "profit_scale_"),
-    "full": FULL_PARAM_GRID,
-}
-
-STAGED_AUTO_PHASES = (
-    ("signal", "signal"),
-    ("exit", "exit"),
-    ("risk", "risk_core"),
-    ("rsi", "rsi"),
-    ("scale", "scale"),
-)
-
-# Side profiles deliberately omit shared aliases for directional keys: mutating
-# both the inherited key and its override would waste trials on inactive values.
-for _side in ('long', 'short'):
-    for _name, _grid in list(PARAMETER_PROFILES.items()):
-        if _name in ('focused', 'signal', 'exit', 'risk_core', 'rsi', 'scale', 'full'):
-            PARAMETER_PROFILES[f'{_side}_{_name}'] = {
-                (key if key.startswith((f'rsi_{_side}_', f'{_side}_')) else f'{_side}_{key}'): values
-                for key, values in _grid.items()
-                if key in DIRECTIONAL_FIELDS or key.startswith((f'rsi_{_side}_', f'{_side}_'))
-            }
-    PARAMETER_PROFILES[_side] = PARAMETER_PROFILES[f'{_side}_full']
-PARAMETER_PROFILES['portfolio'] = {
-    key: values for key, values in FULL_PARAM_GRID.items()
-    if key not in DIRECTIONAL_FIELDS and not key.startswith(('rsi_long_', 'rsi_short_'))
-}
-PARAMETER_PROFILES['directional'] = {
-    **PARAMETER_PROFILES['portfolio'], **PARAMETER_PROFILES['long'], **PARAMETER_PROFILES['short']
-}
-
-
-param_grid = FULL_PARAM_GRID
+    )
+    for switch, dependent_keys in inactive_filter_settings:
+        if candidate.get(switch) is False:
+            for key in dependent_keys:
+                if key in candidate:
+                    candidate[key] = baseline[key]
+    return candidate

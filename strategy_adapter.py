@@ -6,8 +6,8 @@ returning a mapping containing at least ``score`` and ``closed_trades``.
 
 Optional attributes may live beside the strategy callable::
 
-    param_grid = {"period": [7, 14, 21]}
-    PARAMETER_PROFILES = {"focused": param_grid, "full": param_grid}
+    CANONICAL_PARAMETER_DOMAINS = {"period": [7, 14, 21]}
+    OPTIMIZER_PROFILE_SOURCES = {"focused": Path(__file__).parent / "param_grids/demo_focused.json"}
     def build_strategy_config(tune=None): ...
     def required_indicator_warmup(config): ...
     def is_valid_candidate(params): ...
@@ -81,11 +81,21 @@ class StrategyAdapter:
     def identifier(self) -> str:
         return f"{self.module_name}:{self.function_name}"
 
+    def research_sample_policy(self):
+        """Optional strategy-owned activity expectations, independent of timeframe."""
+        hook = getattr(self.module, 'research_sample_policy', None)
+        value = hook() if callable(hook) else getattr(self.module, 'RESEARCH_SAMPLE_POLICY', {})
+        if not isinstance(value, Mapping):
+            raise ValueError('Research sample policy must be a mapping')
+        return dict(value)
+
     @property
     def parameter_domains(self):
-        """Canonical optimizer domains owned by the selected plugin."""
-        return normalize_grid(getattr(self.module, 'FULL_PARAM_GRID',
-                                      getattr(self.module, 'param_grid', {})))
+        """Legality is independent of the registered search profile."""
+        domains = getattr(self.module, 'CANONICAL_PARAMETER_DOMAINS', None)
+        if domains is not None:
+            return normalize_grid(domains)
+        return normalize_grid(getattr(self.module, 'param_grid', {}))
 
     def build_config(self, params=None):
         builder = getattr(self.module, 'build_runtime_config', None) or self.config_builder
@@ -276,7 +286,30 @@ class StrategyAdapter:
         portable(result)
         return result
 
-    def discovered_profiles(self) -> dict[str, dict[str, list[Any]]]:
+    def profile_sources(self):
+        return getattr(self.module, 'OPTIMIZER_PROFILE_SOURCES', None)
+
+    def profile_source(self, profile, timeframe=None):
+        from parameter_profiles import profile_path
+        sources = self.profile_sources()
+        return profile_path(sources, profile, timeframe or self.timeframe) if sources else None
+
+    def discovered_profiles(self, timeframe=None) -> dict[str, dict[str, list[Any]]]:
+        sources = self.profile_sources()
+        if sources is not None:
+            from parameter_profiles import read_profile
+            result, loaded = {}, {}
+            for name in sources:
+                try:
+                    path = self.profile_source(name, timeframe)
+                    if path not in loaded:
+                        loaded[path] = self.validate_profile(
+                            read_profile(sources, name, timeframe or self.timeframe), profile_name=name)
+                    result[name] = {key: list(values) for key, values in loaded[path].items()}
+                except (ValueError, OSError) as exc:
+                    raise type(exc)(f'{self.identifier}: {exc}') from exc
+            return result
+        # Compatibility only for third-party plugins predating the manifest.
         profiles = getattr(self.module, "PARAMETER_PROFILES", None)
         if isinstance(profiles, Mapping):
             return self.validate_profiles(profiles)
@@ -301,7 +334,7 @@ class StrategyAdapter:
             except ValueError as exc:
                 raise ValueError(f"Parameter profile {profile_name!r}: {exc}") from exc
         else:
-            for attribute in ('param_grid', 'PARAM_GRID', 'FULL_PARAM_GRID'):
+            for attribute in ('CANONICAL_PARAMETER_DOMAINS', 'param_grid', 'PARAM_GRID', 'FULL_PARAM_GRID'):
                 canonical = getattr(self.module, attribute, None)
                 if isinstance(canonical, Mapping):
                     validate_profile_domains(normalized, canonical, profile_name=profile_name)
@@ -400,7 +433,7 @@ def validate_profile_domains(grid, canonical, *, profile_name='profile'):
     """
     for parameter, values in normalize_grid(grid).items():
         if parameter not in canonical:
-            continue
+            raise ValueError(f"Parameter profile {profile_name!r}: unknown parameter {parameter!r}")
         allowed = canonical[parameter]
         unsupported = [value for value in values if value not in allowed]
         if unsupported:
@@ -410,14 +443,20 @@ def validate_profile_domains(grid, canonical, *, profile_name='profile'):
             )
 
 
-def load_grid_source(source: str | Path, *, strategy_adapter=None) -> dict[str, dict[str, list[Any]]]:
+def load_grid_source(source: str | Path, *, strategy_adapter=None, profile_name=None) -> dict[str, dict[str, list[Any]]]:
     """Load JSON/module profiles; validate domains when a strategy is supplied."""
     source_text = str(source)
     path = Path(source_text)
     if path.is_file():
         payload = json.loads(path.read_text(encoding="utf-8"))
+        from parameter_profiles import validate_json_grid
+        if isinstance(payload, Mapping) and payload and all(isinstance(v, Mapping) for v in payload.values()):
+            for name, grid in payload.items():
+                validate_json_grid(grid, f'{path}:{name}')
+        else:
+            validate_json_grid(payload, str(path))
     else:
-        if ":" not in source_text:
+        if ":" not in source_text or path.drive or path.suffix.lower() == '.json':
             raise FileNotFoundError(
                 f"parameter grid source not found: {source_text}; expected JSON or module:attribute"
             )
@@ -434,6 +473,6 @@ def load_grid_source(source: str | Path, *, strategy_adapter=None) -> dict[str, 
         profiles = normalize_profiles(payload)
     else:
         grid = normalize_grid(payload)
-        profiles = {"focused": grid, "full": grid}
+        profiles = {profile_name: grid} if profile_name else {"focused": grid, "full": grid}
     return (strategy_adapter.validate_profiles(profiles, source=source_text)
             if strategy_adapter is not None else profiles)

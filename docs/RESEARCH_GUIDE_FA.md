@@ -180,7 +180,7 @@ python optimize.py --research `
 
 hookهای اختیاری قابل شناسایی:
 
-- `PARAMETER_PROFILES`: چند grid نام‌گذاری‌شده مانند `focused` و `full`
+- `OPTIMIZER_PROFILE_SOURCES`: مسیر JSON پروفایل‌های `focused` و `full`؛ دامنهٔ مجاز در `CANONICAL_PARAMETER_DOMAINS`. [قرارداد کامل](parameter_profiles.md).
 - `build_strategy_config(tune)`: ساخت و اعتبارسنجی config
 - `load_strategy_tune(path)`: خواندن JSON منجمد
 - `required_indicator_warmup(config)`: تعداد candleهای warmup

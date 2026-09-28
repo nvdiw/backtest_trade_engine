@@ -60,8 +60,8 @@ def build_parser():
     search.add_argument(
         "--param-grid", metavar="JSON|MODULE:ATTRIBUTE",
         help=(
-            "external parameter grid or profile collection; otherwise the strategy's "
-            "param_grid/PARAMETER_PROFILES is discovered"
+            "override registered JSON source; --profile selects a collection member "
+            "or labels a single grid; values must satisfy strategy domains"
         ),
     )
     search.add_argument(
@@ -489,6 +489,24 @@ def build_parser():
         "--snapshot-top", type=int, default=100, metavar="N",
         help="ranked candidates and standalone parameter JSON files per snapshot",
     )
+    from dataclasses import asdict
+    from optimizer_temporal import TemporalPolicy
+    auto.add_argument('--sample-min-trades-per-month', type=float, default=None,
+                      help='new temporal campaign activity rate; overrides strategy metadata then generic 30/year')
+    auto.add_argument('--sample-directional-trades-per-month', type=float, default=None,
+                      help='required rate per enabled side; overrides strategy metadata then generic 15/year')
+    auto.add_argument('--auto-temporal-learning', choices=('off', 'bounded', 'completed'), default='off',
+                      help='experimental bounded temporal feedback; default off; frozen on resume')
+    auto.add_argument('--auto-rung-sample-uncertainty', action='store_true',
+                      help='experimental reserve for sparse safe rung observations; frozen on resume')
+    auto.add_argument('--temporal-sample-policy', choices=('duration', 'fixed'), default='duration',
+                      help='new temporal protocol sample semantics; existing checkpoints keep their saved policy')
+    for name, default in asdict(TemporalPolicy()).items():
+        if name in ('version', 'sample_mode', 'minimum_per_month', 'directional_per_month', 'sample_source'):
+            continue
+        auto.add_argument('--temporal-audit-' + name.replace('_', '-'),
+                          type=type(default), default=default,
+                          help=f'periodic post-Final temporal policy: {name} (default: {default})')
     auto.add_argument(
         "--random-audit-tests", type=int, default=500, metavar="N",
         help="STAGED snapshots only: random-window backtest budget; standalone evaluation: optimize.py audit --help",

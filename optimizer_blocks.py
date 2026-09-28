@@ -4,12 +4,12 @@ import math
 from optimizer_evidence import profit_evidence
 
 
-def parameter_blocks(adapter, grid):
+def parameter_blocks(adapter, grid, profiles=None):
     """Use declared groups/profiles, then cover every otherwise unassigned key."""
     mutable = {key for key, values in grid.items() if len(values) > 1}
     declared = getattr(adapter.module, 'OPTIMIZER_PARAMETER_GROUPS', None)
     if declared is None:
-        profiles = adapter.discovered_profiles()
+        profiles = profiles or {}
         phases = getattr(adapter.module, 'STAGED_PHASES', ())
         if not phases and adapter.identifier == 'ma_strategy:ma_strategy':
             from ma_strategy_config import STAGED_AUTO_PHASES

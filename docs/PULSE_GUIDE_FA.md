@@ -1,5 +1,6 @@
 # Pulse — Rolling Range Breakout 1m
 
+قرارداد فعلی منبع پروفایل‌ها، دامنه‌های مجاز و resume/seed: [parameter_profiles.md](parameter_profiles.md).
 تنظیمات و validatorها در `pulse_strategy_config.py` هستند. `FULL_PARAM_GRID` سه پارامتر سیگنال و چهار پارامتر ریسک، exposure، اهرم و سهم مارجین را جست‌وجو می‌کند. سرمایه و هزینه‌ها فقط در config هستند. مقدار `None` در overrideهای جهت یعنی ارث‌بری از پارامتر مشترک. `FOCUSED_PARAM_GRID` از `param_grids/pulse_focused.json` خوانده می‌شود و شش پارامتر مستقل Long و Short را برای مرحلهٔ بعد جست‌وجو می‌کند. `pulse_strategy.py` منطق معامله و warmup را نگه می‌دارد. راهنمای بازه‌ها و دستور اجرا: [Optimize خودکار Pulse](PULSE_OPTIMIZE_FA.md).
 
 Pulse یک فرضیه پژوهشی برای شکست محدوده است؛ پیاده‌سازی و عبور از تست‌ها به معنی سودآوری نیست. استراتژی اصلی MA جایگزین نشده است.

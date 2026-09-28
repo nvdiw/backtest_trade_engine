@@ -1,0 +1,211 @@
+{
+  "stages": {
+    "discovery_rung_01": {
+      "evaluated": 8004,
+      "promoted": 2005,
+      "keep_ratio": 0.2504997501249375,
+      "later_qualified": 404,
+      "later_finalist": 404,
+      "temporal_accepted": null,
+      "promotion_precision": 0.20149625935162094,
+      "observed_finalist_survival": 1.0,
+      "counterfactual_recall": null,
+      "reason": "Unpromoted candidates have no downstream labels"
+    },
+    "discovery_rung_02": {
+      "evaluated": 2005,
+      "promoted": 2000,
+      "keep_ratio": 0.9975062344139651,
+      "later_qualified": 404,
+      "later_finalist": 404,
+      "temporal_accepted": null,
+      "promotion_precision": 0.202,
+      "observed_finalist_survival": 1.0,
+      "counterfactual_recall": null,
+      "reason": "Unpromoted candidates have no downstream labels"
+    },
+    "discovery": {
+      "evaluated": 2000,
+      "promoted": 2000,
+      "keep_ratio": 1.0,
+      "later_qualified": 404,
+      "later_finalist": 404,
+      "temporal_accepted": null,
+      "promotion_precision": 0.202,
+      "observed_finalist_survival": 1.0,
+      "counterfactual_recall": null,
+      "reason": "Unpromoted candidates have no downstream labels"
+    },
+    "validation": {
+      "evaluated": 2000,
+      "promoted": 1000,
+      "keep_ratio": 0.5,
+      "later_qualified": 404,
+      "later_finalist": 404,
+      "temporal_accepted": null,
+      "promotion_precision": 0.404,
+      "observed_finalist_survival": 1.0,
+      "counterfactual_recall": null,
+      "reason": "Unpromoted candidates have no downstream labels"
+    },
+    "stress": {
+      "evaluated": 1000,
+      "promoted": 604,
+      "keep_ratio": 0.604,
+      "later_qualified": 404,
+      "later_finalist": 404,
+      "temporal_accepted": null,
+      "promotion_precision": 0.6688741721854304,
+      "observed_finalist_survival": 1.0,
+      "counterfactual_recall": null,
+      "reason": "Unpromoted candidates have no downstream labels"
+    },
+    "walk_forward_fold_01": {
+      "evaluated": 604,
+      "promoted": 604,
+      "keep_ratio": 1.0,
+      "later_qualified": 404,
+      "later_finalist": 404,
+      "temporal_accepted": null,
+      "promotion_precision": 0.6688741721854304,
+      "observed_finalist_survival": 1.0,
+      "counterfactual_recall": null,
+      "reason": "Unpromoted candidates have no downstream labels"
+    },
+    "walk_forward_fold_02": {
+      "evaluated": 604,
+      "promoted": 604,
+      "keep_ratio": 1.0,
+      "later_qualified": 404,
+      "later_finalist": 404,
+      "temporal_accepted": null,
+      "promotion_precision": 0.6688741721854304,
+      "observed_finalist_survival": 1.0,
+      "counterfactual_recall": null,
+      "reason": "Unpromoted candidates have no downstream labels"
+    },
+    "walk_forward_fold_03": {
+      "evaluated": 604,
+      "promoted": 404,
+      "keep_ratio": 0.6688741721854304,
+      "later_qualified": 404,
+      "later_finalist": 404,
+      "temporal_accepted": null,
+      "promotion_precision": 1.0,
+      "observed_finalist_survival": 1.0,
+      "counterfactual_recall": null,
+      "reason": "Unpromoted candidates have no downstream labels"
+    },
+    "final": {
+      "evaluated": 404,
+      "promoted": 0,
+      "keep_ratio": 0.0,
+      "later_qualified": 404,
+      "later_finalist": 404,
+      "temporal_accepted": null,
+      "promotion_precision": null,
+      "observed_finalist_survival": 1.0,
+      "counterfactual_recall": null,
+      "reason": "Unpromoted candidates have no downstream labels"
+    }
+  },
+  "evaluations": 17225,
+  "evaluation_service_seconds": 8341.551,
+  "temporal_evaluations": 0,
+  "compute_scope": "Observed stage execution plus supplied temporal work; no inferred CPU cost",
+  "qualified_per_1000": 23.454281567489115,
+  "accepted_per_1000": null,
+  "service_seconds_per_finalist": 20.64740346534653,
+  "service_seconds_per_qualified": 20.64740346534653,
+  "service_seconds_per_accept": null,
+  "observed_final_reject_compute_percent": 0.0,
+  "unknown_outcomes": 7600,
+  "source": "outputs\\ma\\optimize\\2026_09_24_no_monthly",
+  "cycles": [
+    "cycle_000001",
+    "cycle_000002",
+    "cycle_000003",
+    "cycle_000004"
+  ],
+  "source_yield": {
+    "transfer": {
+      "discovery": 211,
+      "discovery_rung_01": 212,
+      "discovery_rung_02": 211,
+      "final": 100,
+      "stress": 203,
+      "validation": 211,
+      "walk_forward_fold_01": 150,
+      "walk_forward_fold_02": 150,
+      "walk_forward_fold_03": 150
+    },
+    "generator_order": {
+      "discovery": 288,
+      "discovery_rung_01": 1788,
+      "discovery_rung_02": 290,
+      "stress": 46,
+      "validation": 288
+    },
+    "focus_reference": {
+      "discovery": 4,
+      "discovery_rung_01": 4,
+      "discovery_rung_02": 4,
+      "final": 4,
+      "stress": 4,
+      "validation": 4,
+      "walk_forward_fold_01": 4,
+      "walk_forward_fold_02": 4,
+      "walk_forward_fold_03": 4
+    },
+    "quality_acquisition": {
+      "discovery": 59,
+      "discovery_rung_01": 819,
+      "discovery_rung_02": 61,
+      "stress": 8,
+      "validation": 59,
+      "final": 5,
+      "walk_forward_fold_01": 5,
+      "walk_forward_fold_02": 5,
+      "walk_forward_fold_03": 5
+    },
+    "direction_focus": {
+      "discovery": 1415,
+      "discovery_rung_01": 3994,
+      "discovery_rung_02": 1416,
+      "final": 295,
+      "stress": 736,
+      "validation": 1415,
+      "walk_forward_fold_01": 444,
+      "walk_forward_fold_02": 444,
+      "walk_forward_fold_03": 444
+    },
+    "diversity_novelty": {
+      "discovery": 9,
+      "discovery_rung_01": 402,
+      "discovery_rung_02": 9,
+      "validation": 9,
+      "stress": 2
+    },
+    "uncertainty": {
+      "discovery_rung_01": 402,
+      "discovery": 4,
+      "discovery_rung_02": 4,
+      "validation": 4
+    },
+    "random": {
+      "discovery_rung_01": 383,
+      "discovery": 10,
+      "discovery_rung_02": 10,
+      "validation": 10,
+      "stress": 1,
+      "walk_forward_fold_01": 1,
+      "walk_forward_fold_02": 1,
+      "walk_forward_fold_03": 1
+    }
+  },
+  "temporal_accept_observed": false,
+  "source_proposed_counts": null,
+  "counterfactual_compute_saved": null,
+  "compatibility": "Within stored campaign only; historical labels are not imported into current learning",
+  "limitations": "Selected survivors only; per-fold WF evaluations counted as work, not independent confirmation. No historical temporal audits or source attribution for all rejected proposals."
+}
