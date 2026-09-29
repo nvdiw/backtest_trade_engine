@@ -1,8 +1,12 @@
 # فهرست مستندات
 
+**مسیر شروع: [دفترچهٔ پروژه](README_FA.md) ← [ساخت EMA 14 / SMA 50 و Optimize](EMA_CROSS_TUTORIAL_FA.md).** نمونهٔ جدید فایل اجرایی و تست دارد و برای هر دو تایم‌فریم 1m و 15m قابل استفاده است.
+
 همهٔ دستورهای ترمینال را از ریشهٔ پروژه اجرا کنید، نه از داخل `docs` یا `tests`.
 
 ## شروع و اجرای روزمره
+
+- [آموزش کامل استراتژی ساده، بک‌تست، grid و بازپخش برنده](EMA_CROSS_TUTORIAL_FA.md)
 
 - [دستورهای مستقیم ترمینال و انتقال کمپین](COMMANDS_FA.md)
 - [راهنمای فارسی پروژه](README_FA.md)
@@ -19,6 +23,12 @@
 - [بازه‌های Optimize و پیشینهٔ Phase A](PULSE_OPTIMIZE_FA.md)
 
 ## گزارش‌ها، تحقیق و توسعه
+
+- [معماری موتور و قرارداد اجرا](BACKTEST_ENGINE_ARCHITECTURE.md)
+- [نقشهٔ کد برای توسعه‌دهندگان](CODE_MAP.md)
+- [دامنهٔ پارامتر و پروفایل JSON](parameter_profiles.md)
+- [دقت تایم‌فریم و داده](TIMEFRAME_ACCURACY_FA.md)
+- [دقت حسابداری گزارش](REPORTING_ACCURACY_FA.md)
 
 - [تنظیمات جهت‌دار MA](DIRECTIONAL_AUTO_GUIDE_FA.md)
 - [گزارش‌های ماهانه](MONTHLY_REPORTS_FA.md)
@@ -50,3 +60,38 @@ python -m unittest discover -s tests -t . -v
 ```powershell
 python -m unittest tests.test_pulse_strategy -v
 ```
+
+## Specialist references
+
+- [ADAPTIVE DIRECTION FOCUS FA](ADAPTIVE_DIRECTION_FOCUS_FA.md)
+- [DIRECTIONAL MA FA](DIRECTIONAL_MA_FA.md)
+- [EVOLVING OPTIMIZER FA](EVOLVING_OPTIMIZER_FA.md)
+- [OPTIMIZE COMMANDS FA](OPTIMIZE_COMMANDS_FA.md)
+- [OPTIMIZER ANALYTICS FA](OPTIMIZER_ANALYTICS_FA.md)
+- [OPTIMIZER EXPERIMENTS FA](OPTIMIZER_EXPERIMENTS_FA.md)
+- [optimizer sample gate map](optimizer_sample_gate_map.md)
+- [OPTIMIZER SPEED FA](OPTIMIZER_SPEED_FA.md)
+- [PARAMETER DOMAINS](PARAMETER_DOMAINS.md)
+- [PULSE CONTRACT](PULSE_CONTRACT.md)
+- [PULSE ENTRY EXECUTION FA](PULSE_ENTRY_EXECUTION_FA.md)
+- [PULSE INTRADAY V2 FA](PULSE_INTRADAY_V2_FA.md)
+- [PULSE MULTIFRAME RESEARCH FA](PULSE_MULTIFRAME_RESEARCH_FA.md)
+- [STRATEGY OUTPUTS](STRATEGY_OUTPUTS.md)
+- [SURROGATE DIAGNOSTICS FA](SURROGATE_DIAGNOSTICS_FA.md)
+
+## Historical audits and migration records
+
+These files describe completed audits or migrations, not current setup instructions. Use the manuals above and current CLI help for commands and defaults. They are retained as implementation evidence.
+
+- [EXAMPLE STRATEGY REFERENCE REPORT](EXAMPLE_STRATEGY_REFERENCE_REPORT.md)
+- [FINANCIAL ACCOUNTING AUDIT](FINANCIAL_ACCOUNTING_AUDIT.md)
+- [MA ARCHITECTURE REFACTOR REPORT](MA_ARCHITECTURE_REFACTOR_REPORT.md)
+- [OPTIMIZER ANALYTICS PROGRESS](OPTIMIZER_ANALYTICS_PROGRESS.md)
+- [OPTIMIZER PERFORMANCE AUDIT](OPTIMIZER_PERFORMANCE_AUDIT.md)
+- [PULSE MIGRATION REPORT FA](PULSE_MIGRATION_REPORT_FA.md)
+- [optimizer adaptive evidence report](optimizer_adaptive_evidence_report.md)
+- [optimizer intelligence audit](optimizer_intelligence_audit.md)
+- [optimizer intelligence report](optimizer_intelligence_report.md)
+- [parameter profiles audit](parameter_profiles_audit.md)
+- [parameter profiles report](parameter_profiles_report.md)
+- [parameter profiles stale audit](parameter_profiles_stale_audit.md)

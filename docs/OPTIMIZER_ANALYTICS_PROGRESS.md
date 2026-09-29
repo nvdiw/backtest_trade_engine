@@ -1,3 +1,5 @@
+> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [EMA/SMA tutorial](EMA_CROSS_TUTORIAL_FA.md). Commands and defaults below reflect the work recorded here.
+
 # Optimizer analytics implementation checkpoint
 
 User authorization (2026-09-13): implement the reviewed analytics/reporting upgrades;

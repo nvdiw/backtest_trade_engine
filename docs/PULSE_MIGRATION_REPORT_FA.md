@@ -1,3 +1,5 @@
+> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [EMA/SMA tutorial](EMA_CROSS_TUTORIAL_FA.md). Commands and defaults below reflect the work recorded here.
+
 گزارش مهاجرت Pulse و اصلاح پژوهش یک‌دقیقه‌ای — ۲۰۲۶/۰۹/۲۷
 
 مهاجرت انجام شد؛ تخصیص مارجین در اهرم ۵ و بالاتر به ۲۰٪ محدود شده و بهینه‌ساز اکنون کیفیت تعداد معاملات را برحسب زمان بررسی می‌کند. نمونهٔ تاریخی بررسی‌شده همچنان زیان‌ده است و سیاست جدید آن را نمی‌پذیرد. این کار ادعای سودآوری یا آمادگی معاملهٔ واقعی ندارد.
@@ -119,7 +121,7 @@ Quantity همچنان کمینهٔ محدودیت‌های ریسک stop، gross
 | ۸ تا ۱۵ ژوئیه | `-2.562269 → -2.064185` | `12 → 13` | `-3.613357 → -2.770224` | `974.377307 → 979.358153` |
 | ۸ تا ۱۵ اکتبر | `-10.285391 → -8.985291` | `30 → 38` | `-10.285391 → -8.985291` | `897.146094 → 910.147092` |
 
-CSV کامل شامل long/short count، trades/day، win rate، fees، liquidation، stop count، average hold، final balance و score خام در [baseline_vs_updated.csv](../outputs/pulse/contract_migration/baseline_vs_updated.csv) است. نرخ‌های جدید این کاندیدا حدود ۵٫۵۷، ۶٫۵۷، ۱٫۸۶ و ۵٫۴۳ هستند؛ با وجود قرارگرفتن در باند ترجیحی، هر چهار نتیجه به‌علت اقتصاد منفی رد می‌شوند.
+CSV کامل شامل long/short count، trades/day، win rate، fees، liquidation، stop count، average hold، final balance و score خام در baseline_vs_updated.csv (`../outputs/pulse/contract_migration/baseline_vs_updated.csv`; local generated artifact) است. نرخ‌های جدید این کاندیدا حدود ۵٫۵۷، ۶٫۵۷، ۱٫۸۶ و ۵٫۴۳ هستند؛ با وجود قرارگرفتن در باند ترجیحی، هر چهار نتیجه به‌علت اقتصاد منفی رد می‌شوند.
 
 نمونهٔ default نیز حدود ۴۸ تا ۵۶ معامله در روز و زیان داشت و رد شد. نمونهٔ بسیار سخت‌گیرِ هزینه‌ای صفر معامله داشت و از حداقل نمونه عبور نکرد.
 
@@ -129,7 +131,7 @@ CSV کامل شامل long/short count، trades/day، win rate، fees، liquidat
 
 علاوه بر آن، یک اجرای واقعی nested walk-forward در بازهٔ ۲۰۲۵/۰۱/۰۱ تا ۲۰۲۵/۰۵/۰۱ با سه fold، فاصلهٔ purge برابر ۶۰ کندل و سه ترکیب اهرم ۱/۳/۵ با تخصیص ۲۰٪ تکمیل شد. مجموعاً ۹ ارزیابی train و ۹ ارزیابی inner-validation بدون خطای اجرا انجام شد. هر سه fold وضعیت `no_qualified_candidate` داشتند؛ در نتیجه هیچ ارزیابی OOS اجرا نشد، پارامتر پیشنهادی وجود ندارد و تصمیم نهایی `REJECT` است. مقدار صفر positive-fold ratio در خروجی به‌معنای بازده صفرِ آزمون OOS نیست؛ اصلاً نمونهٔ OOS واجد شرایط تولید نشد.
 
-این اجرای کوچک، بررسی عملی مسیر پژوهش و رد کاندیدای نامناسب است، نه اثبات سودآوری. پارامتر پایه از نمونهٔ تاریخی انتخاب شده؛ بنابراین برچسب خودکار `no_performance_selected_seeds` در فایل خروجی فقط نبود seed ورودی رسمی را توصیف می‌کند و استقلال پژوهشی پارامتر پایه را اثبات نمی‌کند. [گزارش کامل walk-forward](../outputs/pulse/contract_migration/walk_forward/walk_forward_research/walk_forward_report.json) و خلاصهٔ آن در فایل شواهد ثبت شده‌اند.
+این اجرای کوچک، بررسی عملی مسیر پژوهش و رد کاندیدای نامناسب است، نه اثبات سودآوری. پارامتر پایه از نمونهٔ تاریخی انتخاب شده؛ بنابراین برچسب خودکار `no_performance_selected_seeds` در فایل خروجی فقط نبود seed ورودی رسمی را توصیف می‌کند و استقلال پژوهشی پارامتر پایه را اثبات نمی‌کند. گزارش کامل walk-forward (`../outputs/pulse/contract_migration/walk_forward/walk_forward_research/walk_forward_report.json`; local generated artifact) و خلاصهٔ آن در فایل شواهد ثبت شده‌اند.
 
 | بازه | adverse: سود٪ قبل → بعد | severe: سود٪ قبل → بعد |
 |---|---|---|
@@ -154,7 +156,7 @@ adverse با fee=۰٫۰۰۰۷ و slippage=۰٫۰۰۰۲؛ severe با fee=۰٫۰�
 
 **۱۷. نتیجهٔ کل آزمون‌ها**
 
-اجرای نهایی کامل، شامل سناریوهای اختصاصی liquidation: **۵۵۶ آزمون موفق در ۱۱۹٫۲۲۴ ثانیه**. خروجی در [full_tests_delivery.log](../outputs/pulse/contract_migration/full_tests_delivery.log) ثبت شده است. آزمون‌های MA، example، حسابداری و causality نیز جزو همین مجموعه‌اند. هشدارهای موجود مربوط به fixtureهای timestamp نامعمول و محاسبات روی نمونهٔ خالی هستند؛ خطای آزمون نیستند.
+اجرای نهایی کامل، شامل سناریوهای اختصاصی liquidation: **۵۵۶ آزمون موفق در ۱۱۹٫۲۲۴ ثانیه**. خروجی در full_tests_delivery.log (`../outputs/pulse/contract_migration/full_tests_delivery.log`; local generated artifact) ثبت شده است. آزمون‌های MA، example، حسابداری و causality نیز جزو همین مجموعه‌اند. هشدارهای موجود مربوط به fixtureهای timestamp نامعمول و محاسبات روی نمونهٔ خالی هستند؛ خطای آزمون نیستند.
 
 **۱۸. عملکرد**
 
@@ -196,6 +198,6 @@ Pulse: `pulse_strategy.py`، `pulse_logic.py`، `pulse_backtest.py`، `pulse_str
 
 `git diff --check` بدون خطای whitespace عبور کرد. Git صرفاً هشدار تبدیل LF/CRLF در ویندوز می‌دهد. تغییرات commit یا منتشر نشده‌اند.
 
-شواهد کم‌حجم شامل هش داده، سورس قبل، نسخهٔ Python، همهٔ اعداد baseline و benchmark در [pulse_migration_evidence.json](pulse_migration_evidence.json) ثبت است. خروجی کامل مقایسه در [comparison.json](../outputs/pulse/contract_migration/comparison.json) و آرشیو محلی در `outputs/pulse/contract_migration` قرار دارد.
+شواهد کم‌حجم شامل هش داده، سورس قبل، نسخهٔ Python، همهٔ اعداد baseline و benchmark در [pulse_migration_evidence.json](pulse_migration_evidence.json) ثبت است. خروجی کامل مقایسه در comparison.json (`../outputs/pulse/contract_migration/comparison.json`; local generated artifact) و آرشیو محلی در `outputs/pulse/contract_migration` قرار دارد.
 
 بازتولید: `python tools/pulse_contract_report.py` و `python -m unittest discover -s tests -q`.

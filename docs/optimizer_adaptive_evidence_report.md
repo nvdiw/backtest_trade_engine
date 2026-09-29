@@ -1,3 +1,5 @@
+> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [EMA/SMA tutorial](EMA_CROSS_TUTORIAL_FA.md). Commands and defaults below reflect the work recorded here.
+
 # Adaptive evidence and Discovery efficiency
 
 This work extends the existing optimizer. It does not change strategy signals, StrategyDecision, execution, accounting, fees, liquidation arithmetic, or financial metrics. The user's existing `ma_strategy_config.py` edit is preserved.

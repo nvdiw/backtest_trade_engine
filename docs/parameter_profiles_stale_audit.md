@@ -1,3 +1,5 @@
+> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [EMA/SMA tutorial](EMA_CROSS_TUTORIAL_FA.md). Commands and defaults below reflect the work recorded here.
+
 # Post-refactor stale-definition audit
 
 The requested six symbol/path patterns were scanned across active source, tests,
