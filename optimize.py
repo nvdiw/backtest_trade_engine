@@ -3606,6 +3606,7 @@ def _save_auto_workbook(
         f".{output_path.stem}.building{output_path.suffix}"
     )
     with pd.ExcelWriter(staging_path, engine="openpyxl") as writer:
+        pd.DataFrame(dashboard_rows).to_excel(writer, sheet_name="Dashboard", index=False)
         pd.DataFrame([
             {key: row.get(key) for key in (*OVERVIEW_COLUMNS, *MONTHLY_COLUMNS)} for row in hall_rows[:5]
         ]).to_excel(writer, sheet_name="Quick Compare", index=False)
@@ -3613,7 +3614,6 @@ def _save_auto_workbook(
         if comparison_keys:
             pd.DataFrame(comparison_rows(hall_rows, comparison_keys)).to_excel(
                 writer, sheet_name="Parameter Compare", index=False)
-        pd.DataFrame(dashboard_rows).to_excel(writer, sheet_name="Dashboard", index=False)
         pd.DataFrame(hall_rows).to_excel(writer, sheet_name="Hall of Fame", index=False)
         pd.DataFrame(directional_rows).to_excel(
             writer, sheet_name="Directional Metrics", index=False
@@ -3681,7 +3681,7 @@ def _save_auto_workbook(
                 )
         for header, column in headers.items():
             header_text = str(header or "")
-            if "ratio" in header_text:
+            if header_text.endswith("positive_month_ratio"):
                 for cell in worksheet.iter_rows(
                     min_row=2, max_row=worksheet.max_row,
                     min_col=column, max_col=column,
@@ -3692,7 +3692,7 @@ def _save_auto_workbook(
                     min_row=2, max_row=worksheet.max_row,
                     min_col=column, max_col=column,
                 ):
-                    cell[0].number_format = "0.00"
+                    cell[0].number_format = '0.00"%";[Red]-0.00"%"'
         if worksheet.title == "Dashboard":
             worksheet.sheet_properties.tabColor = "4472C4"
             worksheet.column_dimensions["A"].width = 20
@@ -3710,7 +3710,7 @@ def _save_auto_workbook(
                     "Total profit %", "Maximum drawdown %", "Win rate %",
                     "Compound return %", "Average month %", "Best month %", "Worst month %",
                 }:
-                    worksheet.cell(row, 3).number_format = "0.00"
+                    worksheet.cell(row, 3).number_format = '0.00"%";[Red]-0.00"%"'
         elif worksheet.title == "Hall of Fame":
             worksheet.sheet_properties.tabColor = "70AD47"
             rank_column = headers.get("rank")

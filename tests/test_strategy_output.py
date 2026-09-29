@@ -48,7 +48,11 @@ class StrategyOutputTests(unittest.TestCase):
         exports = export_evaluations(self.root, combined=True)
         self.assertEqual(sum(int(item['rows']) for item in exports), 2)
         with (self.root/'all_evaluations.csv').open(encoding='utf-8', newline='') as handle:
-            rows = list(csv.DictReader(handle))
+            reader = csv.DictReader(handle)
+            rows = list(reader)
+            self.assertEqual(reader.fieldnames[:5], ['candidate_id', 'test_index', 'cycle', 'stage', 'evaluation_status'])
+            self.assertTrue(reader.fieldnames[-1].startswith('parameter.'))
+            self.assertEqual(len(reader.fieldnames), len(set(reader.fieldnames)))
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0]['result.diagnostics.filter'], '7')
         self.assertEqual(json.loads(rows[0]['result.daily_results']), expected['daily_results'])

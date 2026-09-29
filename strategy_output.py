@@ -143,7 +143,7 @@ def export_evaluations(directory, *, cycle=None, combined=False):
         identity = relative.removesuffix('.gz')
         output = Path('evaluations') / identity
         stat = source.stat()
-        signature = f'{stat.st_size}:{stat.st_mtime_ns}'
+        signature = f'report-v2:{stat.st_size}:{stat.st_mtime_ns}'
         previous = prior.get(identity)
         if previous and previous['signature'] == signature and (directory / output).exists():
             entries.append(previous)
@@ -168,7 +168,7 @@ def export_evaluations(directory, *, cycle=None, combined=False):
                 row['evaluation_status'] = 'ERROR' if raw.get('error') else 'ELIGIBLE' if eligible else 'REJECTED'
                 row['source_file'] = relative
                 rows.append(row)
-        fields = list(dict.fromkeys(key for row in rows for key in row)) or ['evaluation_status', 'source_file']
+        fields = evaluation_columns(key for row in rows for key in row) or ['evaluation_status', 'source_file']
         atomic_csv(directory / output, fields, rows)
         entries.append(dict(source=identity, csv=output.as_posix(), rows=len(rows),
                             errors=sum(row['evaluation_status'] == 'ERROR' for row in rows),
@@ -184,5 +184,17 @@ def export_evaluations(directory, *, cycle=None, combined=False):
             for entry in entries:
                 with (directory / entry['csv']).open(newline='', encoding='utf-8') as handle:
                     yield from csv.DictReader(handle)
-        atomic_csv(directory / 'all_evaluations.csv', fields or ['evaluation_status'], all_rows())
+        atomic_csv(directory / 'all_evaluations.csv', evaluation_columns(fields) or ['evaluation_status'], all_rows())
     return entries
+
+
+def evaluation_columns(fields):
+    """Order presentation exports only; keep checkpoint schemas and every alias."""
+    fields = list(dict.fromkeys(fields))
+    priority = ('candidate_id', 'test_index', 'cycle', 'stage', 'evaluation_status',
+                'robust_score', 'objective_score', 'score', 'total_profit_percent',
+                'total_profit', 'maximum_drawdown', 'closed_trades', 'win_rate',
+                'temporal_status', 'source', 'source_file')
+    first = [key for key in priority if key in fields]
+    return first + [key for key in fields if key not in first and not key.startswith('parameter.')] + [
+        key for key in fields if key.startswith('parameter.')]

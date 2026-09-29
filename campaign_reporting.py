@@ -123,7 +123,8 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
                 else read_json(directory / 'stage_evidence.json', {}))
     hall = read_json(directory / 'hall_of_fame.json', [])
     from optimizer_selection import _auto_candidate_decision
-    accepted = [record for record in hall if _auto_candidate_decision(record)['decision'] == 'ACCEPT']
+    decisions = [_auto_candidate_decision(record)['decision'] for record in hall]
+    accepted = [record for record, decision in zip(hall, decisions) if decision == 'ACCEPT']
     result = dict(status=state.get('status'), cycles_completed=state.get('cycles_completed', 0),
                   current_cycle=state.get('cycle'), current_stage=state.get('stage'),
                   evaluations=state.get('total_evaluations', 0), qualified_finalists=len(accepted),
@@ -134,6 +135,27 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
                   outcome='QUALIFIED_FINALISTS' if accepted else 'NO_QUALIFIED_FINALIST',
                   recommended_params='best_params.json' if accepted and hall[0] in accepted else None,
                   note='Checkpoint parameters are provisional; no approved winner.' if not accepted else 'Auto selection; independent validation still required.')
+    # Summarize stored finalists and audit compute only; no evaluations or new gates.
+    result.update({f'finalist_{decision.lower()}_count': decisions.count(decision)
+                   for decision in ('ACCEPT', 'WATCH', 'REJECT')})
+    result['decision_count_scope'] = 'current hall of fame; not all campaign evaluations'
+    result['best_final_candidate_id'] = hall[0].get('candidate_id') if hall else None
+    result['best_final_decision'] = decisions[0] if decisions else None
+    result['best_final_robust_score'] = number(hall[0].get('robust_score')) if hall else None
+    result['best_qualified_candidate_id'] = accepted[0].get('candidate_id') if accepted else None
+    result['best_qualified_robust_score'] = number(accepted[0].get('robust_score')) if accepted else None
+    temporal = [(record.get('temporal_evidence') or {}).get('status') for record in hall]
+    result.update({f'temporal_{status.lower()}_count': temporal.count(status)
+                   for status in ('ACCEPT', 'WATCH', 'REJECT')})
+    result['temporal_unavailable_count'] = sum(status not in ('ACCEPT', 'WATCH', 'REJECT') for status in temporal)
+    result['temporal_count_scope'] = 'stored evidence for current hall of fame; unavailable is not rejection'
+    audits = state.get('temporal_audits') or {}
+    result['temporal_audits_completed'] = len(audits)
+    result['temporal_compute_scope'] = 'cached audit totals; wall_time in seconds; unavailable values omitted'
+    for metric in ('evaluations_executed', 'evaluations_reused', 'wall_time'):
+        values = [number(audit.get(metric)) for audit in audits.values()]
+        values = [value for value in values if value is not None]
+        result['temporal_compute_' + metric] = sum(values) if values else None
     stages = []
     leaders = []
     direction_leaders = []
@@ -151,10 +173,10 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
     stage_frame = pd.DataFrame(stages, columns=stage_columns)
     aggregate = stage_frame.groupby('stage', sort=False).sum(numeric_only=True).drop(columns='cycle', errors='ignore').reset_index()
     status_frame = pd.DataFrame(list(result.items()), columns=['Metric', 'Value'])
-    leader_columns = ['cycle', 'stage', 'candidate_id', 'net_return_percent', 'closed_trades',
+    leader_columns = ['candidate_id', 'cycle', 'stage', 'net_return_percent', 'closed_trades',
                       'eligible', 'enable_long', 'enable_short', *DIRECTION_METRICS, 'scope']
     leader_frame = pd.DataFrame(leaders, columns=leader_columns)
-    direction_frame = pd.DataFrame(direction_leaders, columns=['selected_by', *leader_columns])
+    direction_frame = pd.DataFrame(direction_leaders, columns=[*leader_columns, 'selected_by'])
     status_frame.to_csv(directory / 'campaign_status.csv', index=False)
     aggregate.to_csv(directory / 'stage_summary.csv', index=False)
     leader_frame.to_csv(directory / 'stage_observations.csv', index=False)
@@ -171,8 +193,8 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
         path = directory / 'campaign_report.xlsx'
         temp = directory / '.campaign_report.building.xlsx'
         with pd.ExcelWriter(temp, engine='openpyxl') as writer:
-            for name, frame in [('Campaign', status_frame), ('Direction Leaders', direction_frame),
-                                ('Stage Observations', leader_frame), ('Stage Summary', aggregate),
+            for name, frame in [('Campaign', status_frame), ('Stage Summary', aggregate),
+                                ('Direction Leaders', direction_frame), ('Stage Observations', leader_frame),
                                 ('Per Cycle', stage_frame)]:
                 frame.to_excel(writer, sheet_name=name, index=False)
                 sheet = writer.sheets[name]
