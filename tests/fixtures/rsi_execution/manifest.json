@@ -1,0 +1,211 @@
+{
+  "combined_sha256": "d1aafd419b50025f53a23062e457b933f2d5fb4347a01ef70afd8a4eda2d34ed",
+  "fixture_hashes": {
+    "end_open_long": {
+      "combined": "da7a1d86729b549a3f4c06df7109565a1d9a95cd0ebf8f8cec7ee41aeedf364e",
+      "inputs": "ae3bd912a6cb533645e029b1257a831083cbc3c12cb41a623c360b2d6fc24e70",
+      "month_ends": "a7b6dbc06a68da2d17716e472480a3f5d8bc79bdfa9dcbd0ed1483bfc6db0bf0",
+      "result": "f731b894e86a5078e7eef90794bda6ea8a73c668e900047fe1cecaab480f7274",
+      "trace": "fae4a6776a2bedff87405771ac27a6e38672dcd2cf9abea376b991101b13a5b6",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "end_open_short": {
+      "combined": "51e487dd74298677b3bb22282513835575a147d2246630b5a8b5bbb31679c62a",
+      "inputs": "f61826c4486d9f500c1abd8eee6a3a10001209b5bc13c0bd923449358f72ecdb",
+      "month_ends": "f2c2f3f08cf83ef30ecbc48038e6a59e6115b2d6a195b7668f2a4803e21e1318",
+      "result": "4aa7357468c6d559efd12e00f2984bfc9d78119ba9a83e2849eb9d23f49a4f8b",
+      "trace": "5d7d0660fa820aa028910b7438e02a4c224360d498551c7199647b529a746f50",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "funding_boundary_long": {
+      "combined": "6caf0b03a2fdd00da644fe6f8f7f4d3ed6e35df1019e27fa04b18e8e2975502e",
+      "inputs": "bfaaa63d112b7a2d5305009f7d282749fc7f28be2108d1ad53972778e92df5fc",
+      "month_ends": "d05ea838cc2d96daf040f70e79a7d5be7d499fbfafcbcf48b699b48d0d24ecfb",
+      "result": "081d0d77e3a1f24defbe972b941a0bec4f8f61e28b01f82ce0f970f85a863bd5",
+      "trace": "67c78657d5211033e9bf16ecb0882147fe10fef788861378d6920cfc92927357",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "e8a3ef039b38de0568faa3bd4ad229320b95372415de4458a471a890ab26eb19"
+    },
+    "funding_boundary_short": {
+      "combined": "4df7fe33590b91111aa537df04a636a64dc1373c218152475c88f2f63a754c8c",
+      "inputs": "6915b8e4d03bdc81c728bfca161f527a152a5684050a99162bdd3d0d18a1cf67",
+      "month_ends": "d7953c251b604f87ff7b745770129b15b52e27ec3056374dca0b2a5652569acc",
+      "result": "f8e4f4f4d3c23c4937f0f111f0ddb6ce7bf39e6bca0f48f49a7e524a95c9e67b",
+      "trace": "779738cefa4c70cbb8cc3afeadc0d947a0acad058f22b55f325241737aa71b3f",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "d308a9d8f87db744b65fb0c4d8fc18b98a265828bbd05e224a73498a72faf303"
+    },
+    "gap_stop_long": {
+      "combined": "b3bd32126b03632ff5e2bf4f5e506e987262a5f90cee3974693e3f3090cd3e20",
+      "inputs": "d88ebb688d6cc581c7f6e8f39cb1f6baf200c639b763fa28c29695e500162cc5",
+      "month_ends": "11d0490393fd6ffdda9969121dd1ee71e97e2347e5958957be41d6b9fab5fe0e",
+      "result": "5a01cab2ff26f4a530b99be2157acd9825926a316e3e42b075bfed62fb0ca871",
+      "trace": "210b51f32c78151371c424ad5c60711fb8d9a9d55e1db2a3eecb4d88ea891b89",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "ac04ad7844d210991b8663dfe81d49d27dc100709d1b64b4a8db1dfb9ab43bb0"
+    },
+    "gap_stop_short": {
+      "combined": "fe152daa0de69e02ce77a7f2fdb4b2e8d637e9efb5b57279479d7730d17d8b5a",
+      "inputs": "9c8d6d47e955969d37fffabbff1b17c351aacb67b084101751d1cf173a8a2d64",
+      "month_ends": "d583f6f6233e16bb4ae04ff2066a441e4721f7d3c4c9fdab8da89f9e057d0a93",
+      "result": "f04f9aa8e61504fd8f8c1cecf0d5fd0cfa347f1dc8781b55b0764d36c1f1dc5f",
+      "trace": "5739e7ac7c6e9b5fa41ca08fa632be739cf00289a01cb944679397210dfa1328",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "eb466f1577105e3f44fd01133a8b52e978f151bc87187b7eea1acfdd521991b3"
+    },
+    "month_boundary_long": {
+      "combined": "ed0f769b88a451980cbdecd90d32603de4e62d363f0d7eeb93199ea3a5d5591c",
+      "inputs": "1a787f020da5e67fe30bdd72feadc7df14fd6c2d8924ec111a1b6596cfa0befb",
+      "month_ends": "8594199fc8abc8eeecab25376b154807370dd77c98af5ff0a0f33fe476ec64e2",
+      "result": "4f4297af2f471f81ade20fe26889271f1b148a04659e302e8dda922bc07be2a4",
+      "trace": "383a86f1dbbf4a8130dbf4ad6ba1058aa87f3a13a2878a5798c2e2471599bf19",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "40abb2dbf42055d9ad69db6421132d5d1379bfaae04d123f9ee6467fc71ff213"
+    },
+    "month_boundary_short": {
+      "combined": "918219cb19f8c15f2dd49fabcf750d3433cc62d305d6246fa82f1311b1524138",
+      "inputs": "12533caa13324a3955a3f751039e0aea3e3694ac4b63f06eee9a5a83a6d5c61a",
+      "month_ends": "bb860a7cf7a23a61d2a85cdd98ac8a8ae6abbf7e8f1149f6df3aac499b4b9127",
+      "result": "39f18a3be40c1724da5bc5bbb94d52d85cd47c900a7d2275cc91da956238cf6f",
+      "trace": "6bd04e37d0c66b8636c71564030ad1a10b67af2d97d81000e52011911256e530",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "e7742a0d34b334f2bbb188eb55c89c742eba4acce71cd404b23f2235ad5d9220"
+    },
+    "ordinary_long": {
+      "combined": "f1b6ca4a456f990e3c84689db14bb8d4482b5903570772bd218cdbc67385b51a",
+      "inputs": "a1f8a96074914917e91d23648ef6c94d72e582bd19057deff352cdc9dd40593e",
+      "month_ends": "756b3af7e894e29c459bc60e141d98554d0676c80dfb7d6ebbbedad5823355c4",
+      "result": "512d0f1bd643891c6eebfe2974687115e58e656311d6e1733f04e847499126b7",
+      "trace": "a66b0f832f9eb4dacba18f646e6df0acfe08f1c58b93735036357a05bc0a7ebe",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "dc355c11c6dcaf73a188bd10dfafc3d56360c6e3826bdd5554c17716a7e5606c"
+    },
+    "ordinary_short": {
+      "combined": "c4adc54f94a570f0b164f3286fc28edfea99d5aec1f32047af3c3ea8a9865a59",
+      "inputs": "1536d1b49b40c053a06ab87f5f63b7c5706a8fd62c17ada5509d13c7434cc588",
+      "month_ends": "b98c0ccc0a2934294a7b2fd2c8f2c4dd1a3aa53a7f1c6b6084d029ff48760813",
+      "result": "7581df8a0c0274eacebc266c5febf0e2c88e20cd01e6546b3ae4a6624e1372b5",
+      "trace": "79bcf5cd600208ff159e99e20945c41f229a7ebe084c7d70a15ad27f919dd0a7",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "6c37e2000cd33c117684eef3f18ca2ed5641ac3468287a9e457f5afd9038de85"
+    },
+    "pending_exit_stop_collision_long": {
+      "combined": "9f0c3a2698603ca030b7d933346998a875dd53c27f86cd245365c5c13d098b15",
+      "inputs": "75ad445720bb4ee3effbac3c961f36079d7bf9576a92745137b0c0565c30a1f3",
+      "month_ends": "1c3ef45efebd437ff8a02061f5b254713e7ef380ce88ed7d718a198f92f02b5b",
+      "result": "25d05728beb5dfd95d31f1d386f7dccd4052a2f21970b89d16c363dd43e82b87",
+      "trace": "de3cc6a852991d14c1c75e91365c9482c1559f2cc131a43908c519766fb700f3",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "c2a074c75601304140817a593b8df555de1e75ec980f786ad93367b7b91d8f6e"
+    },
+    "pending_exit_stop_collision_short": {
+      "combined": "9b62508ac3c96492a735bc0cc3e6ab626585ac9e282b1120c654a2e60c697817",
+      "inputs": "aa6c669088ea0e28ff0077aef6e982e484c3014758320dae63c1cab897556d05",
+      "month_ends": "209251da8173e6c92cfdb83d5efcc585dbd487916d12580bb793bb7c911e4827",
+      "result": "f9f57d9d9880a8f79f60a196998002f0a09bed18b07e2a483d5283c059867cea",
+      "trace": "29c5dc86278687ddccafcde9d3237c62ddd1545cfad5806d927cc656af477d81",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "e3833f9e38a9f607513871adabc5a84aa717708cda097a841fa30fdfdbbd4230"
+    },
+    "scale_unsupported_long": {
+      "combined": "094c09f1ddc5f1b047b30441b02f994c4327318eea48aa81ed31745c94392aba",
+      "inputs": "65809d2fc93b0238c49cb1cb2b4da0ba570bd740c96a9e69ad1b6a730f8ee62a",
+      "month_ends": "4aca08da32fe78b405a8b2ce7c9df68be0ad0a9cde6ae0c9c769cd8dd02ce175",
+      "result": "ce4d0d3c28f3a2b6e48c49eb8628d686cb4ddf63cce36fffe73f26f36b9d1977",
+      "trace": "0609cbbbabb69a165530e4f369311db9ec2f6d241c3e21ccc2d812f817b37dcc",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "scale_unsupported_short": {
+      "combined": "b96568a403e6ba67fdf0eae47c0e01d3abce07fc1d3756a2a99989e1dae8f95d",
+      "inputs": "279f334b2ede7fa3ab9dd6d2573b5305ec78473a0597bf0f9efccca299db37b9",
+      "month_ends": "4c556e59aad97671e9a4952b717312d7f440ffdd4ccd683353ce5eaf8592102e",
+      "result": "7ae93b5d7dde3c86286814167195a46d0c1036d200a1ea33fcd589824e95eb59",
+      "trace": "780b85ff4e928ace62d0a4f92ab95a160b16981c76d2b7f950d26f6ec20d2e84",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "signal_stop_collision_long": {
+      "combined": "eb5d6dc84d39a550796a6066d98a9ea36af6d2278c995bd4e41830e38eb1f5ea",
+      "inputs": "2ae6d6447e8d2e64211cb807baeb5e73e2624606b458dfd9fd961b5d2fdf460f",
+      "month_ends": "32d36bc29fc470c3e0b4b980cb8b40046b798dcc7ab4d77123938da964f0a634",
+      "result": "1fb814474666605eec02d9f4d122ebfdf2dda1e8c667fb5af581047b6154d800",
+      "trace": "6c25788210dfd183e316cda78c7eb703f3adaed16e780a2ba7bf4dd3d693d70d",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "65c988ce9ddb0d4c59371c3652102f731fdbac454edba91d9105aa1d7ebaa13a"
+    },
+    "signal_stop_collision_short": {
+      "combined": "e4ecb3692b019c9d2984364b3966ed3eb51270a0bced97a6eae1d667086eff82",
+      "inputs": "1edec18c76a904033abee4f33530ba4d13fbfd868e0df20aaa3c0f712d13cf3f",
+      "month_ends": "0b740ed80a78eab5863f5281ae6c0b80109fb6444f6b7fbfa814fcfb0b677ec4",
+      "result": "8bee9288e429771b30614d25eb23b47542c10fe9cb0688d072bd77bb42f16528",
+      "trace": "27bcd2077cf49b0aabdc34a34d28fa1d726c77d44e971997aee9657c5c0743f6",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "5ea40494fc580d45b4da44238b27b62e9b737ac5fdcdd2dd29d7407854bd2661"
+    },
+    "stop_liquidation_collision_long": {
+      "combined": "cc56c7188d4e5dc8220638b729a2100c4cbb8226cedc5f0c07946fb98c2d6306",
+      "inputs": "b086bbd2537c7ded7dc30fb30e3f3474c3234496f1c1ea721d490295063e8fd3",
+      "month_ends": "b34956404e6268c2c9c72fbe08595a299d8c0ce09d656c1659c52107ba036504",
+      "result": "ba5e8a5b8e1fd16d260d6222151a5f1c08b882f425b725df7b6e5069d0a44315",
+      "trace": "42fd957f11523fcd2cb6b5632923f112921adc00bd1455b40277019a26a72bb5",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "76ab43895413761880668d460a38d23ab7127756b163122e513bcb34f7fc2492"
+    },
+    "stop_liquidation_collision_short": {
+      "combined": "22566ff849611ec2df15292f514f721569343da0787d8e42fed089f397f3951c",
+      "inputs": "32a6b143ed7be1d439d01ad225cd03ba589071484dcf3644c869a41bc1598093",
+      "month_ends": "a52386893716bce1e2e75510017a77766bf4c1d778a173b6d0c28c5369145ea1",
+      "result": "d7686a1511f6a5194e6381ad7ab1f1f5673ae5c4886db7a2ae5e7f83f6172a29",
+      "trace": "6dff53776f03e14d2d3789fe6b2577ec7cb4f1f0c70074edf41d439dfca99088",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "4bd877bd573efb4f17e7059aa8a3f6b85e1459429ca40a9f876defc5c0ba6d26"
+    },
+    "stop_long": {
+      "combined": "d5279d1052268ca542cea342af5d4e9673050074a66feb6524f842d2f238f039",
+      "inputs": "821627b99e1bd81c073cf27c92d7653e8feed2b6a2df877857fa977bffef73a1",
+      "month_ends": "32d36bc29fc470c3e0b4b980cb8b40046b798dcc7ab4d77123938da964f0a634",
+      "result": "1fb814474666605eec02d9f4d122ebfdf2dda1e8c667fb5af581047b6154d800",
+      "trace": "6c25788210dfd183e316cda78c7eb703f3adaed16e780a2ba7bf4dd3d693d70d",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "65c988ce9ddb0d4c59371c3652102f731fdbac454edba91d9105aa1d7ebaa13a"
+    },
+    "stop_short": {
+      "combined": "da8f3c37c57180c193c3c317157ab96313c550d9a522ccd500b9579902b14708",
+      "inputs": "f5c27f03a317fac96b8e17e53bba4c71c88508ba6109deba32909e3ff3f66772",
+      "month_ends": "0b740ed80a78eab5863f5281ae6c0b80109fb6444f6b7fbfa814fcfb0b677ec4",
+      "result": "8bee9288e429771b30614d25eb23b47542c10fe9cb0688d072bd77bb42f16528",
+      "trace": "27bcd2077cf49b0aabdc34a34d28fa1d726c77d44e971997aee9657c5c0743f6",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "5ea40494fc580d45b4da44238b27b62e9b737ac5fdcdd2dd29d7407854bd2661"
+    },
+    "target_long": {
+      "combined": "91d99d03ea8866c427b5edbbc537cff47c2c9c4b4ab8f5c356cd8de3908c54fc",
+      "inputs": "9477d0da4de07e7ed928e768d2e713c997c13a734a4d037437c49646c8d33de6",
+      "month_ends": "ee2da2a56355a4e8208e5ae26f6d9e79fc5d4a2e4d3b8d65c117096e6a5aa070",
+      "result": "22b10c3c6fe99019ad59d1f18c4fa7940f83965f78a3c9b74c4832ae8c13901d",
+      "trace": "66bfc3975bfe901587e9823c2e6c8e33f65575988d23a1c72baa2b0603924349",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "219ec99f78026f2961fe978707ce268d9d049a3d6f0d6720954a938d9cd04766"
+    },
+    "target_short": {
+      "combined": "63899d0aa206a4bd4db31d5a50566216df0ed53b3a0e1121fecb44269766a76c",
+      "inputs": "11edcf93b511b917e73421c28d3c74f8e3c67c2f705c26634b6d00201a8b3906",
+      "month_ends": "b9ff6b75bc998c1c9a929eeab8a0530471f3e9409b0f102c1ec23ce5355fb1b6",
+      "result": "0efb9c3ddf4b24081d603198c7f37db45170edbbbcae64022fd875fe2fbd0c37",
+      "trace": "998826f10031d8966eb1c2f82a3a9ddf2177c13e5e225e43fbfa744f1f399c40",
+      "trade_csv": "bd464ccb527b6f835f0cf73c0a2973de92b45e5562a79936b14d71695784914f",
+      "trades": "4d8d2fb3c051cd4cfbbe28413c21e3eadca8dde39571b135863b1f78344f7cc6"
+    }
+  },
+  "note": "CURRENT LEGACY RSI ONLY; no shared-engine parity claim. CSV is absent in production.",
+  "schema_version": 1,
+  "source_hashes": {
+    "financial_accounting.py": "0ed1c560571660229da26837a61f4ba03bc0f1c1063e4a52ac2677b58374c7ee",
+    "rsi_strategy.py": "a7196817f18297fd7040aaa7cbe1bef5b7f146c1886e46eaedb927a560663c83",
+    "rsi_strategy_config.py": "a6b3286ac2410035eb299f68dc7391138688890aafeef05ea405cfcdfc05ce57",
+    "trade_engine.py": "ac9f7785fe52fc204e9a52d87915fa5b485846924795521f29ad7bd52cda2f17"
+  }
+}
