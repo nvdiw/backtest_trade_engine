@@ -18,6 +18,18 @@ from strategy_adapter import resolve_strategy, load_grid_source
 
 
 class ProfileContractTests(unittest.TestCase):
+    def test_builtins_never_fall_back_to_legacy_aliases(self):
+        for strategy in ('ma', 'pulse', 'example_strategy', 'rsi'):
+            adapter = resolve_strategy(strategy)
+            with self.subTest(strategy=strategy):
+                expected = adapter.discovered_profiles()
+                with patch.object(adapter.module, 'PARAMETER_PROFILES', {'focused': {'leverage': [999]}}):
+                    self.assertEqual(adapter.discovered_profiles(), expected)
+                    for sources in (None, {}):
+                        with patch.object(adapter.module, 'OPTIMIZER_PROFILE_SOURCES', sources):
+                            with self.assertRaisesRegex(ValueError, 'OPTIMIZER_PROFILE_SOURCES'):
+                                adapter.discovered_profiles()
+
     def test_imports_do_not_read_profiles_and_paths_work_from_other_cwd(self):
         root = Path(__file__).resolve().parents[1]
         code = f'''
@@ -152,9 +164,15 @@ class SeedProfileBoundaryTests(unittest.TestCase):
         self.assertEqual(old['config']['active_profile']['fingerprint'], fingerprint({'leverage': [2], 'x': [1, 2]}))
         with contextlib.redirect_stdout(io.StringIO()):
             optimize.run_auto_optimization(self.args(v1))  # unchanged resume
+        before_mismatch = (v1/'auto_state.json').read_bytes()
+        cached_args = self.args(v1)
+        optimize._profiles_from_args(cached_args)
         self.path.write_text(json.dumps({'leverage': [5], 'x': [1, 2, 3], 'cooldown': [5, 10]}))
+        calls_before = len(self.calls)
         with self.assertRaisesRegex(ValueError, 'fingerprint changed.*seed-campaign'):
-            optimize.run_auto_optimization(self.args(v1))
+            optimize.run_auto_optimization(cached_args)
+        self.assertEqual(len(self.calls), calls_before)
+        self.assertEqual((v1/'auto_state.json').read_bytes(), before_mismatch)
         self.calls.clear()
         with contextlib.redirect_stdout(io.StringIO()):
             optimize.run_auto_optimization(self.args(v2, v1))
@@ -168,6 +186,18 @@ class SeedProfileBoundaryTests(unittest.TestCase):
         for path in (v2/'cycles').glob('cycle_*/*_candidates.json'):
             rows = optimize._read_candidate_plan(path)
             self.assertTrue(all(row['params']['leverage'] == 5 for row in rows))
+
+        from campaign_transfer import read_json, save_transfer
+        transfer_path = v2/'transfer_seed.json.gz'
+        transfer = read_json(transfer_path)
+        self.assertTrue(transfer['proposals'])
+        self.assertTrue(all(p['leverage'] == 5 for p in transfer['proposals']))
+        transfer['proposals'][0]['leverage'] = 2
+        save_transfer(transfer_path, transfer)
+        calls_before = len(self.calls)
+        with self.assertRaisesRegex(ValueError, 'Seed proposal is outside'):
+            optimize.run_auto_optimization(self.args(v2))
+        self.assertEqual(len(self.calls), calls_before)
 
     def test_transfer_mutation_surrogate_and_removed_parameter(self):
         source = self.root/'source'; source.mkdir()
@@ -189,6 +219,11 @@ class SeedProfileBoundaryTests(unittest.TestCase):
                                                 baseline_params=config['base_tune'])
             self.assertNotIn('leverage', generator.mutable_keys)
             elite = [{'params': {'leverage': 2, 'x': 2, 'cooldown': 10}}]
+            for wide in (False, True):
+                for _ in range(20):
+                    mutated = generator._guided_candidate(elite, wide=wide)
+                    self.assertTrue(representable(mutated, grid))
+                    self.assertEqual(mutated['leverage'], 5)
             pool = generator.generate_auto(20, elites=elite)
             self.assertTrue(pool)
             self.assertTrue(all(representable(p, grid) for p in transfer['proposals'] + pool))
@@ -200,5 +235,38 @@ class SeedProfileBoundaryTests(unittest.TestCase):
             if len(pool) > 1:
                 self.assertTrue(metadata['enabled'])
             for params in selected:
+                self.assertTrue(representable(params, grid))
                 self.adapter.evaluate(tune={**config['base_tune'], **params}, start=0, end=10)
             self.assertTrue(all(p['leverage'] == 5 and p['cooldown'] == 5 for p in self.calls))
+
+    def test_legacy_checkpoint_keeps_its_saved_grid(self):
+        output = self.root/'legacy'
+        grid = {'leverage': [2], 'x': [1, 2]}
+        self.path.write_text(json.dumps(grid))
+        with contextlib.redirect_stdout(io.StringIO()):
+            optimize.run_auto_optimization(self.args(output))
+        path = output/'auto_state.json'
+        state = json.loads(path.read_text())
+        for key in ('active_profile', 'canonical_domain_fingerprint', 'base_config_fingerprint'):
+            state['config'].pop(key, None)
+        path.write_text(json.dumps(state))
+        self.path.write_text(json.dumps({'leverage': [5], 'x': [3]}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            optimize.run_auto_optimization(self.args(output))
+        resumed = json.loads(path.read_text())
+        self.assertEqual(resumed['config']['parameter_grid'], grid)
+        self.assertNotIn('active_profile', resumed['config'])
+
+    def test_single_run_resume_refreshes_cached_profile_before_evaluation(self):
+        output = self.root/'single'; output.mkdir()
+        self.path.write_text(json.dumps({'leverage': [2], 'x': [1, 2]}))
+        args = self.args(output)
+        optimize._profiles_from_args(args)
+        (output/'parameter_profile.json').write_text(json.dumps({
+            'active_profile': args._profile_metadata['focused']}))
+        self.path.write_text(json.dumps({'leverage': [5], 'x': [1, 2]}))
+        args.resume = True
+        with patch.object(optimize, '_load_base_tune', return_value=({}, 'test')):
+            with self.assertRaisesRegex(ValueError, 'fingerprint changed.*seed-campaign'):
+                optimize.run_optimization(args)
+        self.assertEqual(self.calls, [])

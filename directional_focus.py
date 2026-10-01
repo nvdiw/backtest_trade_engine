@@ -3,48 +3,20 @@ import math
 from statistics import median
 
 
+from optimizer_compat import materialize_ma  # historical public API only
+from strategy_adapter import StrategyAdapter, resolve_strategy
+
+
+def _adapter(strategy):
+    return strategy if isinstance(strategy, StrategyAdapter) else resolve_strategy(strategy)
+
+
 def side_keys(grid, strategy):
-    """Use strategy-owned fields, never guess that every prefix is independent."""
-    if strategy != 'ma_strategy:ma_strategy':
-        raise ValueError('Adaptive direction focus currently supports MA only')
-    from ma_strategy_config import DIRECTIONAL_FIELDS
-    return {side: tuple(key for key, values in grid.items() if len(values) > 1 and
-                       (key in {side + '_' + name for name in DIRECTIONAL_FIELDS}
-                        or key.startswith('rsi_' + side + '_')))
-            for side in ('long', 'short')}
-
-
-def materialize_ma(grid, tune):
-    """Turn inherited MA values into explicit, equivalent independent directions."""
-    from ma_strategy_config import DIRECTIONAL_FIELDS, build_ma_strategy_config
-    from dataclasses import asdict
-    base = asdict(build_ma_strategy_config(tune))
-    for side in ('long', 'short'):
-        for name in DIRECTIONAL_FIELDS:
-            key = side + '_' + name
-            if base[key] is None:
-                base[key] = base[name]
-    expanded = {}
-    for key, values in grid.items():
-        targets = [side + '_' + key for side in ('long', 'short')] if key in DIRECTIONAL_FIELDS else [key]
-        for target in targets:
-            # An explicit direction-specific search range takes precedence.
-            options = list(grid.get(target, values))
-            expanded[target] = options
-    return expanded, base
+    return _adapter(strategy).directional_keys(grid)
 
 
 def auto_search_space(grid, tune, strategy):
-    """Enable adaptive directions for ordinary MA Auto without a special mode."""
-    if strategy != 'ma_strategy:ma_strategy':
-        return grid, tune, False
-    from ma_strategy_config import DIRECTIONAL_FIELDS
-    known = set(DIRECTIONAL_FIELDS)
-    if not any(key in known or key.startswith(('long_', 'short_', 'rsi_long_', 'rsi_short_')) for key in grid):
-        return grid, tune, False
-    expanded, base = materialize_ma(grid, tune)
-    supported = all(side_keys(expanded, strategy).values())
-    return (expanded, base, True) if supported else (grid, tune, False)
+    return _adapter(strategy).auto_search_space(grid, tune)
 
 
 def _number(value):
@@ -52,16 +24,9 @@ def _number(value):
 
 
 def plan_focus(hall, grid, strategy, previous=None, base=None):
-    keys = side_keys(grid, strategy)
+    keys = _adapter(strategy).directional_keys(grid, base)
     result = dict(version=1, side=None, fraction=0.0, evidence=[], reason='insufficient_side_evidence')
     base = base or {}
-    for side in keys:
-        keys[side] = tuple(key for key in keys[side]
-            if not (base.get('scale_enabled') is False and
-                    key.removeprefix(side + '_').startswith(('scale_', 'profit_scale_')))
-            and not (base.get('rsi_enabled') is False and
-                     (key.startswith('rsi_' + side + '_') or
-                      key.removeprefix(side + '_').startswith(('rsi_', 'lowest_rsi_', 'highest_rsi_')))))
     if any(base.get(side + '_enabled') is False for side in keys):
         return dict(result, reason='direction_disabled')
     # Distinct Final and Validation estimates, never sum overlapping windows.

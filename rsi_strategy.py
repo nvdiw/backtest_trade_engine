@@ -487,3 +487,7 @@ __all__ = [
     "param_grid",
     "rsi_strategy",
 ]
+
+REQUIRES_PROFILE_SOURCES = True
+
+from rsi_strategy_config import optimizer_inherited_parameter, optimizer_scope_search

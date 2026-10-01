@@ -10,7 +10,10 @@ finalists, not no tests.
 - `optimization_results.csv`: normal grid/smart evaluations, including failures.
 - `cycles/cycle_*/<stage>_results.csv[.gz]`: authoritative Auto evaluation records.
 - `evaluation_index.csv`: paths and row/error/eligible counts for every readable
-  per-stage CSV under `evaluations/`. Updated incrementally during publication.
+  per-stage CSV under `evaluations/`. Auto exports use lossless `.csv.gz` files;
+  follow the indexed paths (`pandas.read_csv` detects gzip automatically).
+  Updated incrementally during publication. Legacy plain Auto exports are
+  replaced only after the compressed export and new index are published.
 - `all_evaluations.csv`: combined export generated at the end of a normal run,
   or by explicitly rebuilding Auto reports:
 
@@ -20,6 +23,10 @@ finalists, not no tests.
 
 The combined Auto export is a snapshot at rebuild time. Use `evaluation_index.csv`
 for ongoing runs. Source CSVs retain full `result_json` and `parameters_json`.
+The explicit combined export remains an ordinary CSV. No optimizer evidence,
+detail arrays, checkpoints, temporal evidence, or seed snapshots are removed by
+analytical export compression. Existing campaigns migrate on report publication;
+no manual cleanup is necessary. A locked old export is retained and retried.
 Readable exports expose arbitrary metrics as `result.<name>`, dictionary leaves
 as dotted columns, and ordered arrays (daily results, monthly returns, trade
 profits, etc.) as JSON cells. Parameters use `parameter.<name>` to prevent name

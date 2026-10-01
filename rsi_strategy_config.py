@@ -152,3 +152,12 @@ def canonicalize_candidate(
             if key in candidate and key in baseline:
                 candidate[key] = baseline[key]
     return candidate
+
+
+from strategy_search_space import side_parameter_parent as optimizer_inherited_parameter
+
+
+def optimizer_scope_search(grid, tune, trade_side=None, optimize_side=None):
+    from strategy_search_space import scope_search, values
+    return scope_search(grid, tune, lambda params: values(build_strategy_config(params)),
+                        trade_side, optimize_side)

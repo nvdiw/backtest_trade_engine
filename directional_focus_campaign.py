@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def prepare(source, output, parser, grid_override=None, managed_builtin_grid=None, grid_source_override=None):
-    from directional_focus import materialize_ma, plan_focus
+    from directional_focus import plan_focus
     from optimize import _adapter_from_spec, _restore_auto_resume_args, _json_safe
     source, output = Path(source).resolve(), Path(output).resolve()
     if output == source or source in output.parents:
@@ -15,15 +15,17 @@ def prepare(source, output, parser, grid_override=None, managed_builtin_grid=Non
     read = lambda name: json.loads((source / name).read_text(encoding='utf-8'))
     state = read('auto_state.json')
     config = state['config']
-    config.setdefault('strategy', 'ma_strategy:ma_strategy')
-    if config['strategy'] != 'ma_strategy:ma_strategy':
-        raise ValueError('Adaptive direction focus currently supports MA only')
+    from optimizer_compat import LEGACY_STRATEGY_ID
+    config.setdefault('strategy', LEGACY_STRATEGY_ID)
+    adapter = _adapter_from_spec(config['strategy'])
+    if not adapter.optimizer_capability('directional_profile'):
+        raise ValueError('Strategy does not declare directional search support')
     hall = read('hall_of_fame.json')
     if not hall:
         raise ValueError('Source needs a qualified finalist before creating a focused campaign')
     adapter = _adapter_from_spec(config['strategy'])
     tune = {**config.get('base_tune', {}), **(hall[0].get('effective_params') or hall[0]['params'])}
-    grid, base = materialize_ma(grid_override or config['parameter_grid'], tune)
+    grid, base = adapter.materialize_search_space(grid_override or config['parameter_grid'], tune)
     if not adapter.validate_candidate(base):
         raise ValueError('Source incumbent is invalid under the current strategy')
     args = parser.parse_args([])

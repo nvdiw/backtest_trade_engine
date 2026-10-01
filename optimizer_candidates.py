@@ -4,9 +4,8 @@ import math
 import random
 from optimizer_progress import _show_loading_progress
 
-def build_ma_strategy_config(tune=None):
-    from ma_strategy_config import build_ma_strategy_config as build
-    return build(tune)
+from optimizer_compat import (build_ma_strategy_config, legacy_candidate_defaults,
+                              legacy_validate, legacy_canonicalize)
 
 def grid_size(grid):
     return math.prod(len(values) for values in grid.values())
@@ -30,8 +29,7 @@ def is_valid_candidate(candidate, strategy_adapter=None):
     """Reject combinations that violate basic parameter relationships."""
     if strategy_adapter is not None:
         return strategy_adapter.validate_candidate(candidate)
-    from ma_strategy_config import is_valid_shared_candidate
-    return is_valid_shared_candidate(candidate)
+    return legacy_validate(candidate)
 
 class SmartCandidateGenerator:
     """Reproducible adaptive search over discrete or locally refined values."""
@@ -74,20 +72,12 @@ class SmartCandidateGenerator:
         self.local_queue = []
         self.local_queued = set()
         self.baseline_attempted = False
-        defaults = (
-            strategy_adapter.default_values(baseline_params)
-            if strategy_adapter is not None
-            else build_ma_strategy_config(baseline_params)
-        )
-        if isinstance(defaults, dict):
-            defaults = dict(defaults)
-            for key in self.grid:
-                if key.startswith(('long_', 'short_')) and defaults.get(key) is None:
-                    defaults[key] = defaults.get(key.split('_', 1)[1], self.grid[key][0])
+        if strategy_adapter is None:
+            defaults = legacy_candidate_defaults(self.grid, baseline_params)
         else:
-            for key in self.grid:
-                if key.startswith(('long_', 'short_')) and getattr(defaults, key, None) is None:
-                    setattr(defaults, key, getattr(defaults, key.split('_', 1)[1], self.grid[key][0]))
+            defaults_hook = getattr(strategy_adapter, 'candidate_defaults', None)
+            defaults = (defaults_hook(self.grid, baseline_params) if callable(defaults_hook)
+                        else strategy_adapter.default_values(baseline_params))
         self.baseline = {
             key: _nearest_value(
                 values,
@@ -138,8 +128,7 @@ class SmartCandidateGenerator:
                 candidate, self.baseline
             )
         else:
-            from ma_strategy_config import canonicalize_shared_candidate
-            candidate = canonicalize_shared_candidate(candidate, self.baseline)
+            candidate = legacy_canonicalize(candidate, self.baseline)
         return self.project(candidate)
 
     def project(self, candidate):

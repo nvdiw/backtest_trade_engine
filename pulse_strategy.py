@@ -230,3 +230,10 @@ def __getattr__(name):
         import pulse_strategy_config as config
         return getattr(config, name)
     raise AttributeError(name)
+
+from pulse_strategy_config import OPTIMIZER_CAPABILITIES
+
+REQUIRES_PROFILE_SOURCES = True
+
+from pulse_strategy_config import optimizer_inherited_parameter, optimizer_scope_search
+from pulse_strategy_config import optimizer_candidate_defaults

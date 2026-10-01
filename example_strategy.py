@@ -86,3 +86,7 @@ def __getattr__(name):
         import example_strategy_config as config
         return getattr(config, name)
     raise AttributeError(name)
+
+REQUIRES_PROFILE_SOURCES = True
+
+from example_strategy_config import optimizer_inherited_parameter, optimizer_scope_search

@@ -788,3 +788,73 @@ def canonicalize_shared_candidate(params, baseline):
                 if key in candidate:
                     candidate[key] = baseline[key]
     return candidate
+
+
+def optimizer_materialize_search_space(grid, tune):
+    """Turn inherited MA values into explicit, equivalent independent directions."""
+    from dataclasses import asdict
+    base = asdict(build_ma_strategy_config(tune))
+    for side in ('long', 'short'):
+        for name in DIRECTIONAL_FIELDS:
+            key = side + '_' + name
+            if base[key] is None:
+                base[key] = base[name]
+    expanded = {}
+    for key, values in grid.items():
+        targets = [side + '_' + key for side in ('long', 'short')] if key in DIRECTIONAL_FIELDS else [key]
+        for target in targets:
+            # An explicit direction-specific search range takes precedence.
+            options = list(grid.get(target, values))
+            expanded[target] = options
+    return expanded, base
+
+
+def optimizer_directional_keys(grid, base=None):
+    base = base or {}
+    keys = {side: tuple(key for key, values in grid.items() if len(values) > 1 and
+                       (key in {side + '_' + name for name in DIRECTIONAL_FIELDS}
+                        or key.startswith('rsi_' + side + '_')))
+            for side in ('long', 'short')}
+    for side in keys:
+        keys[side] = tuple(key for key in keys[side]
+            if not (base.get('scale_enabled') is False and
+                    key.removeprefix(side + '_').startswith(('scale_', 'profit_scale_')))
+            and not (base.get('rsi_enabled') is False and
+                     (key.startswith('rsi_' + side + '_') or
+                      key.removeprefix(side + '_').startswith(('rsi_', 'lowest_rsi_', 'highest_rsi_')))))
+    return keys
+
+
+def optimizer_candidate_defaults(grid, tune=None):
+    from dataclasses import asdict
+    defaults = asdict(build_ma_strategy_config(tune))
+    for key in grid:
+        if key.startswith(('long_', 'short_')) and defaults.get(key) is None:
+            defaults[key] = defaults.get(key.split('_', 1)[1], grid[key][0])
+    return defaults
+
+
+def optimizer_auto_search_space(grid, tune):
+    known = set(DIRECTIONAL_FIELDS)
+    if not any(key in known or key.startswith(('long_', 'short_', 'rsi_long_', 'rsi_short_')) for key in grid):
+        return grid, tune, False
+    expanded, base = optimizer_materialize_search_space(grid, tune)
+    return (expanded, base, True) if all(optimizer_directional_keys(expanded).values()) else (grid, tune, False)
+
+
+OPTIMIZER_CAPABILITIES = {
+    'directional_profile': 'directional',
+    'directional_phases': tuple((f'{side}_{name}', f'{side}_{profile}')
+        for name, profile in STAGED_AUTO_PHASES for side in ('long', 'short')) + (('portfolio', 'portfolio'),),
+    'legacy_auto_bootstrap': True,
+    'legacy_callable_alias': 'ma_strategy',
+}
+
+
+from strategy_search_space import side_parameter_parent as optimizer_inherited_parameter
+
+
+def optimizer_scope_search(grid, tune, trade_side=None, optimize_side=None):
+    from strategy_search_space import scope_search, values
+    return scope_search(grid, tune, lambda params: values(build_ma_strategy_config(params)),
+                        trade_side, optimize_side, side_prefixes={side: (side + '_', 'rsi_' + side + '_') for side in ('long', 'short')})

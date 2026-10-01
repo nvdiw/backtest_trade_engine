@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import random
 import statistics
@@ -329,6 +330,15 @@ def run_periodic_audit(args, records, output_dir, cycle, state, grid, adapter, b
     import optimize as opt
     policy = TemporalPolicy(**state['temporal_policy'])
     root = Path(output_dir) / 'temporal_audit'
+    if os.name == 'nt':
+        # Full environment/window hashes can push CSV paths past MAX_PATH.
+        # Use the same directories through Win32's extended-length namespace,
+        # retaining existing cache identities and interrupted audit checkpoints.
+        absolute = str(root.resolve())
+        if not absolute.startswith('\\\\?\\'):
+            absolute = ('\\\\?\\UNC\\' + absolute[2:] if absolute.startswith('\\\\')
+                        else '\\\\?\\' + absolute)
+        root = Path(absolute)
     root.mkdir(parents=True, exist_ok=True)
     fingerprints = (state.get('temporal_fingerprints') or {})
     environment = environment_identity(state)

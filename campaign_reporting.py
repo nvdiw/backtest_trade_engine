@@ -186,7 +186,7 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
     (directory / 'campaign.log').write_text(text, encoding='utf-8')
     (directory / 'CAMPAIGN.md').write_text('# Campaign result\n\n```text\n' + text + '```\n\n'
         'Every test (including rejected and failed tests): [evaluation_index.csv](evaluation_index.csv).\n'
-        'The index links to readable per-stage CSVs under evaluations/. '
+        'The index links to readable per-stage CSVs (Auto: lossless CSV.gz) under evaluations/. '
         'Winner tables may be empty when no candidate qualifies.\n', encoding='utf-8')
     if excel:
         from openpyxl.styles import Font, PatternFill

@@ -13,7 +13,7 @@
   "monthly_profit_percent_stop_trade": [5, 7, 9, 12, 15, 20],
   "monthly_loss_percent_stop_trade": [8, 12, 16, 19, 20, 25, 30],
   "monthly_compound": [3],
-  "monthly_profit_close_filter": [false, true],
+  "monthly_profit_close_filter": [false],
   "monthly_loss_close_filter": [false, true],
   "consecutive_losses_month_stop_filter": [false, true],
   "consecutive_losses_stop_until_month": [3, 4, 5, 6, 8, 10],

@@ -65,21 +65,34 @@ def sample_evidence(result, policy=None, parameters=None, start=None, end=None):
 
 
 def required_directional_trades(strategy, stage_candles, final_candles):
-    """Pulse needs 30 trades per enabled side over Final, scaled for short stages."""
-    if strategy not in ('pulse', 'pulse_strategy:pulse_strategy'):
+    """Legacy fixed-policy directional gate, scaled over the Final reference."""
+    from strategy_adapter import StrategyAdapter, resolve_strategy
+    adapter = strategy if isinstance(strategy, StrategyAdapter) else resolve_strategy(strategy)
+    if not adapter.optimizer_capability('directional_sample_gate', False):
         return 0
     return max(1, math.ceil(DIRECTIONAL_MIN_TRADES * stage_candles / max(1, final_candles)))
 
 
-def apply_directional_gate(record, minimum, base_params=None):
+def apply_directional_gate(record, minimum, base_params=None, *, sample=None):
     """Recheck new and resumed evidence identically, retaining raw trade metrics."""
-    if not minimum or record.get('error'):
+    if record.get('error') or (not minimum and sample is None):
         return record
     params = {**(base_params or {}), **record.get('params', {})}
     result = record.get('result') or {}
-    missing = [side for side in ('long', 'short')
-               if params.get('enable_' + side, True) is not False
-               and finite(result.get(side + '_trades')) < minimum]
+    if sample is not None:
+        # Consume the shared decision, including missing/disabled directions.
+        # Do not turn MARGINAL total coverage into a new directional rule.
+        minimum = sample['long_required']
+        sides = sample['directional']
+        missing = ([side for side, evidence in sides.items()
+                    if evidence['status'] not in ('SUFFICIENT', 'DISABLED')]
+                   if sides else [side for side in ('long', 'short')
+                       if params.get('enable_' + side, params.get(side + '_enabled', True)) is not False])
+    else:
+        # Saved fixed-policy campaigns keep the original count-only gate.
+        missing = [side for side in ('long', 'short')
+                   if params.get('enable_' + side, True) is not False
+                   and finite(result.get(side + '_trades')) < minimum]
     record['required_directional_trades'] = minimum
     record['insufficient_directions'] = missing
     if missing:

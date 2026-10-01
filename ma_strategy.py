@@ -1569,3 +1569,17 @@ def __getattr__(name):
         import ma_strategy_config as config
         return getattr(config, name)
     raise AttributeError(name)
+
+
+# Strategy-owned optimizer capabilities; no execution or signal changes.
+from ma_strategy_config import (
+    optimizer_candidate_defaults, optimizer_directional_keys,
+    optimizer_materialize_search_space, optimizer_auto_search_space,
+    OPTIMIZER_CAPABILITIES,
+)
+STAGED_PHASES = STAGED_AUTO_PHASES
+from optimizer_defaults import DEFAULT_EXECUTION_SCENARIOS as EXECUTION_SCENARIOS
+
+REQUIRES_PROFILE_SOURCES = True
+
+from ma_strategy_config import optimizer_inherited_parameter, optimizer_scope_search

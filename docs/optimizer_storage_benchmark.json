@@ -1,0 +1,503 @@
+{
+  "before": {
+    "export_write_bytes": 5481669,
+    "export_write_calls": 153,
+    "export_seconds": 0.6666831001639366,
+    "json_write_bytes": 38895431,
+    "json_seconds": 3.4960155992303044,
+    "report_seconds": 5.2530413994099945,
+    "atomic_published_bytes": 45257161,
+    "atomic_publications": 1345,
+    "wall_seconds": 9.941930999979377,
+    "root": "outputs\\storage_audit_baseline\\measured_before",
+    "bytes": 7935737,
+    "files": 265,
+    "categories": {
+      "temporary": 0,
+      "readable_evaluations": 2712005,
+      "snapshots": 0,
+      "checkpoints": 70922,
+      "caches": 716,
+      "temporal": 0,
+      "trade_logs": 0,
+      "equity_candles": 0,
+      "xlsx": 0,
+      "source_results": 198891,
+      "candidate_plans": 6394,
+      "walk_forward_summaries": 172385,
+      "other": 4774424
+    },
+    "extensions": {
+      ".json": 4956232,
+      ".log": 3052,
+      ".md": 6395,
+      ".csv": 2770451,
+      ".json.gz": 716,
+      ".csv.gz": 198891
+    },
+    "largest_files": [
+      [
+        1352258,
+        "candidate_catalog.json"
+      ],
+      [
+        1317155,
+        "hall_of_fame.json"
+      ],
+      [
+        92778,
+        "evaluations/cycles/cycle_000005/discovery_rung_01_results.csv"
+      ],
+      [
+        92776,
+        "evaluations/cycles/cycle_000008/discovery_rung_01_results.csv"
+      ],
+      [
+        92768,
+        "evaluations/cycles/cycle_000007/discovery_rung_01_results.csv"
+      ],
+      [
+        92766,
+        "evaluations/cycles/cycle_000002/discovery_rung_01_results.csv"
+      ],
+      [
+        92764,
+        "evaluations/cycles/cycle_000003/discovery_rung_01_results.csv"
+      ],
+      [
+        92763,
+        "evaluations/cycles/cycle_000004/discovery_rung_01_results.csv"
+      ],
+      [
+        92754,
+        "evaluations/cycles/cycle_000006/discovery_rung_01_results.csv"
+      ],
+      [
+        92754,
+        "evaluations/cycles/cycle_000001/discovery_rung_01_results.csv"
+      ],
+      [
+        76822,
+        "candidates/rank_012_summary.json"
+      ],
+      [
+        76820,
+        "candidates/rank_016_summary.json"
+      ],
+      [
+        76820,
+        "candidates/rank_015_summary.json"
+      ],
+      [
+        76820,
+        "candidates/rank_011_summary.json"
+      ],
+      [
+        76820,
+        "candidates/rank_010_summary.json"
+      ],
+      [
+        76818,
+        "candidates/rank_009_summary.json"
+      ],
+      [
+        76817,
+        "candidates/rank_014_summary.json"
+      ],
+      [
+        76817,
+        "candidates/rank_013_summary.json"
+      ],
+      [
+        76766,
+        "candidates/rank_001_summary.json"
+      ],
+      [
+        76766,
+        "best_candidate_summary.json"
+      ]
+    ],
+    "largest_directories": [
+      [
+        ".",
+        3008497
+      ],
+      [
+        "candidates",
+        1404235
+      ],
+      [
+        "evaluations\\cycles\\cycle_000003",
+        339052
+      ],
+      [
+        "evaluations\\cycles\\cycle_000008",
+        339044
+      ],
+      [
+        "evaluations\\cycles\\cycle_000005",
+        339035
+      ],
+      [
+        "evaluations\\cycles\\cycle_000002",
+        339000
+      ],
+      [
+        "evaluations\\cycles\\cycle_000004",
+        338983
+      ],
+      [
+        "evaluations\\cycles\\cycle_000007",
+        338981
+      ],
+      [
+        "evaluations\\cycles\\cycle_000006",
+        338960
+      ],
+      [
+        "evaluations\\cycles\\cycle_000001",
+        338950
+      ],
+      [
+        "cycles\\cycle_000008",
+        106366
+      ],
+      [
+        "cycles\\cycle_000006",
+        106095
+      ],
+      [
+        "cycles\\cycle_000005",
+        105836
+      ],
+      [
+        "cycles\\cycle_000003",
+        105071
+      ],
+      [
+        "cycles\\cycle_000002",
+        104749
+      ],
+      [
+        "cycles\\cycle_000004",
+        104634
+      ],
+      [
+        "cycles\\cycle_000007",
+        103930
+      ],
+      [
+        "cycles\\cycle_000001",
+        74319
+      ]
+    ],
+    "evaluations": 440,
+    "bytes_per_1000_evaluations": 18035765.90909091,
+    "cycles": [
+      {
+        "cycles": 1,
+        "bytes": 1420008,
+        "files": 61
+      },
+      {
+        "cycles": 2,
+        "bytes": 2407638,
+        "files": 91
+      },
+      {
+        "cycles": 3,
+        "bytes": 3382466,
+        "files": 121
+      },
+      {
+        "cycles": 4,
+        "bytes": 4356383,
+        "files": 151
+      },
+      {
+        "cycles": 5,
+        "bytes": 5331131,
+        "files": 181
+      },
+      {
+        "cycles": 6,
+        "bytes": 6306414,
+        "files": 211
+      },
+      {
+        "cycles": 7,
+        "bytes": 7279609,
+        "files": 241
+      },
+      {
+        "cycles": 8,
+        "bytes": 8254967,
+        "files": 271
+      },
+      {
+        "cycles": 8,
+        "bytes": 7935737,
+        "files": 265
+      }
+    ]
+  },
+  "after": {
+    "export_write_bytes": 276566,
+    "export_write_calls": 81,
+    "export_seconds": 0.322722100187093,
+    "json_write_bytes": 38893846,
+    "json_seconds": 3.620261701522395,
+    "report_seconds": 3.937301899306476,
+    "atomic_published_bytes": 40050574,
+    "atomic_publications": 1273,
+    "wall_seconds": 10.862975500058383,
+    "root": "outputs\\storage_audit_baseline\\measured_after",
+    "bytes": 5441311,
+    "files": 265,
+    "categories": {
+      "temporary": 0,
+      "readable_evaluations": 216471,
+      "snapshots": 0,
+      "checkpoints": 70907,
+      "caches": 716,
+      "temporal": 0,
+      "trade_logs": 0,
+      "equity_candles": 0,
+      "xlsx": 0,
+      "source_results": 198944,
+      "candidate_plans": 6394,
+      "walk_forward_summaries": 172383,
+      "other": 4775496
+    },
+    "extensions": {
+      ".json": 4956623,
+      ".log": 3052,
+      ".md": 6395,
+      ".csv": 59110,
+      ".json.gz": 716,
+      ".csv.gz": 415415
+    },
+    "largest_files": [
+      [
+        1352464,
+        "candidate_catalog.json"
+      ],
+      [
+        1317137,
+        "hall_of_fame.json"
+      ],
+      [
+        76834,
+        "candidates/rank_016_summary.json"
+      ],
+      [
+        76833,
+        "candidates/rank_014_summary.json"
+      ],
+      [
+        76833,
+        "candidates/rank_012_summary.json"
+      ],
+      [
+        76833,
+        "candidates/rank_010_summary.json"
+      ],
+      [
+        76833,
+        "candidates/rank_009_summary.json"
+      ],
+      [
+        76832,
+        "candidates/rank_015_summary.json"
+      ],
+      [
+        76832,
+        "candidates/rank_011_summary.json"
+      ],
+      [
+        76831,
+        "candidates/rank_013_summary.json"
+      ],
+      [
+        76778,
+        "candidates/rank_001_summary.json"
+      ],
+      [
+        76778,
+        "best_candidate_summary.json"
+      ],
+      [
+        76755,
+        "candidates/rank_005_summary.json"
+      ],
+      [
+        76755,
+        "candidates/rank_004_summary.json"
+      ],
+      [
+        76755,
+        "candidates/rank_003_summary.json"
+      ],
+      [
+        76754,
+        "candidates/rank_007_summary.json"
+      ],
+      [
+        76753,
+        "candidates/rank_006_summary.json"
+      ],
+      [
+        76753,
+        "candidates/rank_002_summary.json"
+      ],
+      [
+        76751,
+        "candidates/rank_008_summary.json"
+      ],
+      [
+        70907,
+        "auto_state.json"
+      ]
+    ],
+    "largest_directories": [
+      [
+        ".",
+        3009345
+      ],
+      [
+        "candidates",
+        1404441
+      ],
+      [
+        "cycles\\cycle_000008",
+        106357
+      ],
+      [
+        "cycles\\cycle_000006",
+        106074
+      ],
+      [
+        "cycles\\cycle_000005",
+        105844
+      ],
+      [
+        "cycles\\cycle_000003",
+        105127
+      ],
+      [
+        "cycles\\cycle_000002",
+        104803
+      ],
+      [
+        "cycles\\cycle_000004",
+        104661
+      ],
+      [
+        "cycles\\cycle_000007",
+        103909
+      ],
+      [
+        "cycles\\cycle_000001",
+        74279
+      ],
+      [
+        "evaluations\\cycles\\cycle_000005",
+        27242
+      ],
+      [
+        "evaluations\\cycles\\cycle_000002",
+        27233
+      ],
+      [
+        "evaluations\\cycles\\cycle_000006",
+        27094
+      ],
+      [
+        "evaluations\\cycles\\cycle_000001",
+        27040
+      ],
+      [
+        "evaluations\\cycles\\cycle_000003",
+        27027
+      ],
+      [
+        "evaluations\\cycles\\cycle_000008",
+        27013
+      ],
+      [
+        "evaluations\\cycles\\cycle_000004",
+        26936
+      ],
+      [
+        "evaluations\\cycles\\cycle_000007",
+        26886
+      ]
+    ],
+    "evaluations": 440,
+    "bytes_per_1000_evaluations": 12366615.909090908,
+    "cycles": [
+      {
+        "cycles": 1,
+        "bytes": 790395,
+        "files": 55
+      },
+      {
+        "cycles": 2,
+        "bytes": 1465694,
+        "files": 85
+      },
+      {
+        "cycles": 3,
+        "bytes": 2128545,
+        "files": 115
+      },
+      {
+        "cycles": 4,
+        "bytes": 2790242,
+        "files": 145
+      },
+      {
+        "cycles": 5,
+        "bytes": 3453530,
+        "files": 175
+      },
+      {
+        "cycles": 6,
+        "bytes": 4116880,
+        "files": 205
+      },
+      {
+        "cycles": 7,
+        "bytes": 4777854,
+        "files": 235
+      },
+      {
+        "cycles": 8,
+        "bytes": 5440375,
+        "files": 265
+      },
+      {
+        "cycles": 8,
+        "bytes": 5441311,
+        "files": 265
+      }
+    ]
+  },
+  "equivalence": {
+    "best": true,
+    "hall": true,
+    "learning": true,
+    "results": true,
+    "sample": true,
+    "temporal": true,
+    "total_evaluations": true,
+    "trace": true
+  },
+  "semantic_sha256": "99b0f7d5e2943b654bc3180e7abd257b86e202e66ba86d1f30905a9ab466de89",
+  "notes": [
+    "Synthetic strategy, real advanced Auto funnel; 8 cycles, seed 42, one worker, 440 evaluations.",
+    "Semantic comparison excludes timestamps and duration measurements only.",
+    "Atomic published bytes measure successful replacement payload sizes, not OS physical I/O; append writes and non-atomic reports are excluded.",
+    "Wall timings are single local measurements, not production performance claims."
+  ]
+}

@@ -5,6 +5,7 @@ from datetime import datetime
 import io
 import json
 import math
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -266,6 +267,27 @@ class TemporalExecutionTests(unittest.TestCase):
             self.assertNotEqual(report['windows'], second['windows'])
             self.assertEqual(len(self.calls), 48)
             self.assertEqual(second['candidate_evidence'][a]['windows_evaluated'], 24)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows extended-length paths')
+    def test_cycle_25_long_output_path_and_partial_resume(self):
+        def interrupted(*args):
+            if len(self.calls) == 3:
+                raise KeyboardInterrupt()
+            return self.evaluate(*args)
+        # Cleanup also needs extended paths once the test creates long filenames.
+        temp_root = '\\\\?\\' + str(Path(tempfile.gettempdir()).resolve())
+        with tempfile.TemporaryDirectory(dir=temp_root) as temp:
+            output = Path(temp.removeprefix('\\\\?\\')) / ('campaign_' + 'x' * 55)
+            self.worker.side_effect = interrupted
+            with self.assertRaises(KeyboardInterrupt):
+                self.run_audit(output, 25)
+            self.worker.side_effect = self.evaluate
+            report = self.run_audit(output, 25)
+            self.assertTrue(report['completed'])
+            self.assertEqual(len(self.calls), 24)
+            self.assertEqual(len(set(self.calls)), 24)
+            self.assertEqual(report, self.run_audit(output, 25))
+            self.assertEqual(len(self.calls), 24)
 
     def test_cache_reuses_compatible_pairs_but_never_incompatible_fingerprints(self):
         with tempfile.TemporaryDirectory() as temp:

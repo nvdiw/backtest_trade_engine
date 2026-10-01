@@ -95,10 +95,8 @@ from strategy_adapter import (
 )
 
 
-def ma_strategy(*args, **kwargs):
-    """Load MA only when selected; other plug-ins do not require its module."""
-    from ma_strategy import ma_strategy as run_ma
-    return run_ma(*args, **kwargs)
+from optimizer_compat import (ma_strategy, legacy_attribute,
+                              DEFAULT_STRATEGY, LEGACY_STRATEGY_ID, legacy_adapter)
 from research_statistics import (
     deflated_sharpe_ratio,
     grid_ordinal_position,
@@ -122,12 +120,7 @@ from runtime_settings import add_runtime_arguments, configure_runtime, runtime_s
 
 # Preserve legacy imports without loading MA settings during a Pulse run.
 def __getattr__(name):
-    if name in {'FULL_PARAM_GRID', 'FOCUSED_PARAM_GRID', 'LEGACY_FOCUSED_PARAM_GRID',
-                'PARAMETER_PROFILES', 'STAGED_AUTO_PHASES', 'param_grid',
-                'build_ma_strategy_config', 'load_ma_strategy_tune', 'DIRECTIONAL_FIELDS'}:
-        import ma_strategy_config
-        return getattr(ma_strategy_config, name)
-    raise AttributeError(name)
+    return legacy_attribute(name)
 
 
 def _strategy_staged_phases(args):
@@ -135,13 +128,9 @@ def _strategy_staged_phases(args):
     adapter = _adapter_from_args(args)
     profiles = getattr(args, "_parameter_profiles", None) or adapter.discovered_profiles()
     declared = getattr(adapter.module, "STAGED_PHASES", None)
+    if getattr(args, 'directional', False):
+        declared = adapter.optimizer_capability('directional_phases', declared)
     if declared is None:
-        if adapter.identifier == "ma_strategy:ma_strategy":
-            from ma_strategy_config import STAGED_AUTO_PHASES
-            if getattr(args, 'directional', False):
-                return tuple((f'{side}_{name}', f'{side}_{profile}')
-                             for name, profile in STAGED_AUTO_PHASES for side in ('long', 'short')) + (('portfolio', 'portfolio'),)
-            return STAGED_AUTO_PHASES
         return ()
     phases = []
     for item in declared:
@@ -239,9 +228,10 @@ _WORKER_RESEARCH = False
 
 def _adapter_from_spec(specification=None):
     """Resolve an adapter while preserving tests that patch ``optimize.ma_strategy``."""
-    adapter = resolve_strategy(specification or "ma")
-    if adapter.identifier == "ma_strategy:ma_strategy":
-        adapter = replace(adapter, function=ma_strategy)
+    adapter = resolve_strategy(specification or DEFAULT_STRATEGY)
+    alias = adapter.optimizer_capability('legacy_callable_alias')
+    if alias and alias in globals():
+        adapter = replace(adapter, function=globals()[alias])
     return adapter
 
 
@@ -249,7 +239,7 @@ def _adapter_from_args(args):
     cached = getattr(args, "_strategy_adapter", None)
     if cached is not None:
         return cached
-    adapter = _adapter_from_spec(getattr(args, "strategy", "ma"))
+    adapter = _adapter_from_spec(getattr(args, "strategy", DEFAULT_STRATEGY))
     try:
         args._strategy_adapter = adapter
     except Exception:
@@ -270,9 +260,9 @@ def _freeze_strategy_tune(adapter, tune):
     return {**dict(resolved), **tune}
 
 
-def _profiles_from_args(args):
+def _profiles_from_args(args, *, refresh=False):
     cached = getattr(args, "_parameter_profiles", None)
-    if cached is not None:
+    if cached is not None and not refresh:
         return cached
     adapter = _adapter_from_args(args)
     grid_source = getattr(args, "param_grid", None)
@@ -332,7 +322,7 @@ def _init_worker(
     base_tune=None,
     ignore_keyboard_interrupt=False,
     use_indicator_warmup=True,
-    strategy_spec="ma",
+    strategy_spec=DEFAULT_STRATEGY,
     research=False,
     indicator_warmup_candles=None,
 ):
@@ -350,7 +340,7 @@ def _init_worker(
         max(0, int(indicator_warmup_candles))
         if indicator_warmup_candles is not None else None
     )
-    _WORKER_STRATEGY_SPEC = strategy_spec or "ma"
+    _WORKER_STRATEGY_SPEC = strategy_spec or DEFAULT_STRATEGY
     _WORKER_RESEARCH = bool(research)
     # Warm the largest repeated I/O cost once per process when the adapter can.
     _adapter_from_spec(_WORKER_STRATEGY_SPEC).preload(
@@ -361,7 +351,7 @@ def _init_worker(
 
 def _evaluate_candidate(
     index, params, base_tune, start, end, use_indicator_warmup=True,
-    strategy_spec="ma", research=False, indicator_warmup_candles=None,
+    strategy_spec=DEFAULT_STRATEGY, research=False, indicator_warmup_candles=None,
 ):
     started = time.perf_counter()
     try:
@@ -413,7 +403,7 @@ def _evaluate_random_window_task(task):
     apply_process_policy()
     if len(task) == 6:
         test_index, candidate_id, window_id, params, start, end = task
-        strategy_spec = "ma"
+        strategy_spec = DEFAULT_STRATEGY
     else:
         test_index, candidate_id, window_id, params, start, end, strategy_spec = task
     started = time.perf_counter()
@@ -721,10 +711,6 @@ def _strategy_data_file(args, adapter=None):
     discovered = adapter.data_file
     if discovered:
         return Path(discovered)
-    if adapter.identifier == "ma_strategy:ma_strategy":
-        from fetch_calculate_data import DATA_FILE
-
-        return Path(DATA_FILE)
     return None
 
 
@@ -1656,7 +1642,7 @@ def _restore_auto_resume_args(args, state):
         if key != 'version':
             setattr(args, 'temporal_audit_' + key, value)
     config = state.get("config") or {}
-    saved_strategy = config.get("strategy", "ma_strategy:ma_strategy")
+    saved_strategy = config.get("strategy", LEGACY_STRATEGY_ID)
     requested_strategy = _adapter_from_args(args).identifier
     if saved_strategy != requested_strategy:
         raise ValueError(
@@ -2785,7 +2771,7 @@ def _write_auto_stage_checkpoint(
     selected_tune = {**base_tune, **best["params"]}
     try:
         checkpoint_adapter = resolve_strategy(
-            (state.get("config") or {}).get("strategy", "ma")
+            (state.get("config") or {}).get("strategy", DEFAULT_STRATEGY)
         )
     except (ModuleNotFoundError, ValueError):
         checkpoint_adapter = None
@@ -2843,20 +2829,57 @@ def daily_trade_requirement(state, candles):
     return math.ceil(rate * candles * 365.25 / _ACTIVE_CANDLES_PER_YEAR) if rate else 0
 
 
+def _duration_sample_policy(state):
+    """Only explicit saved duration semantics opt in; legacy stays fixed."""
+    from optimizer_temporal import TemporalPolicy, sample_policy
+    saved = state.get('temporal_policy') or {}
+    return sample_policy(TemporalPolicy(**saved)) if saved.get('sample_mode') == 'duration' else None
+
+
+def _eligible_continuation_parents(hall, state, base_tune):
+    """Consume shared directional evidence without changing parent ranking."""
+    from optimizer_evidence import CandidateEvidence, DIRECTIONAL_MIN_TRADES
+    policy = _duration_sample_policy(state)
+    eligible = []
+    for record in hall:
+        params = {**base_tune, **(record.get('effective_params') or record['params'])}
+        saved_policy = record.get('sample_policy') or policy
+        sample = (CandidateEvidence.from_record({**record, 'effective_params': params,
+                    'sample_policy': saved_policy}).sample_quality
+                  if policy is not None and saved_policy and saved_policy.get('mode') == 'duration' else None)
+        gated = apply_directional_gate(
+            {'params': params, 'result': record.get('stage_metrics', {}).get('final', {})},
+            DIRECTIONAL_MIN_TRADES, sample=sample)
+        if not gated.get('insufficient_directions'):
+            eligible.append(record)
+    return eligible
+
+
 def _gate_auto_records(records, state, base_tune, range_start=None, range_end=None):
     config = state.get('config', {})
     strategy = config.get('strategy')
-    if strategy not in ('pulse', 'pulse_strategy:pulse_strategy'):
+    if not _adapter_from_spec(strategy).optimizer_capability('directional_sample_gate', False):
         return records
     final_range = config['ranges']['final']
     final_candles = _range_candle_count(*final_range)
+    policy = _duration_sample_policy(state)
     for record in records:
         candles = record.get('range_candles')
         if candles is None:
             candles = _range_candle_count(
                 record.get('range_start', range_start), record.get('range_end', range_end))
-        minimum = required_directional_trades(strategy, candles, final_candles)
-        apply_directional_gate(record, minimum, base_tune)
+        if policy is not None:
+            from optimizer_policy import sample_evidence
+            start = record.get('range_start', range_start)
+            end = record.get('range_end', range_end)
+            sample = sample_evidence(record.get('result') or {}, policy,
+                {**base_tune, **record.get('params', {})},
+                _format_range_bound(start) if start is not None else None,
+                _format_range_bound(end) if end is not None else None)
+            apply_directional_gate(record, None, base_tune, sample=sample)
+        else:
+            minimum = required_directional_trades(strategy, candles, final_candles)
+            apply_directional_gate(record, minimum, base_tune)
         required = daily_trade_requirement(state, candles)
         record['required_activity_trades'] = required
         if not record.get('error') and required and (_finite_number((record.get('result') or {}).get('closed_trades')) or 0) < required:
@@ -2884,7 +2907,7 @@ def _run_auto_stage(args, cycle, stage, candidates, range_start, range_end, base
     from optimizer_temporal import TemporalPolicy, sample_policy, environment_identity
     policy = TemporalPolicy(**state.get('temporal_policy', {}))
     fingerprints = state.get('temporal_fingerprints') or {}
-    adapter = _adapter_from_spec(state['config'].get('strategy', 'ma'))
+    adapter = _adapter_from_spec(state['config'].get('strategy', DEFAULT_STRATEGY))
     groups = [[c] for c in candidates]
     if policy.version >= 2 and stage.startswith('discovery') and all(
             fingerprints.get(k) for k in ('code_sha256', 'data_sha256', 'strategy_code_sha256')):
@@ -2945,7 +2968,7 @@ def _run_auto_stage_observations(
     results_path = Path(cycle_dir) / f"{stage}_results.csv"
     _upgrade_auto_stage_csv(results_path, keys)
     existing = _read_auto_stage_records(results_path, candidates,
-        _adapter_from_spec(state['config'].get('strategy', 'ma')), base_tune)
+        _adapter_from_spec(state['config'].get('strategy', DEFAULT_STRATEGY)), base_tune)
     _gate_auto_records(existing, state, base_tune, range_start, range_end)
     records = {record["candidate_id"]: record for record in existing}
     pending = [
@@ -3001,7 +3024,7 @@ def _run_auto_stage_observations(
     use_indicator_warmup = bool(
         state["config"].get("indicator_warmup", False)
     )
-    strategy_spec = state["config"].get("strategy", "ma")
+    strategy_spec = state["config"].get("strategy", DEFAULT_STRATEGY)
     capture_monthly_detail = stage == "final"
     tasks = [
         (candidate["candidate_id"], candidate["params"])
@@ -3078,7 +3101,7 @@ def _run_auto_stage_observations(
                         )
                 gated = dict(params=params, result=result, objective_score=objective_score,
                              time_normalized_score=normalized_score, range_candles=range_candles, error=error)
-                _gate_auto_records([gated], state, base_tune)
+                _gate_auto_records([gated], state, base_tune, range_start, range_end)
                 objective_score = gated['objective_score']
                 normalized_score = gated['time_normalized_score']
                 writer.writerow(_auto_result_row(
@@ -3473,8 +3496,8 @@ def _flatten_hall_record(record, keys, rank, state=None):
                 continue
             row[f"{stage}_{metric}"] = metrics.get(metric)
     effective_params = record.get('effective_params') or record.get('params') or {}
-    from optimizer_evidence import directional_evidence, directional_evidence_columns
-    row.update(directional_evidence_columns(directional_evidence(final_metrics, effective_params)))
+    from optimizer_evidence import directional_evidence_columns
+    row.update(directional_evidence_columns(_auto_candidate_decision(record)['directional_evidence']))
     row.update({key: effective_params.get(key) for key in keys})
     for key in ('enable_long', 'enable_short'):
         if key in effective_params:
@@ -3507,8 +3530,7 @@ def _candidate_summary(record, rank, parameter_file, state=None):
     summary["monthly_performance"] = _monthly_performance_summary(
         final_metrics.get("monthly_returns")
     )
-    from optimizer_evidence import directional_evidence
-    summary['directional_evidence'] = directional_evidence(final_metrics, summary['effective_params'])
+    summary['directional_evidence'] = _auto_candidate_decision(record)['directional_evidence']
     if state is not None:
         summary["time_summary"] = _range_reporting_summary(state)
     return summary
@@ -4097,7 +4119,7 @@ def refresh_auto_report_monthly(output_dir, top_n=None, workers=1):
     final_range = ranges.get("final")
     if not isinstance(final_range, (list, tuple)) or len(final_range) != 2:
         raise ValueError("campaign does not contain a valid final range")
-    strategy_spec = (state.get("config") or {}).get("strategy", "ma")
+    strategy_spec = (state.get("config") or {}).get("strategy", DEFAULT_STRATEGY)
     limit = len(hall) if top_n is None else min(len(hall), max(1, int(top_n)))
     selected = hall[:limit]
     record_by_id = {str(record.get("candidate_id")): record for record in selected}
@@ -4204,7 +4226,7 @@ def run_auto_optimization(args, grid=None):
     resume_existing = bool(args.resume or state_path.is_file())
     saved_state = _load_json(state_path) if resume_existing and state_path.is_file() else None
     saved_config = _restore_auto_resume_args(args, saved_state) if saved_state else None
-    profiles = _profiles_from_args(args)
+    profiles = _profiles_from_args(args, refresh=bool(saved_config and saved_config.get('active_profile')))
     profile = getattr(args, "profile", None) or (
         "full" if "full" in profiles else next(iter(profiles))
     )
@@ -4239,7 +4261,7 @@ def run_auto_optimization(args, grid=None):
         initial = _auto_bootstrap(args, grid)
         initial_tune = {**base_tune, **((initial or {}).get('params') or {})}
         expanded_grid, expanded_base, args.auto_direction_focus = auto_search_space(
-            grid, initial_tune, _adapter_from_args(args).identifier)
+            grid, initial_tune, _adapter_from_args(args))
         if args.auto_direction_focus:
             grid, base_tune = expanded_grid, expanded_base
     if getattr(args, 'auto_block_search', False):
@@ -4258,7 +4280,7 @@ def run_auto_optimization(args, grid=None):
     focus_seed = _load_json(output_dir / 'direction_focus_seed.json', {})
     if optimizer_features['direction_focus']:
         from directional_focus import side_keys
-        available = side_keys(grid, _adapter_from_args(args).identifier)
+        available = side_keys(grid, _adapter_from_args(args))
         if not all(available.values()):
             raise ValueError('Adaptive Auto needs mutable parameters for both directions')
     bootstrap = None if resume_existing or optimizer_features['direction_focus'] else _auto_bootstrap(args, grid)
@@ -4281,6 +4303,12 @@ def run_auto_optimization(args, grid=None):
                                     _load_json(output_dir / 'research_manifest.json', {}).get('fingerprints', {}))
         save_transfer(transfer_path, transfer)
     if transfer:
+        from parameter_profiles import representable
+        fixed = _adapter_from_args(args).default_values(base_tune)
+        if any(not representable({**base_tune, **params}, grid, fixed)
+               for params in transfer.get('proposals', [])):
+            raise ValueError('Seed proposal is outside the active profile grid/base; '
+                             'use --seed-campaign or evolve into a NEW output directory.')
         seed_history.extend(transfer.get('history', []))
         print('Campaign transfer: ' + json.dumps(transfer['summary'], ensure_ascii=False))
 
@@ -4293,7 +4321,7 @@ def run_auto_optimization(args, grid=None):
         if state.get("version", 1) not in LEGACY_AUTO_STATE_VERSIONS:
             raise ValueError("auto checkpoint version is not compatible")
         saved_runtime_config = state.get("config") or {}
-        saved_runtime_config.setdefault("strategy", "ma_strategy:ma_strategy")
+        saved_runtime_config.setdefault("strategy", LEGACY_STRATEGY_ID)
         saved_runtime_config.setdefault("parameter_grid_source", None)
         # Legacy checkpoints predate strategy-owned data metadata.  Their saved
         # ranges remain authoritative; adding current equivalent metadata keeps
@@ -4369,7 +4397,7 @@ def run_auto_optimization(args, grid=None):
         mutation_guidance = _load_json(
             output_dir / "mutation_guidance.json", {}
         ) or {}
-        if config.get('strategy') == 'pulse_strategy:pulse_strategy' and state.get('directional_selection_version') != 1:
+        if resume_adapter.optimizer_capability('directional_selection_migration', False) and state.get('directional_selection_version') != 1:
             importance, mutation_guidance = {}, {}
             state['directional_selection_version'] = 1
             state['directional_selection_migration'] = {
@@ -4552,11 +4580,8 @@ def run_auto_optimization(args, grid=None):
             cycle_dir = output_dir / "cycles" / f"cycle_{cycle:06d}"
             cycle_dir.mkdir(parents=True, exist_ok=True)
             eligible_parents = hall
-            if config.get('strategy') == 'pulse_strategy:pulse_strategy':
-                eligible_parents = [record for record in hall if not apply_directional_gate(
-                    {'params': record.get('effective_params') or record['params'],
-                     'result': record.get('stage_metrics', {}).get('final', {})},
-                    30, base_tune).get('insufficient_directions')]
+            if _adapter_from_args(args).optimizer_capability('continuation_sample_gate', False):
+                eligible_parents = _eligible_continuation_parents(hall, state, base_tune)
             continuation_parent = eligible_parents[0] if eligible_parents else None
             continuation_base = (
                 continuation_parent.get("effective_params", continuation_parent["params"])
@@ -4654,7 +4679,7 @@ def run_auto_optimization(args, grid=None):
                 if optimizer_features.get('direction_focus'):
                     from directional_focus import plan_focus, generate_focused
                     focus_plan = plan_focus(eligible_parents or focus_seed.get('hall', []), grid,
-                        _adapter_from_args(args).identifier, state.get('direction_focus'), continuation_base)
+                        _adapter_from_args(args), state.get('direction_focus'), continuation_base)
                     anchor = {**base_tune, **generator.project(continuation_base)}
                     focus_plan.update(anchor_candidate_id=(continuation_parent or {}).get('candidate_id'),
                                       evidence_origin='current_campaign' if eligible_parents else 'source_snapshot')
@@ -5138,6 +5163,10 @@ def run_auto_optimization(args, grid=None):
             })
             state['local_cycles_completed'] = int(state['cycles_completed']) - int(state.get('inherited_cycles_completed', 0))
             _write_json(state_path, state)
+            # Publish exports from the final archived representation. Otherwise
+            # compression invalidates their source signatures next cycle and
+            # serializes the same completed evaluations a second time.
+            _safe_cleanup_completed_cycle(cycle_dir)
             _write_auto_reports(
                 output_dir, hall, importance, state, keys,
                 excel_enabled=bool(args.excel_top),
@@ -5162,7 +5191,6 @@ def run_auto_optimization(args, grid=None):
                     f"Snapshot published: top {min(len(hall), int(getattr(args, 'snapshot_top', 100)))} "
                     f"at {snapshot_dir}"
                 )
-            _safe_cleanup_completed_cycle(cycle_dir)
             best_text = (
                 f"{hall[0]['robust_score']:.4f}" if hall else "no qualified finalist"
             )
@@ -5264,7 +5292,9 @@ def _merge_staged_archive(archive, phase_hall, block, phase_name, limit):
 def _staged_seed_data(records, grid, baseline, strategy_adapter=None):
     """Project full historical winners onto one phase for trees and parent selection."""
     keys = tuple(grid)
-    defaults = (strategy_adapter or _adapter_from_spec('ma')).default_values(baseline)
+    # Historical public calls without an adapter retain their explicit wrapper.
+    strategy_adapter = strategy_adapter or legacy_adapter()
+    defaults = strategy_adapter.default_values(baseline)
     seeds = []
     seen = set()
     def seed_rank(record):
@@ -5282,8 +5312,8 @@ def _staged_seed_data(records, grid, baseline, strategy_adapter=None):
         effective = record.get("effective_params") or record.get("params") or {}
         def inherited_value(key):
             value = effective.get(key, defaults.get(key))
-            if value is None and key.startswith(('long_', 'short_')):
-                common = key.split('_', 1)[1]
+            common = strategy_adapter.inherited_parameter(key)
+            if value is None and common is not None:
                 value = effective.get(common, defaults.get(common, grid[key][0]))
             return value
         params = {
@@ -5528,7 +5558,7 @@ def _write_auto_cycle_snapshot(output_dir, hall, cycle, top_n, grid, state):
         "requested_top": top_n,
         "saved_candidates": len(selected),
         "strategy": state.get("config", {}).get(
-            "strategy", "ma_strategy:ma_strategy"
+            "strategy", LEGACY_STRATEGY_ID
         ),
         "ranking": "plateau_adjusted_score, then robust_score",
         "date_protocol": state.get("date_protocol"),
@@ -7027,8 +7057,6 @@ def _load_execution_scenarios(args, adapter):
     module_scenarios = getattr(adapter.module, "EXECUTION_SCENARIOS", None)
     if isinstance(module_scenarios, dict):
         return {str(name): dict(values) for name, values in module_scenarios.items()}
-    if adapter.identifier == "ma_strategy:ma_strategy":
-        return {name: dict(values) for name, values in DEFAULT_EXECUTION_SCENARIOS.items()}
     return {"base": {}}
 
 
@@ -7276,7 +7304,7 @@ def run_staged_optimization(args):
         legacy_best_path = legacy_auto_dir / "best_params.json"
         legacy_hall_path = legacy_auto_dir / "hall_of_fame.json"
         if (
-            _adapter_from_args(args).identifier == "ma_strategy:ma_strategy"
+            _adapter_from_args(args).optimizer_capability('legacy_auto_bootstrap', False)
             and getattr(args, "base_source", "config") == "config"
             and legacy_best_path.is_file()
         ):
@@ -7492,7 +7520,9 @@ def run_staged_optimization(args):
 
 
 def run_optimization(args, grid=None):
-    profiles = _profiles_from_args(args)
+    previous_manifest = (_load_json(Path(args.output_dir) / 'parameter_profile.json', {})
+                         if getattr(args, 'resume', False) else {})
+    profiles = _profiles_from_args(args, refresh=bool(previous_manifest.get('active_profile')))
     profile = getattr(args, "profile", None) or (
         "focused" if "focused" in profiles else next(iter(profiles))
     )
@@ -7874,18 +7904,19 @@ def _main(argv=None):
     if args.autopilot:
         args.auto = args.staged = args.directional = True
     if args.directional:
-        if args.strategy not in ('ma', 'ma_strategy', 'ma_strategy:ma_strategy'):
-            raise SystemExit('--directional/--autopilot currently require the MA strategy')
+        directional_adapter = _adapter_from_spec(args.strategy)
+        directional_profile = directional_adapter.optimizer_capability('directional_profile')
+        if not directional_profile:
+            raise SystemExit('--directional/--autopilot require a strategy with directional search support')
         if args.profile is None:
-            args.profile = 'directional'
+            args.profile = directional_profile
         if args.staged:
-            from ma_strategy_config import STAGED_AUTO_PHASES
-            args.snapshot_cycles = args.stage_cycles * (2 * len(STAGED_AUTO_PHASES) + 1)
+            args.snapshot_cycles = args.stage_cycles * len(directional_adapter.optimizer_capability('directional_phases', ()))
     try:
         args._strategy_adapter = _adapter_from_spec(args.strategy)
         if getattr(args, '_resume_grid', None):
             if (getattr(args, '_resume_state', {}).get('config') or {}).get('active_profile'):
-                _profiles_from_args(args)  # Read current source before using the saved search grid.
+                _profiles_from_args(args, refresh=True)  # Read current source before using the saved search grid.
                 from parameter_profiles import assert_resume_profile
                 assert_resume_profile(args._resume_state['config']['active_profile'],
                                       args._profile_metadata[args.profile])

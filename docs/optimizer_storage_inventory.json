@@ -1,0 +1,195 @@
+{
+  "root": "outputs\\ma\\optimize\\2026_09_16_no_monthly",
+  "bytes": 34164897437,
+  "files": 27093,
+  "categories": {
+    "temporary": 0,
+    "readable_evaluations": 24406912683,
+    "snapshots": 294308573,
+    "checkpoints": 135043,
+    "caches": 413570,
+    "temporal": 0,
+    "trade_logs": 0,
+    "equity_candles": 0,
+    "xlsx": 3921290,
+    "source_results": 4720294241,
+    "candidate_plans": 2141433674,
+    "walk_forward_summaries": 2221255277,
+    "other": 376223086
+  },
+  "extensions": {
+    ".lock": 1,
+    ".xlsx": 9903926,
+    ".json": 5011130549,
+    ".log": 2285,
+    ".md": 18063,
+    ".csv": 24491110000,
+    ".ps1": 490,
+    ".json.gz": 436817,
+    ".csv.gz": 4652295306
+  },
+  "largest_files": [
+    [
+      41346441,
+      "cycles/cycle_001090/discovery_rung_01_results.csv"
+    ],
+    [
+      19892244,
+      "stage_evidence.json"
+    ],
+    [
+      13519332,
+      "evaluations/cycles/cycle_000612/discovery_rung_01_results.csv"
+    ],
+    [
+      13459822,
+      "evaluations/cycles/cycle_000615/discovery_rung_01_results.csv"
+    ],
+    [
+      13454349,
+      "evaluations/cycles/cycle_000611/discovery_rung_01_results.csv"
+    ],
+    [
+      13441730,
+      "evaluations/cycles/cycle_000589/discovery_rung_01_results.csv"
+    ],
+    [
+      13439327,
+      "evaluations/cycles/cycle_000614/discovery_rung_01_results.csv"
+    ],
+    [
+      13434666,
+      "evaluations/cycles/cycle_000616/discovery_rung_01_results.csv"
+    ],
+    [
+      13429792,
+      "evaluations/cycles/cycle_000808/discovery_rung_01_results.csv"
+    ],
+    [
+      13408087,
+      "evaluations/cycles/cycle_000632/discovery_rung_01_results.csv"
+    ],
+    [
+      13405494,
+      "evaluations/cycles/cycle_000600/discovery_rung_01_results.csv"
+    ],
+    [
+      13400667,
+      "evaluations/cycles/cycle_000596/discovery_rung_01_results.csv"
+    ],
+    [
+      13397858,
+      "evaluations/cycles/cycle_000672/discovery_rung_01_results.csv"
+    ],
+    [
+      13395701,
+      "evaluations/cycles/cycle_000639/discovery_rung_01_results.csv"
+    ],
+    [
+      13394648,
+      "evaluations/cycles/cycle_000493/discovery_rung_01_results.csv"
+    ],
+    [
+      13392072,
+      "evaluations/cycles/cycle_000587/discovery_rung_01_results.csv"
+    ],
+    [
+      13390725,
+      "evaluations/cycles/cycle_000613/discovery_rung_01_results.csv"
+    ],
+    [
+      13389529,
+      "evaluations/cycles/cycle_000731/discovery_rung_01_results.csv"
+    ],
+    [
+      13388608,
+      "evaluations/cycles/cycle_000685/discovery_rung_01_results.csv"
+    ],
+    [
+      13385099,
+      "evaluations/cycles/cycle_000809/discovery_rung_01_results.csv"
+    ]
+  ],
+  "largest_directories": [
+    [
+      "cycles\\cycle_001090",
+      71621689
+    ],
+    [
+      ".",
+      49128675
+    ],
+    [
+      "evaluations\\cycles\\cycle_000612",
+      31080507
+    ],
+    [
+      "evaluations\\cycles\\cycle_000611",
+      31029182
+    ],
+    [
+      "evaluations\\cycles\\cycle_000615",
+      31017056
+    ],
+    [
+      "evaluations\\cycles\\cycle_000616",
+      31004073
+    ],
+    [
+      "evaluations\\cycles\\cycle_000614",
+      31000675
+    ],
+    [
+      "evaluations\\cycles\\cycle_000613",
+      30955032
+    ],
+    [
+      "evaluations\\cycles\\cycle_000808",
+      30954993
+    ],
+    [
+      "evaluations\\cycles\\cycle_000632",
+      30943006
+    ],
+    [
+      "evaluations\\cycles\\cycle_000617",
+      30931684
+    ],
+    [
+      "evaluations\\cycles\\cycle_000618",
+      30929262
+    ],
+    [
+      "evaluations\\cycles\\cycle_000619",
+      30925718
+    ],
+    [
+      "evaluations\\cycles\\cycle_000589",
+      30916360
+    ],
+    [
+      "evaluations\\cycles\\cycle_000671",
+      30915901
+    ],
+    [
+      "evaluations\\cycles\\cycle_000596",
+      30914158
+    ],
+    [
+      "evaluations\\cycles\\cycle_000635",
+      30905935
+    ],
+    [
+      "evaluations\\cycles\\cycle_000587",
+      30904469
+    ],
+    [
+      "evaluations\\cycles\\cycle_000600",
+      30903475
+    ],
+    [
+      "evaluations\\cycles\\cycle_000731",
+      30900790
+    ]
+  ]
+}

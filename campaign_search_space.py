@@ -6,10 +6,9 @@ from pathlib import Path
 
 def upgraded_grid(state, source, adapter, grid_source_override=None):
     """Resolve the current profile for explicit preparation, never for resume."""
-    from directional_focus import materialize_ma
     config = state['config']
     tune = config.get('base_tune') or {}
-    saved, _ = materialize_ma(config['parameter_grid'], tune)
+    saved, _ = adapter.materialize_search_space(config['parameter_grid'], tune)
     managed = not config.get('parameter_grid_source')
     profile = config.get('profile', 'full')
     grid_source = config.get('parameter_grid_source')
@@ -35,7 +34,7 @@ def upgraded_grid(state, source, adapter, grid_source_override=None):
         profiles = load_grid_source(grid_source, strategy_adapter=adapter)
     if profile not in profiles:
         raise ValueError(f'Unknown profile {profile!r}; available profiles: {", ".join(profiles)}')
-    current, _ = materialize_ma(profiles[profile], tune)
+    current, _ = adapter.materialize_search_space(profiles[profile], tune)
     # Explicit evolution selects the current profile; old domains never union in.
     return current, managed
 

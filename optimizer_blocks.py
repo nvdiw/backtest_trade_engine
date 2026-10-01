@@ -11,9 +11,6 @@ def parameter_blocks(adapter, grid, profiles=None):
     if declared is None:
         profiles = profiles or {}
         phases = getattr(adapter.module, 'STAGED_PHASES', ())
-        if not phases and adapter.identifier == 'ma_strategy:ma_strategy':
-            from ma_strategy_config import STAGED_AUTO_PHASES
-            phases = STAGED_AUTO_PHASES
         declared = {name: tuple(profiles.get(profile, {})) for name, profile in phases}
     groups, assigned = {}, set()
     for name, fields in declared.items():
@@ -68,37 +65,5 @@ def update_block(plan, records, cycle):
 
 
 def scope_search(grid, tune, adapter, trade_side=None, optimize_side=None):
-    """Lock trading direction and/or mutation scope using declared config fields."""
-    if not trade_side and not optimize_side:
-        return grid, tune
-    base = adapter.default_values(tune)
-    switches = {side: next((key for key in ('enable_' + side, side + '_enabled') if key in base), None)
-                for side in ('long', 'short')}
-    if trade_side and not all(switches.values()):
-        raise ValueError('This strategy must expose enable_long/enable_short or long_enabled/short_enabled')
-    expanded = {}
-    for key, values in grid.items():
-        targets = ([side + '_' + key for side in ('long', 'short')]
-                   if all(side + '_' + key in base for side in ('long', 'short')) else [key])
-        for target in targets:
-            if target not in base:
-                raise ValueError('Unknown strategy parameter: ' + target)
-            if base[target] is None and target.startswith(('long_', 'short_')):
-                base[target] = base[target.split('_', 1)[1]]
-            expanded[target] = list(grid.get(target, values))
-    if trade_side:
-        for side, key in switches.items():
-            base[key] = trade_side == 'both' or side == trade_side
-            expanded[key] = [base[key]]
-    if optimize_side:
-        for key in switches.values():
-            if key is not None:
-                expanded[key] = [base[key]]
-    active = optimize_side or (trade_side if trade_side in ('long', 'short') else None)
-    if active:
-        for key in expanded:
-            opposite = 'long' if active == 'short' else 'short'
-            if (optimize_side and not key.startswith((active + '_', 'rsi_' + active + '_'))
-                    or key.startswith((opposite + '_', 'rsi_' + opposite + '_'))):
-                expanded[key] = [base[key]]
-    return expanded, base
+    """Delegate parameter relationships to the strategy configuration contract."""
+    return adapter.scope_search(grid, tune, trade_side, optimize_side)

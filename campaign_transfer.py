@@ -6,6 +6,7 @@ import math
 import random
 from itertools import zip_longest
 from pathlib import Path
+from parameter_profiles import representable
 
 
 def read_json(path, default=None):
@@ -67,27 +68,35 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
     proposals, seen = [], set()
     classifications = dict(directly_representable=0, partially_reusable=0, proposal_only=0, incompatible=0)
     previous_grid = previous.get('parameter_grid', {})
+    inherited_parameter = getattr(adapter, 'inherited_parameter', lambda key: None)
     def old_options(key):
         if key in previous_grid:
             return previous_grid[key]
-        return previous_grid.get(key.split('_', 1)[1], ()) if key.startswith(('long_', 'short_')) else ()
+        parent = inherited_parameter(key)
+        return previous_grid.get(parent, ()) if parent is not None else ()
     new_keys = [key for key, values in grid.items() if len(values) > 1 and previous_grid
                 and (len(old_options(key)) <= 1 or any(v not in old_options(key) for v in values))]
-    defaults = adapter.default_values(config.get('base_tune', {})) if hasattr(adapter, 'default_values') else {}
+    base = config.get('base_tune', {})
+    defaults = adapter.default_values(base) if hasattr(adapter, 'default_values') else dict(base)
+    keys = tuple(grid)
+
+    def valid_proposal(params):
+        return (representable({**base, **params}, grid, defaults)
+                and adapter.validate_candidate({**base, **params}))
     random.Random(0).shuffle(sample)
     candidates = [record for pair in zip_longest(hall[:limit // 2], sample) for record in pair if record is not None]
     for record in candidates:
         original = {**previous.get('base_tune', {}), **(record.get('effective_params') or record.get('params', {}))}
         matching = [key for key, values in grid.items() if original.get(key) in values]
-        fixed_match = all(original.get(key, value) == value for key, value in defaults.items() if key not in grid)
-        classification = ('directly_representable' if len(matching) == len(grid) and fixed_match
+        classification = ('directly_representable' if representable(original, grid, defaults)
                           else 'partially_reusable' if matching else 'proposal_only')
         classifications[classification] += 1
         params = {}
         for key, values in grid.items():
             value = original.get(key, defaults.get(key))
-            if value is None and key.startswith(('long_', 'short_')):
-                value = original.get(key.split('_', 1)[1])
+            parent = inherited_parameter(key)
+            if value is None and parent is not None:
+                value = original.get(parent)
             if value in values:
                 params[key] = value
             elif (isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -95,8 +104,8 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
                 params[key] = min(values, key=lambda candidate: abs(candidate-value))
             else:
                 params[key] = values[0]
-        signature = tuple(params.values())
-        if signature not in seen and adapter.validate_candidate({**config.get('base_tune', {}), **params}):
+        signature = tuple(params[key] for key in keys)
+        if signature not in seen and valid_proposal(params):
             seen.add(signature)
             proposals.append(params)
     # Retain old configurations, but give newly unlocked dimensions explicit
@@ -104,7 +113,7 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
     if new_keys and proposals:
         # Reserve proposal capacity for new values even when history fills the cap.
         anchors = list(proposals[:max(1, limit // 2)])
-        seen = {tuple(params.values()) for params in anchors}
+        seen = {tuple(params[key] for key in keys) for params in anchors}
         rng = random.Random(0)
         options = {}
         for key in new_keys:
@@ -116,8 +125,8 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
             params = dict(anchors[index % len(anchors)])
             for key in new_keys:
                 params[key] = options[key][index % len(options[key])]
-            signature = tuple(params.values())
-            if signature not in seen and adapter.validate_candidate({**config.get('base_tune', {}), **params}):
+            signature = tuple(params[key] for key in keys)
+            if signature not in seen and valid_proposal(params):
                 seen.add(signature)
                 variants.append(params)
         proposals = [record for pair in zip_longest(anchors, variants) for record in pair if record is not None][:limit]
@@ -126,7 +135,7 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
                             for key in ('data_sha256', 'code_sha256'))
     compatible = (cached_evidence and same_fingerprints and previous == config and state.get('optimizer_features') == features
                   and set(old_keys) == set(grid))
-    usable_history = [row for row in history if all(row['params'].get(key) in values for key, values in grid.items())]
+    usable_history = [row for row in history if representable({**base, **row['params']}, grid, defaults)]
     summary = dict(source=str(source), source_cycles=state.get('cycles_completed', 0),
                    history_through_cycle=cache.get('latest_cycle'),
                    source_hall_candidates=len(hall), source_history_samples=len(history),

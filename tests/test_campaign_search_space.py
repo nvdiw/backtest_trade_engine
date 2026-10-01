@@ -29,7 +29,8 @@ class CampaignSearchSpaceTests(unittest.TestCase):
     def test_explicit_upgrade_uses_current_profile_without_old_union(self):
         state = {'config':dict(parameter_grid={'ema_16_period':[16,24], 'monthly_profit_close_filter':[False]},
                                base_tune={}, profile='full', parameter_grid_source=None)}
-        adapter = SimpleNamespace(discovered_profiles=lambda: {'full': {
+        adapter = SimpleNamespace(materialize_search_space=resolve_strategy('ma').materialize_search_space,
+                                  discovered_profiles=lambda: {'full': {
             'ema_16_period':[16,24,25], 'ma_50_period':[50,65], 'monthly_profit_close_filter':[False,True]}})
         with tempfile.TemporaryDirectory() as tmp:
             grid, managed = upgraded_grid(state, tmp, adapter)

@@ -89,6 +89,39 @@ class StrategyAdapter:
             raise ValueError('Research sample policy must be a mapping')
         return dict(value)
 
+    def optimizer_capability(self, name, default=None):
+        return getattr(self.module, 'OPTIMIZER_CAPABILITIES', {}).get(name, default)
+
+    def candidate_defaults(self, grid, tune=None):
+        hook = getattr(self.module, 'optimizer_candidate_defaults', None)
+        return dict(hook(grid, tune) if callable(hook) else self.default_values(tune))
+
+    def materialize_search_space(self, grid, tune):
+        hook = getattr(self.module, 'optimizer_materialize_search_space', None)
+        return hook(grid, tune) if callable(hook) else (grid, self.default_values(tune))
+
+    def directional_keys(self, grid, base=None):
+        hook = getattr(self.module, 'optimizer_directional_keys', None)
+        if not callable(hook):
+            raise ValueError(f'{self.identifier} does not declare directional search support')
+        return hook(grid, base)
+
+    def auto_search_space(self, grid, tune):
+        hook = getattr(self.module, 'optimizer_auto_search_space', None)
+        return hook(grid, tune) if callable(hook) else (grid, tune, False)
+
+    def inherited_parameter(self, key):
+        hook = getattr(self.module, 'optimizer_inherited_parameter', None)
+        return hook(key) if callable(hook) else None
+
+    def scope_search(self, grid, tune, trade_side=None, optimize_side=None):
+        if not trade_side and not optimize_side:
+            return grid, tune
+        hook = getattr(self.module, 'optimizer_scope_search', None)
+        if not callable(hook):
+            raise ValueError(f'{self.identifier} does not declare side-scoped search support')
+        return hook(grid, tune, trade_side, optimize_side)
+
     @property
     def parameter_domains(self):
         """Legality is independent of the registered search profile."""
@@ -230,14 +263,6 @@ class StrategyAdapter:
                 timeframe=source.timeframe,
             )
             return
-        if self.module_name == "ma_strategy":
-            from trade_engine import TradeEngine
-
-            TradeEngine.load_market_data(
-                start=start,
-                end=end,
-                warmup_candles=warmup,
-            )
 
     def evaluate(
         self,
@@ -287,7 +312,10 @@ class StrategyAdapter:
         return result
 
     def profile_sources(self):
-        return getattr(self.module, 'OPTIMIZER_PROFILE_SOURCES', None)
+        sources = getattr(self.module, 'OPTIMIZER_PROFILE_SOURCES', None)
+        if getattr(self.module, 'REQUIRES_PROFILE_SOURCES', False) and not sources:
+            raise ValueError(f'{self.identifier}: OPTIMIZER_PROFILE_SOURCES must declare JSON search profiles')
+        return sources
 
     def profile_source(self, profile, timeframe=None):
         from parameter_profiles import profile_path

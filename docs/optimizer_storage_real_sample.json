@@ -1,0 +1,268 @@
+{
+  "source": "outputs\\ma\\optimize\\2026_09_16_no_monthly",
+  "sample_cycles": [
+    1,
+    545,
+    1089
+  ],
+  "before": {
+    "root": "outputs\\storage_audit_baseline\\real_sample",
+    "bytes": 73939187,
+    "files": 37,
+    "categories": {
+      "temporary": 0,
+      "readable_evaluations": 61599191,
+      "snapshots": 0,
+      "checkpoints": 0,
+      "caches": 0,
+      "temporal": 0,
+      "trade_logs": 0,
+      "equity_candles": 0,
+      "xlsx": 0,
+      "source_results": 12337190,
+      "candidate_plans": 0,
+      "walk_forward_summaries": 0,
+      "other": 2806
+    },
+    "extensions": {
+      ".csv": 61601997,
+      ".csv.gz": 12337190
+    },
+    "largest_files": [
+      [
+        13342738,
+        "evaluations/cycles/cycle_000545/discovery_rung_01_results.csv"
+      ],
+      [
+        13286422,
+        "evaluations/cycles/cycle_001089/discovery_rung_01_results.csv"
+      ],
+      [
+        5176308,
+        "evaluations/cycles/cycle_001089/discovery_results.csv"
+      ],
+      [
+        5148525,
+        "evaluations/cycles/cycle_000545/discovery_results.csv"
+      ],
+      [
+        4226959,
+        "evaluations/cycles/cycle_000545/discovery_rung_02_results.csv"
+      ],
+      [
+        4189703,
+        "evaluations/cycles/cycle_001089/discovery_rung_02_results.csv"
+      ],
+      [
+        3989414,
+        "cycles/cycle_001089/discovery_rung_01_results.csv.gz"
+      ],
+      [
+        3757523,
+        "cycles/cycle_000545/discovery_rung_01_results.csv.gz"
+      ],
+      [
+        3048969,
+        "evaluations/cycles/cycle_001089/validation_results.csv"
+      ],
+      [
+        3018917,
+        "evaluations/cycles/cycle_000545/validation_results.csv"
+      ],
+      [
+        1400892,
+        "evaluations/cycles/cycle_001089/stress_results.csv"
+      ],
+      [
+        1385017,
+        "evaluations/cycles/cycle_000545/stress_results.csv"
+      ],
+      [
+        1155902,
+        "evaluations/cycles/cycle_000545/final_results.csv"
+      ],
+      [
+        1146604,
+        "evaluations/cycles/cycle_001089/final_results.csv"
+      ],
+      [
+        865216,
+        "evaluations/cycles/cycle_000545/walk_forward_fold_03_results.csv"
+      ],
+      [
+        862858,
+        "evaluations/cycles/cycle_001089/walk_forward_fold_03_results.csv"
+      ],
+      [
+        857721,
+        "cycles/cycle_001089/discovery_results.csv.gz"
+      ],
+      [
+        841061,
+        "evaluations/cycles/cycle_001089/walk_forward_fold_02_results.csv"
+      ],
+      [
+        840318,
+        "evaluations/cycles/cycle_000545/walk_forward_fold_02_results.csv"
+      ],
+      [
+        831598,
+        "evaluations/cycles/cycle_001089/walk_forward_fold_01_results.csv"
+      ]
+    ],
+    "largest_directories": [
+      [
+        "evaluations\\cycles\\cycle_000545",
+        30814776
+      ],
+      [
+        "evaluations\\cycles\\cycle_001089",
+        30784415
+      ],
+      [
+        "cycles\\cycle_001089",
+        6281610
+      ],
+      [
+        "cycles\\cycle_000545",
+        6055580
+      ],
+      [
+        ".",
+        2806
+      ]
+    ]
+  },
+  "after": {
+    "root": "outputs\\storage_audit_baseline\\real_sample",
+    "bytes": 22289213,
+    "files": 37,
+    "categories": {
+      "temporary": 0,
+      "readable_evaluations": 9949163,
+      "snapshots": 0,
+      "checkpoints": 0,
+      "caches": 0,
+      "temporal": 0,
+      "trade_logs": 0,
+      "equity_candles": 0,
+      "xlsx": 0,
+      "source_results": 12337190,
+      "candidate_plans": 0,
+      "walk_forward_summaries": 0,
+      "other": 2860
+    },
+    "extensions": {
+      ".csv": 2860,
+      ".csv.gz": 22286353
+    },
+    "largest_files": [
+      [
+        3989414,
+        "cycles/cycle_001089/discovery_rung_01_results.csv.gz"
+      ],
+      [
+        3757523,
+        "cycles/cycle_000545/discovery_rung_01_results.csv.gz"
+      ],
+      [
+        2877091,
+        "evaluations/cycles/cycle_001089/discovery_rung_01_results.csv.gz"
+      ],
+      [
+        2717272,
+        "evaluations/cycles/cycle_000545/discovery_rung_01_results.csv.gz"
+      ],
+      [
+        857721,
+        "cycles/cycle_001089/discovery_results.csv.gz"
+      ],
+      [
+        844805,
+        "evaluations/cycles/cycle_001089/discovery_results.csv.gz"
+      ],
+      [
+        784297,
+        "evaluations/cycles/cycle_000545/discovery_results.csv.gz"
+      ],
+      [
+        769689,
+        "cycles/cycle_000545/discovery_results.csv.gz"
+      ],
+      [
+        681397,
+        "cycles/cycle_001089/discovery_rung_02_results.csv.gz"
+      ],
+      [
+        634270,
+        "evaluations/cycles/cycle_001089/discovery_rung_02_results.csv.gz"
+      ],
+      [
+        614637,
+        "cycles/cycle_000545/discovery_rung_02_results.csv.gz"
+      ],
+      [
+        597452,
+        "evaluations/cycles/cycle_000545/discovery_rung_02_results.csv.gz"
+      ],
+      [
+        452050,
+        "cycles/cycle_001089/validation_results.csv.gz"
+      ],
+      [
+        407322,
+        "cycles/cycle_000545/validation_results.csv.gz"
+      ],
+      [
+        338490,
+        "evaluations/cycles/cycle_001089/validation_results.csv.gz"
+      ],
+      [
+        308249,
+        "evaluations/cycles/cycle_000545/validation_results.csv.gz"
+      ],
+      [
+        182140,
+        "evaluations/cycles/cycle_000545/final_results.csv.gz"
+      ],
+      [
+        137170,
+        "cycles/cycle_000545/final_results.csv.gz"
+      ],
+      [
+        136154,
+        "cycles/cycle_000545/stress_results.csv.gz"
+      ],
+      [
+        131650,
+        "evaluations/cycles/cycle_001089/final_results.csv.gz"
+      ]
+    ],
+    "largest_directories": [
+      [
+        "cycles\\cycle_001089",
+        6281610
+      ],
+      [
+        "cycles\\cycle_000545",
+        6055580
+      ],
+      [
+        "evaluations\\cycles\\cycle_001089",
+        5060186
+      ],
+      [
+        "evaluations\\cycles\\cycle_000545",
+        4888977
+      ],
+      [
+        ".",
+        2860
+      ]
+    ]
+  },
+  "rows": 8608,
+  "before_export_seconds": 18.24016340007074,
+  "after_export_seconds": 20.814225299982354,
+  "decompressed_sha256_equal": true
+}

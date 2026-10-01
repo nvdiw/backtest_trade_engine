@@ -81,3 +81,12 @@ def load_strategy_tune(path):
     if not isinstance(payload, dict):
         raise ValueError('strategy parameter JSON must contain an object')
     return asdict(build_strategy_config(payload))
+
+
+from strategy_search_space import side_parameter_parent as optimizer_inherited_parameter
+
+
+def optimizer_scope_search(grid, tune, trade_side=None, optimize_side=None):
+    from strategy_search_space import scope_search, values
+    return scope_search(grid, tune, lambda params: values(build_strategy_config(params)),
+                        trade_side, optimize_side)

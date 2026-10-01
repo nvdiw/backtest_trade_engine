@@ -44,6 +44,8 @@ class CampaignTransferTests(unittest.TestCase):
             config=dict(strategy='pulse',timeframe='1m',data_file=str(root/'data.csv'),base_tune={})
             (root/'auto_state.json').write_text(json.dumps({'config':config}))
             (root/'hall_of_fame.json').write_text(json.dumps([{'params':{'x':2,'enable_long':False}}]))
-            adapter=SimpleNamespace(identifier='pulse',validate_candidate=lambda p:True)
+            from strategy_search_space import side_parameter_parent
+            adapter=SimpleNamespace(identifier='pulse',validate_candidate=lambda p:True,
+                                    inherited_parameter=side_parameter_parent)
             result=prepare_transfer(root,config,{}, {'long_x':[1,2], 'short_x':[1,2], 'enable_long':[True]},adapter,{})
             self.assertEqual(result['proposals'],[{'long_x':2,'short_x':2,'enable_long':True}])

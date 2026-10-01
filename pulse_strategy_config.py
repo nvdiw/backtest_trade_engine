@@ -445,3 +445,24 @@ def optimizer_parameter_profiles(timeframe='1m'):
 
 # Compatibility domain view (not an optimizer search profile).
 SHARED_PARAM_GRID = _SHARED_PARAMETER_DOMAINS
+
+
+OPTIMIZER_CAPABILITIES = {
+    'directional_sample_gate': True,
+    'continuation_sample_gate': True,
+    'directional_selection_migration': True,
+}
+
+
+from strategy_search_space import side_parameter_parent as optimizer_inherited_parameter
+
+
+def optimizer_scope_search(grid, tune, trade_side=None, optimize_side=None):
+    from strategy_search_space import scope_search, values
+    return scope_search(grid, tune, lambda params: values(build_strategy_config(params)),
+                        trade_side, optimize_side)
+
+
+def optimizer_candidate_defaults(grid, tune=None):
+    from strategy_search_space import candidate_defaults
+    return candidate_defaults(grid, tune, build_strategy_config)

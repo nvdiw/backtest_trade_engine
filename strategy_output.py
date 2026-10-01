@@ -5,6 +5,7 @@ Selection never controls whether an evaluation is recorded.
 """
 import csv
 import gzip
+import io
 import json
 import math
 import os
@@ -82,18 +83,31 @@ def flatten(mapping, prefix=''):
 
 
 def atomic_csv(path, fieldnames, rows):
+    """Publish plain or gzip CSV, including the gzip trailer, before replacement."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=path.name + '.', suffix='.tmp', dir=path.parent)
     try:
-        with os.fdopen(fd, 'w', newline='', encoding='utf-8') as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(dict.fromkeys(fieldnames)))
-            writer.writeheader()
-            for row in rows:
-                writer.writerow({key: '' if isinstance(value, (float, np.floating)) and math.isnan(value)
-                                 else value for key, value in row.items()})
-            handle.flush()
-            os.fsync(handle.fileno())
+        with os.fdopen(fd, 'wb') as raw:
+            # Suppress temporary filenames/timestamps in gzip headers. Closing
+            # the text/zip streams writes the trailer before the durable flush.
+            compressed = path.suffix == '.gz'
+            stream = gzip.GzipFile(filename='', mode='wb', fileobj=raw,
+                                   compresslevel=3, mtime=0) if compressed else raw
+            handle = io.TextIOWrapper(stream, newline='', encoding='utf-8')
+            try:
+                writer = csv.DictWriter(handle, fieldnames=list(dict.fromkeys(fieldnames)))
+                writer.writeheader()
+                for row in rows:
+                    writer.writerow({key: '' if isinstance(value, (float, np.floating)) and math.isnan(value)
+                                     else value for key, value in row.items()})
+                handle.flush()
+            finally:
+                handle.detach()
+                if compressed:
+                    stream.close()
+            raw.flush()
+            os.fsync(raw.fileno())
         os.replace(temporary, path)
     finally:
         if os.path.exists(temporary):
@@ -138,14 +152,21 @@ def export_evaluations(directory, *, cycle=None, combined=False):
     if standard.exists():
         sources.append(standard)
     entries = []
+    obsolete_exports = []
     for source in sources:
         relative = source.relative_to(directory).as_posix()
         identity = relative.removesuffix('.gz')
         output = Path('evaluations') / identity
+        # Auto exports are analytical copies, never resume/learning inputs.
+        # Keep the normal single-run CSV and explicit combined export plain.
+        if identity.startswith('cycles/'):
+            obsolete_exports.append(directory / output)
+            output = output.with_suffix(output.suffix + '.gz')
         stat = source.stat()
         signature = f'report-v2:{stat.st_size}:{stat.st_mtime_ns}'
         previous = prior.get(identity)
-        if previous and previous['signature'] == signature and (directory / output).exists():
+        if (previous and previous['signature'] == signature
+                and previous['csv'] == output.as_posix() and (directory / output).exists()):
             entries.append(previous)
             continue
         opener = gzip.open if source.suffix == '.gz' else open
@@ -175,17 +196,31 @@ def export_evaluations(directory, *, cycle=None, combined=False):
                             eligible=sum(row['evaluation_status'] == 'ELIGIBLE' for row in rows),
                             signature=signature))
     atomic_csv(index_path, ['source', 'csv', 'rows', 'errors', 'eligible', 'signature'], entries)
+    # Publish the new index before removing superseded generated exports. If
+    # interrupted, the next publication retries; authoritative results survive.
+    for path in obsolete_exports:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as error:
+            print(f'Storage warning: superseded export retained at {path}: {error}')
     if combined:
         fields = []
         for entry in entries:
-            with (directory / entry['csv']).open(newline='', encoding='utf-8') as handle:
+            with open_csv(directory / entry['csv']) as handle:
                 fields.extend(csv.DictReader(handle).fieldnames or [])
         def all_rows():
             for entry in entries:
-                with (directory / entry['csv']).open(newline='', encoding='utf-8') as handle:
+                with open_csv(directory / entry['csv']) as handle:
                     yield from csv.DictReader(handle)
         atomic_csv(directory / 'all_evaluations.csv', evaluation_columns(fields) or ['evaluation_status'], all_rows())
     return entries
+
+
+def open_csv(path):
+    """Read an indexed analytical CSV, including legacy uncompressed exports."""
+    path = Path(path)
+    return (gzip.open(path, 'rt', newline='', encoding='utf-8') if path.suffix == '.gz'
+            else path.open(newline='', encoding='utf-8'))
 
 
 def evaluation_columns(fields):
