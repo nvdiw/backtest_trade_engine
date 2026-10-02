@@ -30,6 +30,8 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
     if market_path(previous.get('data_file')) != market_path(config.get('data_file')):
         raise ValueError('Seed campaign market/data file differs from the new campaign')
     hall = read_json(source / 'hall_of_fame.json', [])
+    from evaluation_termination import hard_rejected
+    hall = [r for r in hall if not hard_rejected(r)]
     cache = read_json(source / 'surrogate_history_cache.json.gz', {})
     old_keys = cache.get('parameter_keys', [])
     history = []
@@ -49,6 +51,8 @@ def prepare_transfer(source, config, features, grid, adapter, fingerprints, limi
             opener = gzip.open if path.suffix == '.gz' else open
             with opener(path, 'rt', encoding='utf-8', newline='') as handle:
                 for row in csv.DictReader(handle):
+                    if hard_rejected(json.loads(row.get('result_json') or '{}')):
+                        continue
                     if row.get('error') or not all(row.get(key) not in (None, '') for key in old_keys):
                         continue
                     def decode(value):

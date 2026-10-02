@@ -125,8 +125,28 @@ def validate_resume_campaign(directory, saved, state):
         for row in json.loads(hall.read_text(encoding='utf-8')):
             params = row.get('effective_params') or {**base, **row.get('params', {})}
             build_strategy_config(params)
-            for result in row.get('stage_metrics', {}).values():
-                validate_saved_result(params, result)
+            for stage, result in row.get('stage_metrics', {}).items():
+                if stage != 'walk_forward':
+                    validate_saved_result(params, result)
+                    continue
+                # Aggregates contain numeric metrics, not a backtest contract.
+                # Validate their persisted native fold evidence instead.
+                import csv
+                from strategy_output import open_csv
+                cycle_dir = directory / 'cycles' / f"cycle_{int(row.get('cycle', 0)):06d}"
+                folds = list({p.name.removesuffix('.gz'): p for p in
+                    sorted(cycle_dir.glob('walk_forward_fold_*_results.csv*'))
+                    if p.name.endswith(('.csv', '.csv.gz'))}.values())
+                expected = state.get('optimizer_features', {}).get('walk_forward_folds')
+                if len(folds) < 2 or (expected is not None and len(folds) != expected):
+                    raise ValueError('Missing Pulse walk-forward fold evidence; start a new campaign and re-evaluate candidates')
+                for path in folds:
+                    with open_csv(path) as handle:
+                        matches = [raw for raw in csv.DictReader(handle)
+                                   if raw.get('candidate_id') == row.get('candidate_id')]
+                    if len(matches) != 1 or json.loads(matches[0].get('parameters_json') or '{}') != params:
+                        raise ValueError('Missing or mismatched Pulse walk-forward candidate evidence; start a new campaign and re-evaluate candidates')
+                    validate_saved_result(params, json.loads(matches[0].get('result_json') or '{}'))
 
 
 @output_session

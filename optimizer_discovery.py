@@ -25,12 +25,13 @@ def canonical_groups(candidates, adapter, base):
 def annotate_rung(records, policy, start, end, base, max_drawdown=40):
     """Sparse valid observations may compete for reserved uncertainty promotion."""
     for row in records:
+        from evaluation_termination import hard_rejected
         result = row.get('result') or {}
         sample = sample_evidence(result, policy, {**base, **row.get('params', {})}, start, end)
         row['sample_quality'] = sample
         safe = not row.get('error') and all(finite(result.get(k), None) is not None for k in
             ('score', 'closed_trades', 'total_profit_percent', 'maximum_drawdown', 'liquidations'))
-        safe = safe and finite(result.get('liquidations')) == 0 and abs(finite(result.get('maximum_drawdown'))) <= max_drawdown
+        safe = safe and not hard_rejected(row) and finite(result.get('liquidations')) == 0 and abs(finite(result.get('maximum_drawdown'))) <= max_drawdown
         from research_quality import frequency_quality
         quality = result.get('research_quality_policy')
         if safe and quality and any(r not in ('insufficient_trade_frequency', 'nonpositive_return')
@@ -41,6 +42,8 @@ def annotate_rung(records, policy, start, end, base, max_drawdown=40):
 
 
 def promote_with_uncertainty(records, count):
+    from evaluation_termination import hard_rejected
+    records = [r for r in records if not hard_rejected(r)]
     uncertain = sorted((r for r in records if r.get('sample_uncertain')), key=lambda r: str(r['candidate_id']))
     valid = sorted((r for r in records if not r.get('sample_uncertain') and finite(r.get('objective_score'), None) is not None),
                    key=lambda r: finite(r['objective_score']), reverse=True)

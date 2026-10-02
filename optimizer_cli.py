@@ -197,6 +197,10 @@ def build_parser():
         "--max-drawdown", type=float, metavar="PERCENT",
         help="disqualify candidates above this absolute drawdown percentage",
     )
+    from evaluation_termination import DEFAULT_MAX_DRAWDOWN_TERMINATION_LIMIT
+    ranges.add_argument('--max-drawdown-termination-limit', nargs='?', type=float,
+        const=DEFAULT_MAX_DRAWDOWN_TERMINATION_LIMIT, default=None, metavar='PERCENT',
+        help='opt-in hard rejection and early stop on authoritative MaxDD (bare flag: 45%%; default off)')
 
     output = parser.add_argument_group("output, checkpoints, and planning")
     output.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR, metavar="PATH",

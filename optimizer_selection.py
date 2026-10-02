@@ -1,6 +1,7 @@
 """Auto stage combination, directional evidence and candidate ranking."""
 import math
 import statistics
+from evaluation_termination import hard_rejected
 from optimizer_defaults import AUTO_STAGE_ORDER, AUTO_STAGE_WEIGHTS
 from optimizer_learning import _finite_number, _record_comparable_score, _score_percentiles
 
@@ -140,6 +141,8 @@ def _auto_candidate_decision(record):
     liquidation_values = [_finite_number((metrics or {}).get('liquidations', 0)) for metrics in stages.values()]
     liquidations = sum(value for value in liquidation_values if value is not None)
     reject_reasons = []
+    if hard_rejected(record):
+        reject_reasons.append('evaluation hard-risk termination')
     if any(value is None for value in liquidation_values):
         reject_reasons.append('invalid liquidation observation')
     if any(key in final_metrics and _finite_number(final_metrics[key]) is None

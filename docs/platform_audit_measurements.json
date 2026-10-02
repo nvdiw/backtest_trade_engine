@@ -1,0 +1,1014 @@
+{
+  "phase": 8,
+  "date": "2026-10-02",
+  "supported": [
+    "ma",
+    "pulse",
+    "example"
+  ],
+  "aliases": {
+    "ma_strategy": "ma",
+    "pulse_strategy": "pulse"
+  },
+  "custom_import": "module:function",
+  "execution_path": [
+    "StrategyDecision",
+    "BacktestRunner",
+    "BacktestExecution",
+    "TradeEngine",
+    "financial_accounting"
+  ],
+  "correctness_fix": {
+    "priority": "P1",
+    "file": "pulse_strategy.py",
+    "problem": "Walk-forward numeric aggregates incorrectly required native strategy contract metadata",
+    "resolution": "Validate persisted native fold contract, candidate identity and effective frozen parameters",
+    "invalid_evidence_still_fails": true,
+    "pulse_other_ast_exact": true,
+    "real_completed_resume": {
+      "ma": {
+        "completed_resume": true,
+        "hof_rows_with_walk_forward": 3,
+        "total_evaluations": 36
+      },
+      "old_pulse_validator_failure": "Stale Pulse evidence predates pulse_generic_v1; start a new campaign and re-evaluate candidates",
+      "pulse": {
+        "completed_resume": true,
+        "hof_rows_with_walk_forward": 1,
+        "total_evaluations": 13
+      }
+    }
+  },
+  "protected_phase7_files_exact": {
+    "ma_strategy.py": true,
+    "example_strategy.py": true,
+    "ma_strategy_config.py": true,
+    "pulse_strategy_config.py": true,
+    "example_strategy_config.py": true,
+    "backtest_execution.py": true,
+    "trade_engine.py": true,
+    "financial_accounting.py": true,
+    "optimize.py": true,
+    "backtest_runner.py": true
+  },
+  "profiles": {
+    "physical_files": 37,
+    "declarations_by_strategy": {
+      "ma": 81,
+      "pulse": 36,
+      "example": 6
+    },
+    "timeframes": [
+      "1m",
+      "15m",
+      "1h"
+    ],
+    "all_owned_and_representable": true
+  },
+  "matrix": {
+    "ma": {
+      "resume_exact": true,
+      "total_evaluations": 36,
+      "stage_files": [
+        "cycles\\cycle_000001\\discovery_results.csv",
+        "cycles\\cycle_000001\\discovery_rung_01_results.csv",
+        "cycles\\cycle_000001\\discovery_rung_02_results.csv",
+        "cycles\\cycle_000001\\final_results.csv",
+        "cycles\\cycle_000001\\stress_results.csv",
+        "cycles\\cycle_000001\\validation_results.csv",
+        "cycles\\cycle_000001\\walk_forward_fold_01_results.csv",
+        "cycles\\cycle_000001\\walk_forward_fold_02_results.csv"
+      ],
+      "hall_count": 3,
+      "evolve_completed": 1,
+      "source_immutable": true,
+      "temporal": {
+        "1": {
+          "evaluations_executed": 0,
+          "evaluations_reused": 0,
+          "evaluation_service_seconds": 0
+        }
+      },
+      "storage": {
+        "root": "outputs\\phase8\\ma_verified_normal",
+        "bytes": 4549162,
+        "files": 89,
+        "categories": {
+          "temporary": 0,
+          "readable_evaluations": 85129,
+          "snapshots": 0,
+          "checkpoints": 82314,
+          "caches": 1032,
+          "temporal": 107069,
+          "trade_logs": 0,
+          "equity_candles": 0,
+          "xlsx": 0,
+          "source_results": 106825,
+          "candidate_plans": 371461,
+          "walk_forward_summaries": 49584,
+          "other": 3745748
+        },
+        "extensions": {
+          ".lock": 1,
+          ".json": 3214889,
+          ".log": 2872,
+          ".md": 15418,
+          ".csv": 738599,
+          ".json.gz": 1032,
+          ".csv.gz": 576351
+        },
+        "largest_files": [
+          [
+            799170,
+            "analytics_runs/20261002T181409_701845Z_4f3777/run_metadata.json"
+          ],
+          [
+            648243,
+            "analytics_runs/20261002T181409_701845Z_4f3777/analysis/parameter_stability.csv"
+          ],
+          [
+            384397,
+            "analytics_runs/20261002T181409_701845Z_4f3777/candidates.csv.gz"
+          ],
+          [
+            348950,
+            "analytics_runs/20261002T181409_701845Z_4f3777/best_candidates.json"
+          ],
+          [
+            311732,
+            "research_manifest.json"
+          ],
+          [
+            311732,
+            "manifests/20261002T181403463926Z_auto_development_92169cd6e206.json"
+          ],
+          [
+            279187,
+            "campaign_config.json"
+          ],
+          [
+            181405,
+            "hall_of_fame.json"
+          ],
+          [
+            181405,
+            "analytics_runs/20261002T181409_701845Z_4f3777/optimizer_finalists.json"
+          ],
+          [
+            165213,
+            "candidate_catalog.json"
+          ],
+          [
+            82314,
+            "auto_state.json"
+          ],
+          [
+            52962,
+            "candidates/rank_002_summary.json"
+          ],
+          [
+            52881,
+            "candidates/rank_001_summary.json"
+          ],
+          [
+            52881,
+            "best_candidate_summary.json"
+          ],
+          [
+            51921,
+            "temporal_audit/0a831aa91fcde1326aa519d9aba1da14541779769d2c6f6a3b95aa493479cd11/windows/a4bbf18920807d8942c98d6290933c5088423aa1b915e94d009cbce24aadb627/state.json"
+          ],
+          [
+            51921,
+            "temporal_audit/0a831aa91fcde1326aa519d9aba1da14541779769d2c6f6a3b95aa493479cd11/windows/7b6a21c560b13e244ead8f6e3f333b56d862dbc26d53b5a024d03a4028a538ff/state.json"
+          ],
+          [
+            50720,
+            "candidates/rank_003_summary.json"
+          ],
+          [
+            49584,
+            "cycles/cycle_000001/walk_forward_summary.json"
+          ],
+          [
+            28361,
+            "parameter_importance.json"
+          ],
+          [
+            21022,
+            "hall_of_fame.csv"
+          ]
+        ],
+        "largest_directories": [
+          [
+            "analytics_runs\\20261002T181409_701845Z_4f3777",
+            1713922
+          ],
+          [
+            ".",
+            1243097
+          ],
+          [
+            "analytics_runs\\20261002T181409_701845Z_4f3777\\analysis",
+            673785
+          ],
+          [
+            "manifests",
+            317537
+          ],
+          [
+            "cycles\\cycle_000001",
+            220035
+          ],
+          [
+            "candidates",
+            188588
+          ],
+          [
+            "evaluations\\cycles\\cycle_000001",
+            85129
+          ],
+          [
+            "temporal_audit\\0a831aa91fcde1326aa519d9aba1da14541779769d2c6f6a3b95aa493479cd11\\windows\\7b6a21c560b13e244ead8f6e3f333b56d862dbc26d53b5a024d03a4028a538ff",
+            51921
+          ],
+          [
+            "temporal_audit\\0a831aa91fcde1326aa519d9aba1da14541779769d2c6f6a3b95aa493479cd11\\windows\\a4bbf18920807d8942c98d6290933c5088423aa1b915e94d009cbce24aadb627",
+            51921
+          ],
+          [
+            "temporal_audit\\0a831aa91fcde1326aa519d9aba1da14541779769d2c6f6a3b95aa493479cd11\\cycle_000001",
+            3219
+          ],
+          [
+            "temporal_audit\\0a831aa91fcde1326aa519d9aba1da14541779769d2c6f6a3b95aa493479cd11",
+            8
+          ]
+        ]
+      },
+      "best_params_sha256": "0ffb13e6a0cfce9a376121474de7bfaf30ea49bc9068d1e42953775d62c3894e"
+    },
+    "pulse": {
+      "resume_exact": true,
+      "total_evaluations": 13,
+      "stage_files": [
+        "cycles\\cycle_000001\\discovery_results.csv",
+        "cycles\\cycle_000001\\final_results.csv",
+        "cycles\\cycle_000001\\stress_results.csv",
+        "cycles\\cycle_000001\\validation_results.csv",
+        "cycles\\cycle_000001\\walk_forward_fold_01_results.csv",
+        "cycles\\cycle_000001\\walk_forward_fold_02_results.csv"
+      ],
+      "hall_count": 1,
+      "evolve_completed": 1,
+      "source_immutable": true,
+      "temporal": {
+        "1": {
+          "evaluations_executed": 0,
+          "evaluations_reused": 0,
+          "evaluation_service_seconds": 0
+        }
+      },
+      "storage": {
+        "root": "outputs\\phase8\\pulse_verified_normal",
+        "bytes": 1926764,
+        "files": 78,
+        "categories": {
+          "temporary": 0,
+          "readable_evaluations": 57415,
+          "snapshots": 0,
+          "checkpoints": 37484,
+          "caches": 1230,
+          "temporal": 47075,
+          "trade_logs": 0,
+          "equity_candles": 0,
+          "xlsx": 0,
+          "source_results": 57994,
+          "candidate_plans": 132675,
+          "walk_forward_summaries": 11408,
+          "other": 1581483
+        },
+        "extensions": {
+          ".lock": 1,
+          ".json": 1564010,
+          ".log": 2503,
+          ".md": 7017,
+          ".csv": 80383,
+          ".json.gz": 1230,
+          ".csv.gz": 271620
+        },
+        "largest_files": [
+          [
+            279096,
+            "analytics_runs/20261002T181512_727806Z_05863d/run_metadata.json"
+          ],
+          [
+            156211,
+            "analytics_runs/20261002T181512_727806Z_05863d/candidates.csv.gz"
+          ],
+          [
+            136160,
+            "hall_of_fame.json"
+          ],
+          [
+            136160,
+            "analytics_runs/20261002T181512_727806Z_05863d/optimizer_finalists.json"
+          ],
+          [
+            136151,
+            "candidate_catalog.json"
+          ],
+          [
+            128827,
+            "candidates/rank_001_summary.json"
+          ],
+          [
+            128827,
+            "best_candidate_summary.json"
+          ],
+          [
+            123596,
+            "analytics_runs/20261002T181512_727806Z_05863d/best_candidates.json"
+          ],
+          [
+            102292,
+            "research_manifest.json"
+          ],
+          [
+            102292,
+            "manifests/20261002T181510188065Z_auto_development_fd1f00988878.json"
+          ],
+          [
+            91735,
+            "campaign_config.json"
+          ],
+          [
+            37484,
+            "auto_state.json"
+          ],
+          [
+            32116,
+            "analytics_runs/20261002T181512_727806Z_05863d/analysis/parameter_stability.csv"
+          ],
+          [
+            21925,
+            "temporal_audit/5036452fd1318e7b8dc2a71a6832296a937630faed9cdb5dcae6443673f438ef/windows/a4bbf18920807d8942c98d6290933c5088423aa1b915e94d009cbce24aadb627/state.json"
+          ],
+          [
+            21925,
+            "temporal_audit/5036452fd1318e7b8dc2a71a6832296a937630faed9cdb5dcae6443673f438ef/windows/7b6a21c560b13e244ead8f6e3f333b56d862dbc26d53b5a024d03a4028a538ff/state.json"
+          ],
+          [
+            20490,
+            "cycles/cycle_000001/discovery_results.csv.gz"
+          ],
+          [
+            18113,
+            "evaluations/cycles/cycle_000001/discovery_results.csv.gz"
+          ],
+          [
+            14170,
+            "stage_evidence.json"
+          ],
+          [
+            11408,
+            "cycles/cycle_000001/walk_forward_summary.json"
+          ],
+          [
+            10754,
+            "parameter_importance.json"
+          ]
+        ],
+        "largest_directories": [
+          [
+            ".",
+            737123
+          ],
+          [
+            "analytics_runs\\20261002T181512_727806Z_05863d",
+            695063
+          ],
+          [
+            "candidates",
+            133506
+          ],
+          [
+            "manifests",
+            108097
+          ],
+          [
+            "cycles\\cycle_000001",
+            102028
+          ],
+          [
+            "evaluations\\cycles\\cycle_000001",
+            57415
+          ],
+          [
+            "analytics_runs\\20261002T181512_727806Z_05863d\\analysis",
+            46457
+          ],
+          [
+            "temporal_audit\\5036452fd1318e7b8dc2a71a6832296a937630faed9cdb5dcae6443673f438ef\\windows\\7b6a21c560b13e244ead8f6e3f333b56d862dbc26d53b5a024d03a4028a538ff",
+            21925
+          ],
+          [
+            "temporal_audit\\5036452fd1318e7b8dc2a71a6832296a937630faed9cdb5dcae6443673f438ef\\windows\\a4bbf18920807d8942c98d6290933c5088423aa1b915e94d009cbce24aadb627",
+            21925
+          ],
+          [
+            "temporal_audit\\5036452fd1318e7b8dc2a71a6832296a937630faed9cdb5dcae6443673f438ef\\cycle_000001",
+            3217
+          ],
+          [
+            "temporal_audit\\5036452fd1318e7b8dc2a71a6832296a937630faed9cdb5dcae6443673f438ef",
+            8
+          ]
+        ]
+      },
+      "best_params_sha256": "c00fc69800e7de737c684ee470785696808dd74b5e5cac2f0679b2c32d85b872"
+    },
+    "example": {
+      "resume_exact": true,
+      "total_evaluations": 4,
+      "stage_files": [
+        "cycles\\cycle_000001\\discovery_results.csv"
+      ],
+      "hall_count": 0,
+      "evolve_completed": null,
+      "source_immutable": null,
+      "temporal": null,
+      "storage": {
+        "root": "outputs\\phase8\\example_verified_plain_normal",
+        "bytes": 103570,
+        "files": 54,
+        "categories": {
+          "temporary": 0,
+          "readable_evaluations": 2526,
+          "snapshots": 0,
+          "checkpoints": 6931,
+          "caches": 174,
+          "temporal": 0,
+          "trade_logs": 0,
+          "equity_candles": 0,
+          "xlsx": 0,
+          "source_results": 2534,
+          "candidate_plans": 1379,
+          "walk_forward_summaries": 0,
+          "other": 90026
+        },
+        "extensions": {
+          ".lock": 1,
+          ".json": 69226,
+          ".log": 1496,
+          ".md": 2297,
+          ".csv": 17253,
+          ".json.gz": 174,
+          ".csv.gz": 13123
+        },
+        "largest_files": [
+          [
+            25596,
+            "analytics_runs/20261002T181628_690590Z_0472a1/run_metadata.json"
+          ],
+          [
+            8063,
+            "analytics_runs/20261002T181628_690590Z_0472a1/candidates.csv.gz"
+          ],
+          [
+            6931,
+            "auto_state.json"
+          ],
+          [
+            6610,
+            "research_manifest.json"
+          ],
+          [
+            6610,
+            "manifests/20261002T181628448937Z_auto_development_48d76be90754.json"
+          ],
+          [
+            5544,
+            "campaign_config.json"
+          ],
+          [
+            5259,
+            "hall_of_fame.csv"
+          ],
+          [
+            5259,
+            "candidate_catalog.csv"
+          ],
+          [
+            4438,
+            "cycles/cycle_000001/candidate_generation.json"
+          ],
+          [
+            3138,
+            "cycles/cycle_000001/funnel_yield.json"
+          ],
+          [
+            2534,
+            "cycles/cycle_000001/discovery_results.csv.gz"
+          ],
+          [
+            2526,
+            "evaluations/cycles/cycle_000001/discovery_results.csv.gz"
+          ],
+          [
+            1930,
+            "auto_summary.json"
+          ],
+          [
+            1774,
+            "CAMPAIGN.md"
+          ],
+          [
+            1496,
+            "campaign.log"
+          ],
+          [
+            1439,
+            "compute_budget.json"
+          ],
+          [
+            1332,
+            "campaign_status.json"
+          ],
+          [
+            1209,
+            "search_progress.json"
+          ],
+          [
+            1183,
+            "analytics_runs/20261002T181628_690590Z_0472a1/best_candidates.json"
+          ],
+          [
+            1087,
+            "campaign_status.csv"
+          ]
+        ],
+        "largest_directories": [
+          [
+            ".",
+            44242
+          ],
+          [
+            "analytics_runs\\20261002T181628_690590Z_0472a1",
+            34846
+          ],
+          [
+            "cycles\\cycle_000001",
+            10456
+          ],
+          [
+            "manifests",
+            6959
+          ],
+          [
+            "analytics_runs\\20261002T181628_690590Z_0472a1\\analysis",
+            4541
+          ],
+          [
+            "evaluations\\cycles\\cycle_000001",
+            2526
+          ]
+        ]
+      },
+      "best_params_sha256": "8164cafce0fee7d6fdeb0c8c7f92810cb5c5d511ea7326483f7c838c6bf22075"
+    }
+  },
+  "temporal_native_plumbing": {
+    "ma": {
+      "real_evaluations": 4,
+      "resume_exact": true,
+      "windows": [
+        [
+          "2025-01-01",
+          "2025-04-01"
+        ],
+        [
+          "2025-07-01",
+          "2025-10-01"
+        ]
+      ],
+      "summary": {
+        "status": "WATCH",
+        "windows_evaluated": 2,
+        "expected_windows": 2,
+        "hard_failure": false,
+        "positive_window_count": 0,
+        "positive_window_ratio": 0.0,
+        "qualified_window_count": 0,
+        "qualified_window_ratio": 0.0,
+        "median_return": -9.0787225,
+        "mean_return": -9.0787225,
+        "worst_return": -9.342464,
+        "median_drawdown": 26.976838,
+        "worst_drawdown": 30.556638,
+        "median_trade_count": 34.5,
+        "insufficient_trade_windows": 0,
+        "insufficient_sample_windows": 0,
+        "liquidation_windows": 0,
+        "total_liquidations": 0.0,
+        "performance_dispersion": 0.2637415000000001,
+        "failed_window_count": 0,
+        "scope": "repeated selection evidence; overlapping windows are not independent"
+      },
+      "provenance": "Direct shared temporal stage plumbing; automatic HOF eligibility remains unchanged"
+    },
+    "pulse": {
+      "real_evaluations": 4,
+      "resume_exact": true,
+      "windows": [
+        [
+          "2025-01-01",
+          "2025-04-01"
+        ],
+        [
+          "2025-07-01",
+          "2025-10-01"
+        ]
+      ],
+      "summary": {
+        "status": "WATCH",
+        "windows_evaluated": 2,
+        "expected_windows": 2,
+        "hard_failure": false,
+        "positive_window_count": 0,
+        "positive_window_ratio": 0.0,
+        "qualified_window_count": 0,
+        "qualified_window_ratio": 0.0,
+        "median_return": -7.8492725,
+        "mean_return": -7.8492725,
+        "worst_return": -7.961084,
+        "median_drawdown": 8.160090499999999,
+        "worst_drawdown": 8.393714,
+        "median_trade_count": 313.5,
+        "insufficient_trade_windows": 0,
+        "insufficient_sample_windows": 0,
+        "liquidation_windows": 0,
+        "total_liquidations": 0.0,
+        "performance_dispersion": 0.11181149999999995,
+        "failed_window_count": 0,
+        "scope": "repeated selection evidence; overlapping windows are not independent"
+      },
+      "provenance": "Direct shared temporal stage plumbing; automatic HOF eligibility remains unchanged"
+    }
+  },
+  "temporal_limitation": "Automatic bounded campaigns selected zero eligible temporal candidates; direct native stage plumbing preserves gates and yielded WATCH, not ACCEPT",
+  "storage": {
+    "resume_exact": true,
+    "evaluations": 220,
+    "inventory": {
+      "root": "outputs\\phase8\\storage_normal",
+      "bytes": 2791060,
+      "files": 145,
+      "categories": {
+        "temporary": 0,
+        "readable_evaluations": 108804,
+        "snapshots": 0,
+        "checkpoints": 57240,
+        "caches": 485,
+        "temporal": 0,
+        "trade_logs": 0,
+        "equity_candles": 0,
+        "xlsx": 0,
+        "source_results": 99865,
+        "candidate_plans": 3184,
+        "walk_forward_summaries": 86197,
+        "other": 2435285
+      },
+      "extensions": {
+        ".json": 2536276,
+        ".log": 3049,
+        ".md": 6427,
+        ".csv": 36154,
+        ".json.gz": 485,
+        ".csv.gz": 208669
+      },
+      "largest_files": [
+        [
+          676254,
+          "candidate_catalog.json"
+        ],
+        [
+          658582,
+          "hall_of_fame.json"
+        ],
+        [
+          76834,
+          "candidates/rank_007_summary.json"
+        ],
+        [
+          76833,
+          "candidates/rank_006_summary.json"
+        ],
+        [
+          76833,
+          "candidates/rank_005_summary.json"
+        ],
+        [
+          76832,
+          "candidates/rank_008_summary.json"
+        ],
+        [
+          76780,
+          "candidates/rank_001_summary.json"
+        ],
+        [
+          76780,
+          "best_candidate_summary.json"
+        ],
+        [
+          76756,
+          "candidates/rank_003_summary.json"
+        ],
+        [
+          76755,
+          "candidates/rank_004_summary.json"
+        ],
+        [
+          76754,
+          "candidates/rank_002_summary.json"
+        ],
+        [
+          57240,
+          "auto_state.json"
+        ],
+        [
+          33238,
+          "stage_evidence.json"
+        ],
+        [
+          21553,
+          "cycles/cycle_000003/walk_forward_summary.json"
+        ],
+        [
+          21549,
+          "cycles/cycle_000004/walk_forward_summary.json"
+        ],
+        [
+          21549,
+          "cycles/cycle_000002/walk_forward_summary.json"
+        ],
+        [
+          21546,
+          "cycles/cycle_000001/walk_forward_summary.json"
+        ],
+        [
+          15947,
+          "cycles/cycle_000003/surrogate_search.json"
+        ],
+        [
+          15836,
+          "cycles/cycle_000004/surrogate_search.json"
+        ],
+        [
+          15750,
+          "cycles/cycle_000002/surrogate_search.json"
+        ]
+      ],
+      "largest_directories": [
+        [
+          ".",
+          1590944
+        ],
+        [
+          "candidates",
+          702239
+        ],
+        [
+          "cycles\\cycle_000003",
+          105182
+        ],
+        [
+          "cycles\\cycle_000002",
+          104857
+        ],
+        [
+          "cycles\\cycle_000004",
+          104662
+        ],
+        [
+          "cycles\\cycle_000001",
+          74372
+        ],
+        [
+          "evaluations\\cycles\\cycle_000001",
+          27384
+        ],
+        [
+          "evaluations\\cycles\\cycle_000002",
+          27291
+        ],
+        [
+          "evaluations\\cycles\\cycle_000003",
+          27087
+        ],
+        [
+          "evaluations\\cycles\\cycle_000004",
+          27042
+        ]
+      ]
+    },
+    "completed_readable_exports": "gzip",
+    "combined_plain_csv": "explicit on-demand only"
+  },
+  "production_defaults": {
+    "discovery_experiments": false,
+    "maxdd_termination": false
+  },
+  "performance": {
+    "baseline": "performance_regression_baseline.json",
+    "medians": {
+      "atr_reference": 0.11036509997211397,
+      "atr_optimized": 0.02967640000861138,
+      "ma_cold_preparation": 1.1208523996174335,
+      "ma_cold_full": 1.8760730000212789,
+      "ma_warm_preparation": 0.022667200537398458,
+      "ma_warm_full": 0.8620879000518471,
+      "ma_optimizer_batch_wall": 0.41177879995666444,
+      "pulse_cold_preparation": 0.07128230039961636,
+      "pulse_cold_full": 0.49885770003311336,
+      "pulse_warm_preparation": 0.013317001052200794,
+      "pulse_warm_full": 0.4516961006447673,
+      "pulse_optimizer_batch_wall": 0.17146270000375807
+    },
+    "second_run_medians": {
+      "atr_reference": 0.11260455008596182,
+      "atr_optimized": 0.030094549991190434,
+      "ma_cold_preparation": 1.1461744999978691,
+      "ma_cold_full": 1.9576395994517952,
+      "ma_warm_preparation": 0.020931399427354336,
+      "ma_warm_full": 0.8040762997698039,
+      "ma_optimizer_batch_wall": 0.5583498999476433,
+      "pulse_cold_preparation": 0.08907110057771206,
+      "pulse_cold_full": 0.6157027001027018,
+      "pulse_warm_preparation": 0.01638769987039268,
+      "pulse_warm_full": 0.4832191998139024,
+      "pulse_optimizer_batch_wall": 0.20109129999764264
+    },
+    "checks": {
+      "atr_reference": {
+        "ratio": 1.020291288771665,
+        "limit": 1.4,
+        "passed": true
+      },
+      "atr_optimized": {
+        "ratio": 1.0140903203372955,
+        "limit": 1.4,
+        "passed": true
+      },
+      "ma_cold_preparation": {
+        "ratio": 1.0225918242126069,
+        "limit": 1.4,
+        "passed": true
+      },
+      "ma_cold_full": {
+        "ratio": 1.0434773057496116,
+        "limit": 1.4,
+        "passed": true
+      },
+      "ma_warm_preparation": {
+        "ratio": 0.923422342905546,
+        "limit": 1.4,
+        "passed": true
+      },
+      "ma_warm_full": {
+        "ratio": 0.9327080216778888,
+        "limit": 1.4,
+        "passed": true
+      },
+      "ma_optimizer_batch_wall": {
+        "ratio": 1.3559462021998314,
+        "limit": 1.4,
+        "passed": true
+      },
+      "pulse_cold_preparation": {
+        "ratio": 1.249554238266298,
+        "limit": 1.4,
+        "passed": true
+      },
+      "pulse_cold_full": {
+        "ratio": 1.2342251108118256,
+        "limit": 1.4,
+        "passed": true
+      },
+      "pulse_warm_preparation": {
+        "ratio": 1.230584859620809,
+        "limit": 1.4,
+        "passed": true
+      },
+      "pulse_warm_full": {
+        "ratio": 1.069788291561822,
+        "limit": 1.4,
+        "passed": true
+      },
+      "pulse_optimizer_batch_wall": {
+        "ratio": 1.172799098540004,
+        "limit": 1.4,
+        "passed": true
+      }
+    },
+    "atr_local_speedup": 3.718951757628575,
+    "relative_limit": 1.4,
+    "atr_local_reference_limit": 0.8,
+    "repeated_samples": 5,
+    "warmup_excluded": true,
+    "identity_and_result_hashes_match": true,
+    "phase8_runtime_changes": []
+  },
+  "multiprocessing": {
+    "serial_vs_spawned_exact": true,
+    "default_worker_count": 8,
+    "summed_peak_mib": {
+      "ma": 1120.83984375,
+      "pulse": 1117.3828125
+    },
+    "per_worker_peak_mib": {
+      "ma": [
+        140.203125,
+        140.06640625,
+        139.63671875,
+        140.19140625,
+        140.24609375,
+        140.0234375,
+        140.11328125,
+        140.359375
+      ],
+      "pulse": [
+        139.15625,
+        140.3828125,
+        140.4375,
+        139.16796875,
+        139.2578125,
+        139.37890625,
+        139.89453125,
+        139.70703125
+      ]
+    },
+    "window": "2026-01-15/2026-04-15; shorter than Phase7C memory workload"
+  },
+  "focused_tests": {
+    "tests": 225,
+    "seconds": 150.244,
+    "passed": true,
+    "final_guard_rechecks": {
+      "tests": 5,
+      "seconds": 4.127,
+      "passed": true
+    }
+  },
+  "full_suite": {
+    "tests": 693,
+    "seconds": 333.894,
+    "passed": true,
+    "log": "outputs/phase8/full_suite_final.log"
+  },
+  "coupling": {
+    "A": [
+      "resolver aliases; strategy-owned metadata/hooks"
+    ],
+    "B": [
+      "optimizer_compat historical MA-default APIs",
+      "MA RSI/scale Excel grouping",
+      "TradeEngine legacy logged monthly percentage",
+      "optional MA report metrics"
+    ],
+    "C": []
+  },
+  "stale_references": {
+    "active_sources": [
+      "test_supported_strategies rejection cases",
+      "test_optimizer_boundary forbidden-name guards"
+    ],
+    "orphan_ignored_bytecode": 4,
+    "removed_executable_strategy_paths": 0
+  },
+  "findings": {
+    "P0": [],
+    "P1_fixed": [
+      "Pulse completed HOF walk-forward resume"
+    ],
+    "P1_unresolved": [],
+    "P2": [],
+    "P3": [
+      "MA report compatibility inference",
+      "ignored historical interrupted campaigns/test bytecode"
+    ]
+  },
+  "changed_files": [
+    "pulse_strategy.py",
+    "tests/test_platform_audit.py",
+    "tools/benchmark_regression.py",
+    "docs/PLATFORM_FINAL_AUDIT.md",
+    "docs/performance_regression_baseline.json",
+    "docs/platform_audit_measurements.json"
+  ],
+  "preexisting_worktree_changes_preserved": true,
+  "next_phase": "Independent MA/Pulse robustness and recall research; keep current Discovery/MaxDD defaults",
+  "git_diff_check": "PASS",
+  "phase8_passes": true,
+  "architecture_performance_program": "closed; no unresolved P0/P1 and exact parity passed"
+}

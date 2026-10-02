@@ -175,6 +175,10 @@ class StrategyAdapter:
         return bool(self.candidate_validator(params)) if self.candidate_validator else True
 
     def validate_saved_result(self, params, result):
+        from evaluation_termination import hard_rejected, validate_termination_metadata
+        if hard_rejected(result):
+            validate_termination_metadata(result)
+            return
         validator = getattr(self.module, 'validate_saved_result', None)
         if callable(validator):
             validator(params, result)
@@ -300,6 +304,9 @@ class StrategyAdapter:
             kwargs['optimize'] = True
             result = prepare(config, **kwargs).run(self.create(config))
         else:
+            from evaluation_termination import current_policy
+            if current_policy() is not None:
+                raise ValueError('Evaluation termination requires the native BacktestJob execution contract')
             result = self.function(**kwargs)
         if not isinstance(result, Mapping):
             raise TypeError(

@@ -83,6 +83,7 @@ import shutil
 import signal
 import statistics
 import sys
+import optimizer_compat
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -230,7 +231,7 @@ def _adapter_from_spec(specification=None):
     """Resolve an adapter while preserving tests that patch ``optimize.ma_strategy``."""
     adapter = resolve_strategy(specification or DEFAULT_STRATEGY)
     alias = adapter.optimizer_capability('legacy_callable_alias')
-    if alias and alias in globals():
+    if alias and alias in globals() and globals()[alias] is not getattr(optimizer_compat,alias,None):
         adapter = replace(adapter, function=globals()[alias])
     return adapter
 
@@ -325,11 +326,15 @@ def _init_worker(
     strategy_spec=DEFAULT_STRATEGY,
     research=False,
     indicator_warmup_candles=None,
+    termination_limit=None,
 ):
     global _WORKER_START, _WORKER_END, _WORKER_BASE_TUNE
     global _WORKER_USE_INDICATOR_WARMUP, _WORKER_INDICATOR_WARMUP_CANDLES
     global _WORKER_STRATEGY_SPEC, _WORKER_RESEARCH
     apply_process_policy()
+    if termination_limit is not None:
+        from evaluation_termination import set_policy
+        set_policy(termination_limit)
     if ignore_keyboard_interrupt:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
     _WORKER_START = start
@@ -425,6 +430,9 @@ def _evaluate_random_window_task(task):
 
 
 def _score(result):
+    from evaluation_termination import hard_rejected
+    if hard_rejected(result):
+        return -math.inf
     if not result:
         return -math.inf
     value = result.get("score", -math.inf)
@@ -1444,6 +1452,7 @@ def _validate_top_candidates(records, args, workers, chunksize):
             initializer=_init_worker,
             initargs=(
                 start, end, {}, True, True, strategy_spec, True, fixed_warmup,
+                getattr(args,'max_drawdown_termination_limit',None),
             ),
         )
         try:
@@ -1579,6 +1588,8 @@ def _auto_configuration(args, profile, grid, base_tune, base_description, resolv
     adapter = _adapter_from_args(args)
     data_file = _strategy_data_file(args, adapter)
     return {
+        **({'max_drawdown_termination_limit': args.max_drawdown_termination_limit}
+           if getattr(args,'max_drawdown_termination_limit',None) is not None else {}),
         "strategy": adapter.identifier,
         "data_file": str(data_file.resolve()) if data_file is not None else None,
         "timeframe": getattr(args, "_detected_timeframe", adapter.timeframe),
@@ -1642,6 +1653,8 @@ def _restore_auto_resume_args(args, state):
         if key != 'version':
             setattr(args, 'temporal_audit_' + key, value)
     config = state.get("config") or {}
+    from evaluation_termination import restore_policy
+    restore_policy(args,config)
     saved_strategy = config.get("strategy", LEGACY_STRATEGY_ID)
     requested_strategy = _adapter_from_args(args).identifier
     if saved_strategy != requested_strategy:
@@ -2268,6 +2281,8 @@ def _select_surrogate_candidates(
 
 
 def _promote_candidates(records, keep_count):
+    from evaluation_termination import hard_rejected
+    records = [r for r in records if not hard_rejected(r)]
     if any(record.get('sample_uncertain') for record in records):
         from optimizer_discovery import promote_with_uncertainty
         return promote_with_uncertainty(records, keep_count)
@@ -2749,7 +2764,8 @@ def _read_auto_stage_records(path, candidates, strategy_adapter=None, base_tune=
 
 
 def _auto_stage_best(records):
-    records = list(records)
+    from evaluation_termination import hard_rejected
+    records = [r for r in records if not hard_rejected(r)]
 
     def rank(record):
         objective = _record_comparable_score(record)
@@ -3051,6 +3067,7 @@ def _run_auto_stage_observations(
                      strategy_spec,
                      capture_monthly_detail,
                      fixed_warmup,
+                     getattr(args,'max_drawdown_termination_limit',None),
                  ),
             )
         else:
@@ -3063,6 +3080,7 @@ def _run_auto_stage_observations(
                 strategy_spec,
                 capture_monthly_detail,
                 fixed_warmup,
+                getattr(args,'max_drawdown_termination_limit',None),
             )
 
         if pool is not None:
@@ -3210,6 +3228,7 @@ def _run_auto_stage_observations(
 
 
 def _aggregate_walk_forward_records(fold_records, candidates, stability_penalty):
+    from evaluation_termination import hard_rejected
     record_maps = {
         fold_name: {record["candidate_id"]: record for record in records}
         for fold_name, records in fold_records.items()
@@ -3222,6 +3241,10 @@ def _aggregate_walk_forward_records(fold_records, candidates, stability_penalty)
             for fold_name in sorted(record_maps)
         ]
         if not records or any(record is None for record in records):
+            continue
+        # Keep censored evidence in the raw fold journal, never in a numeric
+        # aggregate that would erase its explicit hard-rejection identity.
+        if any(hard_rejected(record) for record in records):
             continue
         raw_scores = [_finite_number(record.get("objective_score")) for record in records]
         scores = [_record_comparable_score(record) for record in records]
@@ -4109,6 +4132,16 @@ def _write_auto_reports(output_dir, hall, importance, state, keys, excel_enabled
 
 
 def refresh_auto_report_monthly(output_dir, top_n=None, workers=1):
+    from evaluation_termination import set_policy, reset_policy
+    state = _load_json(Path(output_dir) / 'auto_state.json', {}) or {}
+    token = set_policy((state.get('config') or {}).get('max_drawdown_termination_limit'))
+    try:
+        return _refresh_auto_report_monthly(output_dir, top_n, workers)
+    finally:
+        reset_policy(token)
+
+
+def _refresh_auto_report_monthly(output_dir, top_n=None, workers=1):
     """Backfill rich monthly analytics for an existing completed campaign."""
     output_dir = Path(output_dir)
     state = _load_json(output_dir / "auto_state.json", {}) or {}
@@ -4137,7 +4170,9 @@ def refresh_auto_report_monthly(output_dir, top_n=None, workers=1):
     ]
     worker_count = min(max(1, int(workers)), len(tasks))
     if worker_count > 1:
-        pool = multiprocessing.Pool(worker_count)
+        from evaluation_termination import set_policy
+        pool = multiprocessing.Pool(worker_count,initializer=set_policy,
+            initargs=((state.get('config') or {}).get('max_drawdown_termination_limit'),))
         evaluated = pool.imap_unordered(_evaluate_random_window_task, tasks, chunksize=1)
     else:
         pool = None
@@ -4147,11 +4182,12 @@ def refresh_auto_report_monthly(output_dir, top_n=None, workers=1):
         _test_index, candidate_id, _window_id, _params, _start, _end,
         result, _duration, error,
     ) in evaluated:
-        if error or result is None:
+        from evaluation_termination import hard_rejected
+        if error or result is None or hard_rejected(result):
             if pool is not None:
                 pool.terminate()
                 pool.join()
-            raise RuntimeError(f"monthly refresh failed for {candidate_id}: {error}")
+            raise RuntimeError(f"monthly refresh failed for {candidate_id}: {error or 'hard-risk rejection'}")
         record = record_by_id[candidate_id]
         final_metrics = record.setdefault("stage_metrics", {}).setdefault("final", {})
         monthly_returns = [
@@ -4194,11 +4230,12 @@ def refresh_auto_report_monthly(output_dir, top_n=None, workers=1):
 def _merge_hall_of_fame(
     hall, finalists, cycle, keys, base_tune, limit, strategy_adapter=None
 ):
+    from evaluation_termination import hard_rejected
     by_signature = {
-        _candidate_signature(record["params"], keys): record for record in hall
+        _candidate_signature(record["params"], keys): record for record in hall if not hard_rejected(record)
     }
     for finalist in finalists:
-        if not math.isfinite(finalist["robust_score"]):
+        if hard_rejected(finalist) or not math.isfinite(finalist["robust_score"]):
             continue
         record = {
             **finalist,
@@ -5378,6 +5415,8 @@ def _staged_report_rows(records):
 
 def _write_staged_ranking(output_dir, records, top_n, *, snapshot_dir=None,
                           excel_enabled=True, state=None):
+    from evaluation_termination import hard_rejected
+    records = [record for record in records if not hard_rejected(record)]
     if any(record.get('temporal_required') for record in records):
         records = sorted(records, key=_auto_candidate_rank_key, reverse=True)
         for record in records:
@@ -5791,7 +5830,9 @@ def _run_random_window_audit(args, candidates, output_dir, block, final_end, *, 
         evaluated = map(_evaluate_random_window_task, tasks)
         pool = None
     else:
-        pool = multiprocessing.Pool(processes=workers)
+        from evaluation_termination import set_policy
+        pool = multiprocessing.Pool(processes=workers,initializer=set_policy,
+            initargs=(getattr(args,'max_drawdown_termination_limit',None),))
         evaluated = pool.imap_unordered(
             _evaluate_random_window_task, tasks, chunksize=chunksize
         )
@@ -6153,6 +6194,7 @@ def _evaluate_research_candidates(
             initargs=(
                 _parse_bound(start), _parse_bound(end), base_tune, True, True,
                 strategy_spec, research, fixed_warmup,
+                getattr(args,'max_drawdown_termination_limit',None),
             ),
         )
         try:
@@ -6169,6 +6211,7 @@ def _evaluate_research_candidates(
             _parse_bound(start), _parse_bound(end), base_tune,
             strategy_spec=strategy_spec, research=research,
             indicator_warmup_candles=fixed_warmup,
+            termination_limit=getattr(args,'max_drawdown_termination_limit',None),
         )
         evaluated = [
             _evaluate_candidate(
@@ -6472,6 +6515,8 @@ def run_nested_walk_forward(args, grid=None):
         "folds": folds,
         "selection_feedback": "train and inner validation only; OOS tests never feed selection",
         "settings": {
+            **({'max_drawdown_termination_limit': args.max_drawdown_termination_limit}
+               if getattr(args,'max_drawdown_termination_limit',None) is not None else {}),
             "research_tests": args.research_tests,
             "research_validation_top": args.research_validation_top,
             "research_pbo_candidates": args.research_pbo_candidates,
@@ -7099,6 +7144,8 @@ def run_sealed_holdout(args):
     range_fingerprint = fingerprint_config(range_payload)
     run_payload = {
         **range_payload,
+        **({'max_drawdown_termination_limit': args.max_drawdown_termination_limit}
+           if getattr(args,'max_drawdown_termination_limit',None) is not None else {}),
         "params": params,
         "scenarios": scenarios,
     }
@@ -7647,6 +7694,7 @@ def run_optimization(args, grid=None):
                 initargs=(
                     start, end, base_tune, True, True, strategy_spec, False,
                     fixed_warmup,
+                    getattr(args,'max_drawdown_termination_limit',None),
                 ),
             )
         else:
@@ -7655,6 +7703,7 @@ def run_optimization(args, grid=None):
                 start, end, base_tune,
                 strategy_spec=strategy_spec,
                 indicator_warmup_candles=fixed_warmup,
+                termination_limit=getattr(args,'max_drawdown_termination_limit',None),
             )
 
         def evaluate(batch):
@@ -7898,6 +7947,8 @@ def _main(argv=None):
     except (OSError, ValueError) as error:
         raise SystemExit(str(error)) from error
     try:
+        from evaluation_termination import set_policy
+        set_policy(getattr(args,'max_drawdown_termination_limit',None))
         configure_runtime(args, arguments)
     except (ValueError, OSError) as error:
         raise SystemExit(str(error)) from error
@@ -8367,6 +8418,8 @@ def _main(argv=None):
     resolved_cli_config = {
         key: value for key, value in vars(args).items() if not key.startswith("_")
     }
+    if resolved_cli_config.get('max_drawdown_termination_limit') is None:
+        resolved_cli_config.pop('max_drawdown_termination_limit',None)
     resolved_cli_config["resolved_strategy"] = args._strategy_adapter.identifier
     resolved_cli_config["timeframe"] = getattr(args, '_detected_timeframe', args.timeframe)
     if getattr(args, '_market_data_source', None) is not None:
@@ -8445,12 +8498,16 @@ def _export_completed_auto_analytics(args):
 
 def main(argv=None):
     """CLI interrupt boundary, after worker cleanup and workspace lock release."""
+    from evaluation_termination import set_policy, reset_policy
+    token = set_policy()
     try:
         return _main(argv)
     except KeyboardInterrupt:
         print('\nStopped by Ctrl+C. Optional reports were not completed. '
               'Resume from the last saved checkpoint with --resume.', flush=True)
         return 130
+    finally:
+        reset_policy(token)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+from math import isnan
 
 class Indicator:
     def __init__(self, close_prices, period=None):
@@ -12,7 +13,8 @@ class Indicator:
             window=period,
             min_periods=period,
         ).mean()
-        return [None if pd.isna(value) else round(float(value), 2) for value in rolling]
+        # rolling.mean() emits floats; scalar NaN checks avoid pandas dispatch.
+        return [None if isnan(value) else round(float(value), 2) for value in rolling]
 
 
     # Calculate Exponential Moving Average
@@ -136,23 +138,34 @@ class Indicator:
     # Calculate ATR Moving Average (for entry filter)
     def get_ATR_MA(self, atr, period=20):
         atr_ma = []
+        last_none = -1
+        sliceable = isinstance(atr, (list, tuple, np.ndarray))
+        numpy_rounding = all(value is None or type(value) is np.float64 for value in atr)
 
         for i in range(len(atr)):
             if atr[i] is None:
+                last_none = i
                 atr_ma.append(None)
                 continue
 
             start = max(0, i - period + 1)
-            values = []
-
-            for j in range(start, i + 1):
-                if atr[j] is not None:
-                    values.append(atr[j])
+            # A complete window needs no filtering. Keep sum order/scalar types.
+            values = atr[start:i + 1] if sliceable else [atr[j] for j in range(start, i + 1)]
+            if last_none >= start:
+                values = [value for value in values if value is not None]
 
             if len(values) == 0:
                 atr_ma.append(None)
             else:
-                atr_ma.append(round(sum(values) / len(values), 6))
+                mean = sum(values) / len(values)
+                atr_ma.append(mean if numpy_rounding else round(mean, 6))
+
+        if numpy_rounding:
+            # float64.__round__ uses NumPy rounding. Batch that same elementwise
+            # operation, after each unchanged ordered sum; Python floats keep
+            # Python's distinct rounding semantics above.
+            rounded = np.round(np.asarray(atr_ma, dtype=np.float64), 6)
+            return [None if value is None else rounded[i] for i, value in enumerate(atr_ma)]
 
         return atr_ma
 

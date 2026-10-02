@@ -46,6 +46,9 @@ def enabled(value, default=True):
 
 
 def rejection_reasons(row, config):
+    from evaluation_termination import hard_rejected
+    if hard_rejected(row):
+        return ['EVALUATION_HARD_RISK_TERMINATION']
     """Recover measurable failed gates; eligibility itself stays authoritative.
 
     Historical rows may lack thresholds: callers label reconstruction explicitly.

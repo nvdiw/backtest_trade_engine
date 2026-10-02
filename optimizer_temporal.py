@@ -88,7 +88,9 @@ def environment_identity(state):
     fingerprints = state.get('temporal_fingerprints') or {}
     return digest(dict(fingerprints={key:fingerprints.get(key) for key in ('code_sha256','data_sha256','strategy_code_sha256')},
         execution={key:config.get(key) for key in ('strategy','timeframe','data_file','indicator_warmup',
-                                                  'minimum_trades','maximum_allowed_drawdown')},
+                                                  'minimum_trades','maximum_allowed_drawdown')}
+            | ({'max_drawdown_termination_limit':config['max_drawdown_termination_limit']}
+               if config.get('max_drawdown_termination_limit') is not None else {}),
         reference_ranges={key:config.get('ranges', {}).get(key) for key in ('discovery','final')},
         sample_policy={key:features.get(key) for key in ('minimum_trades_per_day','minimum_trades_policy')},
         policy=state['temporal_policy'], protocol=state.get('date_protocol')))
@@ -175,6 +177,9 @@ def select_candidates(records, grid, base, adapter, top):
     unique, selected, deferred = set(), [], []
     for row in sorted(records, key=_auto_candidate_rank_key, reverse=True):
         stages = row.get('stage_metrics') or {}
+        from evaluation_termination import hard_rejected
+        if hard_rejected(row):
+            continue
         normal = {k: v for k, v in row.items() if k not in ('temporal_evidence', 'temporal_required')}
         if 'final' not in stages or _auto_candidate_decision(normal)['decision'] == 'REJECT':
             continue
@@ -210,6 +215,9 @@ def window_evidence(record, policy):
     values = {key: finite(result.get(key), None) for key in
               ('total_profit_percent', 'maximum_drawdown', 'closed_trades', 'liquidations')}
     reasons = []
+    from evaluation_termination import hard_rejected
+    if hard_rejected(result):
+        reasons.append('evaluation_hard_risk_termination')
     if record.get('error') or any(v is None for v in values.values()):
         reasons.append('invalid_or_missing_result')
     ret, dd, trades, liquidations = values.values()
@@ -250,9 +258,10 @@ def aggregate_temporal(records, expected_windows, policy, *, require_complete=Tr
     failed = sum('invalid_or_missing_result' in e['reasons'] for e in evidence) + max(0, expected_windows-len(evidence))
     hard = (bool(dd) and max(dd) > policy.max_drawdown) or (bool(liqs) and
         (sum(liqs) if policy.version == 1 else max(liqs)) > policy.max_liquidations)
+    hard = hard or any('evaluation_hard_risk_termination' in e['reasons'] for e in evidence)
     if policy.version >= 2:
         hard = hard or any(e['hard_invalid'] or any(reason in e['reasons'] for reason in
-                        ('extreme_trade_frequency', 'excessive_drawdown')) for e in evidence)
+                        ('extreme_trade_frequency', 'excessive_drawdown', 'evaluation_hard_risk_termination')) for e in evidence)
     valid_count = sum('invalid_or_missing_result' not in e['reasons'] for e in evidence)
     sufficient = valid_count >= policy.windows and expected_windows >= policy.windows and (not require_complete or not failed)
     strong = sufficient and positive/denominator >= policy.min_positive_ratio and qualified/denominator >= policy.min_qualified_ratio

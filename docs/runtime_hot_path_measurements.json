@@ -1,0 +1,1728 @@
+{
+  "phase": "7C",
+  "python": "3.13.9",
+  "early_termination_enabled": false,
+  "production_change": "indicators.Indicator.get_ATR_MA only",
+  "matched_workload": {
+    "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+    "data_sha256": "da0e7823496d089625ba9c159dd6ede659b7795024ba0b73976244970b66fa62",
+    "data_rows": 303308,
+    "timeframe": "15m",
+    "start": "2025-12-01",
+    "end_exclusive": "2026-09-01",
+    "seed": 42,
+    "candidates_per_pass": 32,
+    "bars_per_candidate": 26304,
+    "cold_and_warm_passes": true,
+    "paired_variant_order": [
+      "baseline",
+      "optimized",
+      "optimized",
+      "baseline",
+      "baseline",
+      "optimized"
+    ],
+    "repeats_per_variant": 3,
+    "spawned_workers": 2,
+    "spawned_repeats_per_variant": 2
+  },
+  "strategies": {
+    "ma": {
+      "cold_features": {
+        "baseline": {
+          "worker_seconds": 20.947587399976328,
+          "wall_seconds": 20.94766639987938,
+          "cpu_seconds": 20.828125
+        },
+        "optimized": {
+          "worker_seconds": 15.299071600427851,
+          "wall_seconds": 15.299158400157467,
+          "cpu_seconds": 15.25
+        },
+        "reductions_percent": {
+          "worker_seconds": 26.964994544215912,
+          "wall_seconds": 26.964855616348938,
+          "cpu_seconds": 26.781695423855965
+        }
+      },
+      "warm_features": {
+        "baseline": {
+          "worker_seconds": 8.638885200489312,
+          "wall_seconds": 8.638957799877971,
+          "cpu_seconds": 8.578125
+        },
+        "optimized": {
+          "worker_seconds": 8.801436100155115,
+          "wall_seconds": 8.801496699918061,
+          "cpu_seconds": 8.765625
+        },
+        "reductions_percent": {
+          "worker_seconds": -1.8816189345425696,
+          "wall_seconds": -1.8814642206307108,
+          "cpu_seconds": -2.185792349726776
+        }
+      },
+      "aggregate_equal_cold_warm": {
+        "baseline": {
+          "worker_seconds": 29.46500639966689,
+          "wall_seconds": 29.465141100110486,
+          "cpu_seconds": 29.359375
+        },
+        "optimized": {
+          "worker_seconds": 24.30858390033245,
+          "wall_seconds": 24.308727599913254,
+          "cpu_seconds": 24.203125
+        },
+        "reductions_percent": {
+          "worker_seconds": 17.500157404998,
+          "wall_seconds": 17.500046861061517,
+          "cpu_seconds": 17.562533262373602
+        }
+      },
+      "fresh_process": {
+        "baseline": {
+          "initialization_seconds": 0.46875310014002025,
+          "peak_working_set_bytes": 249561088,
+          "profiles": [
+            {
+              "function": "benchmark_runtime.py:23:evaluate",
+              "calls": 8,
+              "cpu_seconds": 0.0001544,
+              "cumulative_seconds": 11.4729842,
+              "seconds_per_evaluation": 1.434123025
+            },
+            {
+              "function": "ma_strategy.py:271:prepare_backtest",
+              "calls": 8,
+              "cpu_seconds": 0.0001297,
+              "cumulative_seconds": 8.6551503,
+              "seconds_per_evaluation": 1.0818937875
+            },
+            {
+              "function": "ma_backtest.py:13:prepare_ma_backtest",
+              "calls": 8,
+              "cpu_seconds": 0.0009892,
+              "cumulative_seconds": 8.6550144,
+              "seconds_per_evaluation": 1.0818768
+            },
+            {
+              "function": "ma_backtest.py:85:_cached_indicator",
+              "calls": 160,
+              "cpu_seconds": 0.0001675,
+              "cumulative_seconds": 8.6243085,
+              "seconds_per_evaluation": 1.0780385625
+            },
+            {
+              "function": "ma_strategy.py:132:_get_cached_indicator",
+              "calls": 160,
+              "cpu_seconds": 0.0008112000000000001,
+              "cumulative_seconds": 8.624141,
+              "seconds_per_evaluation": 1.078017625
+            },
+            {
+              "function": "ma_strategy.py:147:_side_indicators",
+              "calls": 16,
+              "cpu_seconds": 0.012027600000000001,
+              "cumulative_seconds": 8.289036000000001,
+              "seconds_per_evaluation": 1.0361295000000001
+            },
+            {
+              "function": "ma_strategy.py:156:cached",
+              "calls": 144,
+              "cpu_seconds": 0.000123,
+              "cumulative_seconds": 8.276752,
+              "seconds_per_evaluation": 1.034594
+            },
+            {
+              "function": "ma_strategy.py:168:<lambda>",
+              "calls": 13,
+              "cpu_seconds": 7.24e-05,
+              "cumulative_seconds": 4.1445695,
+              "seconds_per_evaluation": 0.5180711875
+            },
+            {
+              "function": "benchmark_runtime.py:200:reference_atr_ma",
+              "calls": 13,
+              "cpu_seconds": 1.4623917000000002,
+              "cumulative_seconds": 4.144497100000001,
+              "seconds_per_evaluation": 0.5180621375000001
+            },
+            {
+              "function": "~:0:<built-in method builtins.round>",
+              "calls": 1405984,
+              "cpu_seconds": 3.869593,
+              "cumulative_seconds": 3.869593,
+              "seconds_per_evaluation": 0.483699125
+            },
+            {
+              "function": "backtest_runner.py:25:run",
+              "calls": 8,
+              "cpu_seconds": 1.7e-05,
+              "cumulative_seconds": 2.8075895,
+              "seconds_per_evaluation": 0.3509486875
+            },
+            {
+              "function": "backtest_runner.py:48:run",
+              "calls": 8,
+              "cpu_seconds": 5.8800000000000006e-05,
+              "cumulative_seconds": 2.8075725,
+              "seconds_per_evaluation": 0.3509465625
+            },
+            {
+              "function": "backtest_runner.py:87:_run",
+              "calls": 8,
+              "cpu_seconds": 0.5888657,
+              "cumulative_seconds": 2.8074985000000003,
+              "seconds_per_evaluation": 0.35093731250000004
+            },
+            {
+              "function": "ma_strategy.py:163:<lambda>",
+              "calls": 28,
+              "cpu_seconds": 0.0002112,
+              "cumulative_seconds": 1.4809086,
+              "seconds_per_evaluation": 0.185113575
+            },
+            {
+              "function": "ma_strategy.py:171:<lambda>",
+              "calls": 6,
+              "cpu_seconds": 0.0010746,
+              "cumulative_seconds": 1.0510455,
+              "seconds_per_evaluation": 0.1313806875
+            },
+            {
+              "function": "indicators.py:185:get_RSI",
+              "calls": 6,
+              "cpu_seconds": 0.29687450000000004,
+              "cumulative_seconds": 1.0499709000000002,
+              "seconds_per_evaluation": 0.13124636250000002
+            },
+            {
+              "function": "~:0:<method 'send' of 'generator' objects>",
+              "calls": 174952,
+              "cpu_seconds": 0.11051720000000001,
+              "cumulative_seconds": 0.9937376000000001,
+              "seconds_per_evaluation": 0.12421720000000001
+            },
+            {
+              "function": "ma_strategy.py:165:<lambda>",
+              "calls": 6,
+              "cpu_seconds": 0.0010933000000000002,
+              "cumulative_seconds": 0.9767748,
+              "seconds_per_evaluation": 0.12209685
+            },
+            {
+              "function": "indicators.py:85:get_ATR",
+              "calls": 6,
+              "cpu_seconds": 0.2471961,
+              "cumulative_seconds": 0.9756815000000001,
+              "seconds_per_evaluation": 0.12196018750000001
+            },
+            {
+              "function": "indicators.py:21:get_EMA",
+              "calls": 7,
+              "cpu_seconds": 0.1179816,
+              "cumulative_seconds": 0.9224589000000001,
+              "seconds_per_evaluation": 0.11530736250000001
+            },
+            {
+              "function": "ma_strategy.py:430:on_candle",
+              "calls": 174952,
+              "cpu_seconds": 0.7273427,
+              "cumulative_seconds": 0.8832204,
+              "seconds_per_evaluation": 0.11040255
+            },
+            {
+              "function": "~:0:<method 'append' of 'list' objects>",
+              "calls": 7221386,
+              "cpu_seconds": 0.8525789,
+              "cumulative_seconds": 0.8525789,
+              "seconds_per_evaluation": 0.1065723625
+            },
+            {
+              "function": "~:0:<built-in method builtins.sum>",
+              "calls": 535633,
+              "cpu_seconds": 0.7208002,
+              "cumulative_seconds": 0.7219976,
+              "seconds_per_evaluation": 0.0902497
+            },
+            {
+              "function": "ma_strategy.py:170:<lambda>",
+              "calls": 7,
+              "cpu_seconds": 4.58e-05,
+              "cumulative_seconds": 0.5995882,
+              "seconds_per_evaluation": 0.074948525
+            },
+            {
+              "function": "indicators.py:174:get_volume_avg",
+              "calls": 7,
+              "cpu_seconds": 0.189009,
+              "cumulative_seconds": 0.5995424,
+              "seconds_per_evaluation": 0.0749428
+            },
+            {
+              "function": "backtest_execution.py:84:mark_account",
+              "calls": 210432,
+              "cpu_seconds": 0.188341,
+              "cumulative_seconds": 0.5787921,
+              "seconds_per_evaluation": 0.0723490125
+            },
+            {
+              "function": "indicators.py:11:get_MA",
+              "calls": 21,
+              "cpu_seconds": 0.23985920000000002,
+              "cumulative_seconds": 0.5582385000000001,
+              "seconds_per_evaluation": 0.06977981250000001
+            },
+            {
+              "function": "ma_strategy.py:203:_side_cross_events",
+              "calls": 15,
+              "cpu_seconds": 0.017156400000000002,
+              "cumulative_seconds": 0.3474584,
+              "seconds_per_evaluation": 0.0434323
+            },
+            {
+              "function": "ma_strategy.py:181:_update_side_cross",
+              "calls": 9862,
+              "cpu_seconds": 0.1441335,
+              "cumulative_seconds": 0.3029269,
+              "seconds_per_evaluation": 0.0378658625
+            },
+            {
+              "function": "ma_strategy.py:379:before_candle",
+              "calls": 210432,
+              "cpu_seconds": 0.23662010000000003,
+              "cumulative_seconds": 0.245794,
+              "seconds_per_evaluation": 0.03072425
+            },
+            {
+              "function": "trade_engine.py:780:accrued_position_costs",
+              "calls": 38261,
+              "cpu_seconds": 0.0228697,
+              "cumulative_seconds": 0.21745810000000002,
+              "seconds_per_evaluation": 0.027182262500000002
+            },
+            {
+              "function": "trade_engine.py:471:_funding_cost",
+              "calls": 39095,
+              "cpu_seconds": 0.1353985,
+              "cumulative_seconds": 0.19924180000000002,
+              "seconds_per_evaluation": 0.024905225000000003
+            },
+            {
+              "function": "ma_backtest.py:280:<lambda>",
+              "calls": 8,
+              "cpu_seconds": 5.14e-05,
+              "cumulative_seconds": 0.18648630000000002,
+              "seconds_per_evaluation": 0.023310787500000003
+            },
+            {
+              "function": "ma_backtest.py:285:<lambda>",
+              "calls": 7,
+              "cpu_seconds": 4.5400000000000006e-05,
+              "cumulative_seconds": 0.16106890000000001,
+              "seconds_per_evaluation": 0.020133612500000002
+            },
+            {
+              "function": "~:0:<built-in method builtins.max>",
+              "calls": 1154379,
+              "cpu_seconds": 0.14428850000000001,
+              "cumulative_seconds": 0.146465,
+              "seconds_per_evaluation": 0.018308125
+            },
+            {
+              "function": "trade_engine.py:486:_update_drawdown",
+              "calls": 211266,
+              "cpu_seconds": 0.1181292,
+              "cumulative_seconds": 0.14363240000000002,
+              "seconds_per_evaluation": 0.017954050000000003
+            },
+            {
+              "function": "backtest_execution.py:121:execute_decision",
+              "calls": 1693,
+              "cpu_seconds": 0.0122766,
+              "cumulative_seconds": 0.14174060000000002,
+              "seconds_per_evaluation": 0.017717575000000003
+            },
+            {
+              "function": "strategy_contract.py:29:read_only",
+              "calls": 133688,
+              "cpu_seconds": 0.06851420000000001,
+              "cumulative_seconds": 0.11796680000000001,
+              "seconds_per_evaluation": 0.014745850000000001
+            },
+            {
+              "function": "<string>:1:<lambda>",
+              "calls": 212125,
+              "cpu_seconds": 0.053724900000000006,
+              "cumulative_seconds": 0.09312930000000001,
+              "seconds_per_evaluation": 0.011641162500000002
+            },
+            {
+              "function": "fromnumeric.py:3052:max",
+              "calls": 19724,
+              "cpu_seconds": 0.0144761,
+              "cumulative_seconds": 0.0770823,
+              "seconds_per_evaluation": 0.0096352875
+            },
+            {
+              "function": "~:0:<built-in method builtins.len>",
+              "calls": 591432,
+              "cpu_seconds": 0.0710326,
+              "cumulative_seconds": 0.0711877,
+              "seconds_per_evaluation": 0.0088984625
+            },
+            {
+              "function": "~:0:<built-in method builtins.abs>",
+              "calls": 638013,
+              "cpu_seconds": 0.0699095,
+              "cumulative_seconds": 0.0699095,
+              "seconds_per_evaluation": 0.0087386875
+            },
+            {
+              "function": "strategy_contract.py:34:<genexpr>",
+              "calls": 91154,
+              "cpu_seconds": 0.0204254,
+              "cumulative_seconds": 0.06481590000000001,
+              "seconds_per_evaluation": 0.008101987500000001
+            },
+            {
+              "function": "fromnumeric.py:69:_wrapreduction",
+              "calls": 19724,
+              "cpu_seconds": 0.0234322,
+              "cumulative_seconds": 0.0626062,
+              "seconds_per_evaluation": 0.007825775
+            },
+            {
+              "function": "~:0:<built-in method builtins.min>",
+              "calls": 321747,
+              "cpu_seconds": 0.0489314,
+              "cumulative_seconds": 0.0489314,
+              "seconds_per_evaluation": 0.006116425
+            }
+          ],
+          "passes": {
+            "cold_features": {
+              "wall_seconds": 18.993665599962696,
+              "worker_seconds": 18.941854399861768,
+              "cpu_seconds": 18.921875,
+              "runner_seconds": 8.084315100451931,
+              "p50": 0.5545489999931306,
+              "p90": 0.8466199999675155,
+              "p99": 1.1517091998830438
+            },
+            "warm_features": {
+              "wall_seconds": 8.27667640009895,
+              "worker_seconds": 8.228462999686599,
+              "cpu_seconds": 8.203125,
+              "runner_seconds": 8.09868530021049,
+              "p50": 0.23286989983171225,
+              "p90": 0.3573636000510305,
+              "p99": 0.40232079988345504
+            }
+          }
+        },
+        "optimized": {
+          "initialization_seconds": 0.4682293999940157,
+          "peak_working_set_bytes": 249724928,
+          "profiles": [
+            {
+              "function": "benchmark_runtime.py:23:evaluate",
+              "calls": 8,
+              "cpu_seconds": 0.0001388,
+              "cumulative_seconds": 8.1223042,
+              "seconds_per_evaluation": 1.015288025
+            },
+            {
+              "function": "ma_strategy.py:271:prepare_backtest",
+              "calls": 8,
+              "cpu_seconds": 0.0001228,
+              "cumulative_seconds": 5.239823100000001,
+              "seconds_per_evaluation": 0.6549778875000001
+            },
+            {
+              "function": "ma_backtest.py:13:prepare_ma_backtest",
+              "calls": 8,
+              "cpu_seconds": 0.0008912000000000001,
+              "cumulative_seconds": 5.2396952,
+              "seconds_per_evaluation": 0.6549619
+            },
+            {
+              "function": "ma_backtest.py:85:_cached_indicator",
+              "calls": 160,
+              "cpu_seconds": 0.00015810000000000002,
+              "cumulative_seconds": 5.212420300000001,
+              "seconds_per_evaluation": 0.6515525375000001
+            },
+            {
+              "function": "ma_strategy.py:132:_get_cached_indicator",
+              "calls": 160,
+              "cpu_seconds": 0.0007372,
+              "cumulative_seconds": 5.2122622000000005,
+              "seconds_per_evaluation": 0.6515327750000001
+            },
+            {
+              "function": "ma_strategy.py:147:_side_indicators",
+              "calls": 16,
+              "cpu_seconds": 0.009884800000000001,
+              "cumulative_seconds": 4.8929402,
+              "seconds_per_evaluation": 0.611617525
+            },
+            {
+              "function": "ma_strategy.py:156:cached",
+              "calls": 144,
+              "cpu_seconds": 0.00011190000000000001,
+              "cumulative_seconds": 4.8828291,
+              "seconds_per_evaluation": 0.6103536375
+            },
+            {
+              "function": "backtest_runner.py:25:run",
+              "calls": 8,
+              "cpu_seconds": 1.4700000000000002e-05,
+              "cumulative_seconds": 2.872792,
+              "seconds_per_evaluation": 0.359099
+            },
+            {
+              "function": "backtest_runner.py:48:run",
+              "calls": 8,
+              "cpu_seconds": 5.0400000000000005e-05,
+              "cumulative_seconds": 2.8727773,
+              "seconds_per_evaluation": 0.3590971625
+            },
+            {
+              "function": "backtest_runner.py:87:_run",
+              "calls": 8,
+              "cpu_seconds": 0.5909889,
+              "cumulative_seconds": 2.8727124,
+              "seconds_per_evaluation": 0.35908905
+            },
+            {
+              "function": "~:0:<built-in method builtins.round>",
+              "calls": 1060818,
+              "cpu_seconds": 2.2589200000000003,
+              "cumulative_seconds": 2.2589200000000003,
+              "seconds_per_evaluation": 0.28236500000000003
+            },
+            {
+              "function": "ma_strategy.py:163:<lambda>",
+              "calls": 28,
+              "cpu_seconds": 0.00022190000000000003,
+              "cumulative_seconds": 1.4341102000000001,
+              "seconds_per_evaluation": 0.17926377500000001
+            },
+            {
+              "function": "~:0:<method 'send' of 'generator' objects>",
+              "calls": 174952,
+              "cpu_seconds": 0.1106594,
+              "cumulative_seconds": 1.010679,
+              "seconds_per_evaluation": 0.126334875
+            },
+            {
+              "function": "ma_strategy.py:171:<lambda>",
+              "calls": 6,
+              "cpu_seconds": 0.0010873,
+              "cumulative_seconds": 0.997792,
+              "seconds_per_evaluation": 0.124724
+            },
+            {
+              "function": "indicators.py:185:get_RSI",
+              "calls": 6,
+              "cpu_seconds": 0.27873420000000004,
+              "cumulative_seconds": 0.9967047000000001,
+              "seconds_per_evaluation": 0.12458808750000001
+            },
+            {
+              "function": "ma_strategy.py:165:<lambda>",
+              "calls": 6,
+              "cpu_seconds": 0.0011813000000000001,
+              "cumulative_seconds": 0.970569,
+              "seconds_per_evaluation": 0.121321125
+            },
+            {
+              "function": "indicators.py:85:get_ATR",
+              "calls": 6,
+              "cpu_seconds": 0.2644182,
+              "cumulative_seconds": 0.9693877000000001,
+              "seconds_per_evaluation": 0.12117346250000001
+            },
+            {
+              "function": "ma_strategy.py:168:<lambda>",
+              "calls": 13,
+              "cpu_seconds": 0.0019782000000000003,
+              "cumulative_seconds": 0.9457398,
+              "seconds_per_evaluation": 0.118217475
+            },
+            {
+              "function": "indicators.py:139:get_ATR_MA",
+              "calls": 13,
+              "cpu_seconds": 0.36588000000000004,
+              "cumulative_seconds": 0.9437616000000001,
+              "seconds_per_evaluation": 0.11797020000000001
+            },
+            {
+              "function": "ma_strategy.py:430:on_candle",
+              "calls": 174952,
+              "cpu_seconds": 0.7357383000000001,
+              "cumulative_seconds": 0.9000196,
+              "seconds_per_evaluation": 0.11250245
+            },
+            {
+              "function": "indicators.py:21:get_EMA",
+              "calls": 7,
+              "cpu_seconds": 0.11050220000000001,
+              "cumulative_seconds": 0.8811311000000001,
+              "seconds_per_evaluation": 0.11014138750000001
+            },
+            {
+              "function": "~:0:<built-in method builtins.sum>",
+              "calls": 535633,
+              "cpu_seconds": 0.6111106000000001,
+              "cumulative_seconds": 0.6123795000000001,
+              "seconds_per_evaluation": 0.07654743750000001
+            },
+            {
+              "function": "backtest_execution.py:84:mark_account",
+              "calls": 210432,
+              "cpu_seconds": 0.18941550000000001,
+              "cumulative_seconds": 0.5937398,
+              "seconds_per_evaluation": 0.074217475
+            },
+            {
+              "function": "indicators.py:11:get_MA",
+              "calls": 21,
+              "cpu_seconds": 0.2343685,
+              "cumulative_seconds": 0.5527572000000001,
+              "seconds_per_evaluation": 0.06909465000000001
+            },
+            {
+              "function": "ma_strategy.py:170:<lambda>",
+              "calls": 7,
+              "cpu_seconds": 3.2500000000000004e-05,
+              "cumulative_seconds": 0.5098008,
+              "seconds_per_evaluation": 0.0637251
+            },
+            {
+              "function": "indicators.py:174:get_volume_avg",
+              "calls": 7,
+              "cpu_seconds": 0.16411900000000001,
+              "cumulative_seconds": 0.5097683000000001,
+              "seconds_per_evaluation": 0.06372103750000001
+            },
+            {
+              "function": "ma_strategy.py:203:_side_cross_events",
+              "calls": 15,
+              "cpu_seconds": 0.0162675,
+              "cumulative_seconds": 0.3294917,
+              "seconds_per_evaluation": 0.0411864625
+            },
+            {
+              "function": "ma_strategy.py:181:_update_side_cross",
+              "calls": 9862,
+              "cpu_seconds": 0.13667690000000002,
+              "cumulative_seconds": 0.2886568,
+              "seconds_per_evaluation": 0.0360821
+            },
+            {
+              "function": "ma_strategy.py:379:before_candle",
+              "calls": 210432,
+              "cpu_seconds": 0.23256680000000002,
+              "cumulative_seconds": 0.24158230000000003,
+              "seconds_per_evaluation": 0.030197787500000003
+            },
+            {
+              "function": "trade_engine.py:780:accrued_position_costs",
+              "calls": 38261,
+              "cpu_seconds": 0.023860100000000002,
+              "cumulative_seconds": 0.2308076,
+              "seconds_per_evaluation": 0.02885095
+            },
+            {
+              "function": "trade_engine.py:471:_funding_cost",
+              "calls": 39095,
+              "cpu_seconds": 0.14418240000000002,
+              "cumulative_seconds": 0.21214780000000003,
+              "seconds_per_evaluation": 0.026518475000000003
+            },
+            {
+              "function": "~:0:<method 'append' of 'list' objects>",
+              "calls": 1382049,
+              "cpu_seconds": 0.1789192,
+              "cumulative_seconds": 0.1789192,
+              "seconds_per_evaluation": 0.0223649
+            },
+            {
+              "function": "ma_backtest.py:280:<lambda>",
+              "calls": 8,
+              "cpu_seconds": 5e-05,
+              "cumulative_seconds": 0.176652,
+              "seconds_per_evaluation": 0.0220815
+            },
+            {
+              "function": "ma_backtest.py:285:<lambda>",
+              "calls": 7,
+              "cpu_seconds": 4.7000000000000004e-05,
+              "cumulative_seconds": 0.1529367,
+              "seconds_per_evaluation": 0.0191170875
+            },
+            {
+              "function": "backtest_execution.py:121:execute_decision",
+              "calls": 1693,
+              "cpu_seconds": 0.0132946,
+              "cumulative_seconds": 0.1525155,
+              "seconds_per_evaluation": 0.0190644375
+            },
+            {
+              "function": "trade_engine.py:486:_update_drawdown",
+              "calls": 211266,
+              "cpu_seconds": 0.11697360000000001,
+              "cumulative_seconds": 0.1426943,
+              "seconds_per_evaluation": 0.0178367875
+            },
+            {
+              "function": "strategy_contract.py:29:read_only",
+              "calls": 133688,
+              "cpu_seconds": 0.07961760000000001,
+              "cumulative_seconds": 0.14007640000000002,
+              "seconds_per_evaluation": 0.017509550000000002
+            },
+            {
+              "function": "~:0:<built-in method builtins.max>",
+              "calls": 1154379,
+              "cpu_seconds": 0.13590950000000002,
+              "cumulative_seconds": 0.1379523,
+              "seconds_per_evaluation": 0.0172440375
+            },
+            {
+              "function": "~:0:<built-in method builtins.all>",
+              "calls": 201,
+              "cpu_seconds": 0.035419400000000004,
+              "cumulative_seconds": 0.10881450000000001,
+              "seconds_per_evaluation": 0.013601812500000001
+            },
+            {
+              "function": "<string>:1:<lambda>",
+              "calls": 212125,
+              "cpu_seconds": 0.053831300000000006,
+              "cumulative_seconds": 0.09413260000000001,
+              "seconds_per_evaluation": 0.011766575000000001
+            },
+            {
+              "function": "~:0:<built-in method builtins.len>",
+              "calls": 936598,
+              "cpu_seconds": 0.08974090000000001,
+              "cumulative_seconds": 0.08990050000000001,
+              "seconds_per_evaluation": 0.011237562500000001
+            },
+            {
+              "function": "strategy_contract.py:34:<genexpr>",
+              "calls": 91154,
+              "cpu_seconds": 0.0245829,
+              "cumulative_seconds": 0.0797282,
+              "seconds_per_evaluation": 0.009966025
+            },
+            {
+              "function": "~:0:<built-in method builtins.abs>",
+              "calls": 638013,
+              "cpu_seconds": 0.0756545,
+              "cumulative_seconds": 0.0756545,
+              "seconds_per_evaluation": 0.0094568125
+            },
+            {
+              "function": "indicators.py:143:<genexpr>",
+              "calls": 345345,
+              "cpu_seconds": 0.0731581,
+              "cumulative_seconds": 0.0731581,
+              "seconds_per_evaluation": 0.0091447625
+            },
+            {
+              "function": "fromnumeric.py:3052:max",
+              "calls": 19724,
+              "cpu_seconds": 0.0137823,
+              "cumulative_seconds": 0.073044,
+              "seconds_per_evaluation": 0.0091305
+            }
+          ],
+          "passes": {
+            "cold_features": {
+              "wall_seconds": 13.263328399974853,
+              "worker_seconds": 13.216465699719265,
+              "cpu_seconds": 13.203125,
+              "runner_seconds": 7.825703699607402,
+              "p50": 0.3920223000459373,
+              "p90": 0.5148799000307918,
+              "p99": 0.7581087998114526
+            },
+            "warm_features": {
+              "wall_seconds": 8.418241600040346,
+              "worker_seconds": 8.366324200062081,
+              "cpu_seconds": 8.34375,
+              "runner_seconds": 8.231857500504702,
+              "p50": 0.25831369985826313,
+              "p90": 0.3762737999204546,
+              "p99": 0.4068299001082778
+            }
+          }
+        }
+      },
+      "exact_fresh_process_results_accounts_signatures": true,
+      "spawned_workers": {
+        "before": {
+          "worker_seconds": 34.52569679997396,
+          "wall_seconds_with_startup": 19.242477799998596,
+          "first_worker_ready_seconds": 1.5617598000681028,
+          "peak_per_worker_bytes": 230674432,
+          "combined_two_worker_peak_bytes": 457474048,
+          "task_pickle_bytes_median": 6610.0,
+          "result_pickle_bytes_median": 14019.5
+        },
+        "after": {
+          "worker_seconds": 26.89573935070075,
+          "wall_seconds_with_startup": 15.290241050068289,
+          "first_worker_ready_seconds": 1.5686960000311956,
+          "peak_per_worker_bytes": 234528768,
+          "combined_two_worker_peak_bytes": 460521472,
+          "task_pickle_bytes_median": 6610.0,
+          "result_pickle_bytes_median": 14019.5
+        },
+        "reductions_percent": {
+          "worker_seconds": 22.099358322810044,
+          "wall_seconds_with_startup": 20.539125943180746
+        }
+      },
+      "exact_spawn_results_ranking_promotion_serial_parity": true,
+      "initial_pool_sha256": "ef5cd30c618c71b35a5403538966507f6ac2a70749af253bbb74324e40672a9d",
+      "claim": "Measured MA speedup"
+    },
+    "pulse": {
+      "cold_features": {
+        "baseline": {
+          "worker_seconds": 5.5482760006561875,
+          "wall_seconds": 5.548345699906349,
+          "cpu_seconds": 5.546875
+        },
+        "optimized": {
+          "worker_seconds": 5.606342401122674,
+          "wall_seconds": 5.606398800155148,
+          "cpu_seconds": 5.578125
+        },
+        "reductions_percent": {
+          "worker_seconds": -1.0465665453488502,
+          "wall_seconds": -1.0463136831899031,
+          "cpu_seconds": -0.5633802816901409
+        }
+      },
+      "warm_features": {
+        "baseline": {
+          "worker_seconds": 5.631329900352284,
+          "wall_seconds": 5.631387599976733,
+          "cpu_seconds": 5.640625
+        },
+        "optimized": {
+          "worker_seconds": 5.644545100396499,
+          "wall_seconds": 5.644601700128987,
+          "cpu_seconds": 5.609375
+        },
+        "reductions_percent": {
+          "worker_seconds": -0.23467280869813736,
+          "wall_seconds": -0.23465087276728563,
+          "cpu_seconds": 0.554016620498615
+        }
+      },
+      "aggregate_equal_cold_warm": {
+        "baseline": {
+          "worker_seconds": 11.310184000292793,
+          "wall_seconds": 11.31029889988713,
+          "cpu_seconds": 11.265625
+        },
+        "optimized": {
+          "worker_seconds": 11.297580900834873,
+          "wall_seconds": 11.297697800211608,
+          "cpu_seconds": 11.203125
+        },
+        "reductions_percent": {
+          "worker_seconds": 0.11143142726584584,
+          "wall_seconds": 0.11141261417633275,
+          "cpu_seconds": 0.5547850208044383
+        }
+      },
+      "fresh_process": {
+        "baseline": {
+          "initialization_seconds": 0.7289321999996901,
+          "peak_working_set_bytes": 264265728,
+          "profiles": [
+            {
+              "function": "benchmark_runtime.py:23:evaluate",
+              "calls": 8,
+              "cpu_seconds": 0.00014350000000000002,
+              "cumulative_seconds": 2.6315285000000004,
+              "seconds_per_evaluation": 0.32894106250000005
+            },
+            {
+              "function": "backtest_runner.py:25:run",
+              "calls": 8,
+              "cpu_seconds": 1.77e-05,
+              "cumulative_seconds": 2.4729252,
+              "seconds_per_evaluation": 0.30911565
+            },
+            {
+              "function": "backtest_runner.py:48:run",
+              "calls": 8,
+              "cpu_seconds": 3.2500000000000004e-05,
+              "cumulative_seconds": 2.4729075000000003,
+              "seconds_per_evaluation": 0.30911343750000003
+            },
+            {
+              "function": "backtest_runner.py:87:_run",
+              "calls": 8,
+              "cpu_seconds": 6.08e-05,
+              "cumulative_seconds": 2.4728624000000003,
+              "seconds_per_evaluation": 0.30910780000000004
+            },
+            {
+              "function": "backtest_runner.py:166:_run_phased",
+              "calls": 8,
+              "cpu_seconds": 0.4574667,
+              "cumulative_seconds": 2.4728016,
+              "seconds_per_evaluation": 0.3091002
+            },
+            {
+              "function": "pulse_logic.py:165:on_candle",
+              "calls": 210432,
+              "cpu_seconds": 0.4692854,
+              "cumulative_seconds": 1.0954428,
+              "seconds_per_evaluation": 0.13693035
+            },
+            {
+              "function": "backtest_execution.py:84:mark_account",
+              "calls": 210432,
+              "cpu_seconds": 0.1664833,
+              "cumulative_seconds": 0.3225904,
+              "seconds_per_evaluation": 0.0403238
+            },
+            {
+              "function": "pulse_daily.py:27:observe",
+              "calls": 211857,
+              "cpu_seconds": 0.219418,
+              "cumulative_seconds": 0.32085,
+              "seconds_per_evaluation": 0.04010625
+            },
+            {
+              "function": "backtest_runner.py:202:execute",
+              "calls": 2423,
+              "cpu_seconds": 0.0100516,
+              "cumulative_seconds": 0.27734780000000003,
+              "seconds_per_evaluation": 0.034668475000000004
+            },
+            {
+              "function": "backtest_execution.py:121:execute_decision",
+              "calls": 2386,
+              "cpu_seconds": 0.008123100000000001,
+              "cumulative_seconds": 0.1715278,
+              "seconds_per_evaluation": 0.021440975
+            },
+            {
+              "function": "pulse_backtest.py:16:prepare_pulse_backtest",
+              "calls": 8,
+              "cpu_seconds": 0.0021396,
+              "cumulative_seconds": 0.1531712,
+              "seconds_per_evaluation": 0.0191464
+            },
+            {
+              "function": "trade_engine.py:486:_update_drawdown",
+              "calls": 211819,
+              "cpu_seconds": 0.11617630000000001,
+              "cumulative_seconds": 0.1412562,
+              "seconds_per_evaluation": 0.017657025
+            },
+            {
+              "function": "pulse_strategy.py:55:_prepare",
+              "calls": 8,
+              "cpu_seconds": 0.0029907,
+              "cumulative_seconds": 0.13852250000000002,
+              "seconds_per_evaluation": 0.017315312500000003
+            },
+            {
+              "function": "pulse_daily.py:13:begin",
+              "calls": 210432,
+              "cpu_seconds": 0.1320826,
+              "cumulative_seconds": 0.1350507,
+              "seconds_per_evaluation": 0.0168813375
+            },
+            {
+              "function": "pulse_features.py:71:entry_filter_reason",
+              "calls": 34161,
+              "cpu_seconds": 0.1078298,
+              "cumulative_seconds": 0.1347336,
+              "seconds_per_evaluation": 0.0168417
+            },
+            {
+              "function": "backtest_execution.py:223:close_reference",
+              "calls": 1387,
+              "cpu_seconds": 0.008297,
+              "cumulative_seconds": 0.11739870000000001,
+              "seconds_per_evaluation": 0.014674837500000001
+            },
+            {
+              "function": "~:0:<built-in method builtins.getattr>",
+              "calls": 297899,
+              "cpu_seconds": 0.08845220000000001,
+              "cumulative_seconds": 0.10980920000000001,
+              "seconds_per_evaluation": 0.013726150000000001
+            },
+            {
+              "function": "<string>:1:<lambda>",
+              "calls": 215630,
+              "cpu_seconds": 0.056489300000000006,
+              "cumulative_seconds": 0.09664690000000001,
+              "seconds_per_evaluation": 0.012080862500000001
+            },
+            {
+              "function": "trade_engine.py:774:close_at_reference",
+              "calls": 1387,
+              "cpu_seconds": 0.0025309,
+              "cumulative_seconds": 0.08004850000000001,
+              "seconds_per_evaluation": 0.010006062500000001
+            },
+            {
+              "function": "datetimes.py:678:to_datetime",
+              "calls": 8,
+              "cpu_seconds": 0.0005523,
+              "cumulative_seconds": 0.0746604,
+              "seconds_per_evaluation": 0.00933255
+            },
+            {
+              "function": "~:0:<method 'update' of 'dict' objects>",
+              "calls": 211921,
+              "cpu_seconds": 0.0742508,
+              "cumulative_seconds": 0.0742508,
+              "seconds_per_evaluation": 0.00928135
+            },
+            {
+              "function": "datetimes.py:316:_convert_listlike_datetimes",
+              "calls": 8,
+              "cpu_seconds": 0.00013340000000000002,
+              "cumulative_seconds": 0.07235770000000001,
+              "seconds_per_evaluation": 0.009044712500000001
+            },
+            {
+              "function": "backtest_execution.py:240:phase_exits",
+              "calls": 19712,
+              "cpu_seconds": 0.023592500000000002,
+              "cumulative_seconds": 0.0721454,
+              "seconds_per_evaluation": 0.009018175
+            },
+            {
+              "function": "datetimes.py:458:_array_strptime_with_fallback",
+              "calls": 8,
+              "cpu_seconds": 0.0615899,
+              "cumulative_seconds": 0.0636437,
+              "seconds_per_evaluation": 0.0079554625
+            },
+            {
+              "function": "trade_engine.py:645:open_risk_position",
+              "calls": 1388,
+              "cpu_seconds": 0.018151900000000002,
+              "cumulative_seconds": 0.057759300000000006,
+              "seconds_per_evaluation": 0.007219912500000001
+            },
+            {
+              "function": "~:0:<built-in method builtins.min>",
+              "calls": 434915,
+              "cpu_seconds": 0.055485200000000005,
+              "cumulative_seconds": 0.055485200000000005,
+              "seconds_per_evaluation": 0.006935650000000001
+            },
+            {
+              "function": "~:0:<method 'send' of 'generator' objects>",
+              "calls": 4597,
+              "cpu_seconds": 0.0032990000000000003,
+              "cumulative_seconds": 0.0540727,
+              "seconds_per_evaluation": 0.0067590875
+            },
+            {
+              "function": "trade_engine.py:787:close_short",
+              "calls": 900,
+              "cpu_seconds": 0.0041244,
+              "cumulative_seconds": 0.0518237,
+              "seconds_per_evaluation": 0.0064779625
+            },
+            {
+              "function": "pulse_logic.py:109:_execute_pending",
+              "calls": 4597,
+              "cpu_seconds": 0.0241952,
+              "cumulative_seconds": 0.050773700000000005,
+              "seconds_per_evaluation": 0.006346712500000001
+            },
+            {
+              "function": "strategy_contract.py:38:execution_observation",
+              "calls": 2881,
+              "cpu_seconds": 0.019084900000000002,
+              "cumulative_seconds": 0.042581600000000004,
+              "seconds_per_evaluation": 0.0053227000000000005
+            },
+            {
+              "function": "~:0:<built-in method __new__ of type object at 0x00007FFCEA8198A0>",
+              "calls": 215854,
+              "cpu_seconds": 0.0402607,
+              "cumulative_seconds": 0.0402607,
+              "seconds_per_evaluation": 0.0050325875
+            },
+            {
+              "function": "rolling.py:562:_apply",
+              "calls": 58,
+              "cpu_seconds": 0.0001011,
+              "cumulative_seconds": 0.036892100000000004,
+              "seconds_per_evaluation": 0.0046115125000000005
+            },
+            {
+              "function": "rolling.py:460:_apply_columnwise",
+              "calls": 58,
+              "cpu_seconds": 0.0001034,
+              "cumulative_seconds": 0.036615800000000004,
+              "seconds_per_evaluation": 0.0045769750000000005
+            },
+            {
+              "function": "rolling.py:440:_apply_series",
+              "calls": 58,
+              "cpu_seconds": 0.0003684,
+              "cumulative_seconds": 0.036269,
+              "seconds_per_evaluation": 0.004533625
+            },
+            {
+              "function": "backtest_execution.py:80:position_snapshot",
+              "calls": 2881,
+              "cpu_seconds": 0.0104645,
+              "cumulative_seconds": 0.0349475,
+              "seconds_per_evaluation": 0.0043684375
+            },
+            {
+              "function": "backtest_execution.py:66:_refresh_snapshot",
+              "calls": 2783,
+              "cpu_seconds": 0.0084559,
+              "cumulative_seconds": 0.032232500000000004,
+              "seconds_per_evaluation": 0.0040290625000000005
+            },
+            {
+              "function": "rolling.py:595:homogeneous_func",
+              "calls": 58,
+              "cpu_seconds": 0.00034950000000000004,
+              "cumulative_seconds": 0.0313364,
+              "seconds_per_evaluation": 0.00391705
+            },
+            {
+              "function": "rolling.py:601:calc",
+              "calls": 58,
+              "cpu_seconds": 0.025384,
+              "cumulative_seconds": 0.0306948,
+              "seconds_per_evaluation": 0.00383685
+            },
+            {
+              "function": "trade_engine.py:1272:_calculate_close_short",
+              "calls": 900,
+              "cpu_seconds": 0.010983000000000001,
+              "cumulative_seconds": 0.029067100000000002,
+              "seconds_per_evaluation": 0.0036333875000000002
+            },
+            {
+              "function": "pulse_features.py:8:rolling_features",
+              "calls": 8,
+              "cpu_seconds": 0.0029645,
+              "cumulative_seconds": 0.028833,
+              "seconds_per_evaluation": 0.003604125
+            },
+            {
+              "function": "trade_engine.py:753:execute_protective_exit",
+              "calls": 495,
+              "cpu_seconds": 0.0007108,
+              "cumulative_seconds": 0.0279925,
+              "seconds_per_evaluation": 0.0034990625
+            },
+            {
+              "function": "~:0:<method '__getitem__' of 'dict' objects>",
+              "calls": 193420,
+              "cpu_seconds": 0.026903800000000002,
+              "cumulative_seconds": 0.026903800000000002,
+              "seconds_per_evaluation": 0.0033629750000000003
+            },
+            {
+              "function": "trade_engine.py:601:close_long",
+              "calls": 487,
+              "cpu_seconds": 0.0020554,
+              "cumulative_seconds": 0.025693900000000002,
+              "seconds_per_evaluation": 0.0032117375000000003
+            },
+            {
+              "function": "pulse_features.py:32:quality_features",
+              "calls": 8,
+              "cpu_seconds": 0.0023329,
+              "cumulative_seconds": 0.0222637,
+              "seconds_per_evaluation": 0.0027829625
+            },
+            {
+              "function": "pulse_backtest.py:79:finalize",
+              "calls": 8,
+              "cpu_seconds": 0.0003166,
+              "cumulative_seconds": 0.021628300000000003,
+              "seconds_per_evaluation": 0.0027035375000000004
+            }
+          ],
+          "passes": {
+            "cold_features": {
+              "wall_seconds": 5.595980399986729,
+              "worker_seconds": 5.509639000054449,
+              "cpu_seconds": 5.5,
+              "runner_seconds": 4.912251100409776,
+              "p50": 0.16659029992297292,
+              "p90": 0.2120684999972582,
+              "p99": 0.21871010004542768
+            },
+            "warm_features": {
+              "wall_seconds": 5.916389699792489,
+              "worker_seconds": 5.8237296000588685,
+              "cpu_seconds": 5.828125,
+              "runner_seconds": 5.209303299663588,
+              "p50": 0.17140270001254976,
+              "p90": 0.21651669987477362,
+              "p99": 0.2399575999006629
+            }
+          }
+        },
+        "optimized": {
+          "initialization_seconds": 0.6899093999527395,
+          "peak_working_set_bytes": 264720384,
+          "profiles": [
+            {
+              "function": "benchmark_runtime.py:23:evaluate",
+              "calls": 8,
+              "cpu_seconds": 0.0001455,
+              "cumulative_seconds": 2.7448677000000004,
+              "seconds_per_evaluation": 0.34310846250000004
+            },
+            {
+              "function": "backtest_runner.py:25:run",
+              "calls": 8,
+              "cpu_seconds": 1.79e-05,
+              "cumulative_seconds": 2.5612984,
+              "seconds_per_evaluation": 0.3201623
+            },
+            {
+              "function": "backtest_runner.py:48:run",
+              "calls": 8,
+              "cpu_seconds": 3.21e-05,
+              "cumulative_seconds": 2.5612805,
+              "seconds_per_evaluation": 0.3201600625
+            },
+            {
+              "function": "backtest_runner.py:87:_run",
+              "calls": 8,
+              "cpu_seconds": 7.25e-05,
+              "cumulative_seconds": 2.5612354,
+              "seconds_per_evaluation": 0.320154425
+            },
+            {
+              "function": "backtest_runner.py:166:_run_phased",
+              "calls": 8,
+              "cpu_seconds": 0.46493690000000004,
+              "cumulative_seconds": 2.5611629000000002,
+              "seconds_per_evaluation": 0.32014536250000003
+            },
+            {
+              "function": "pulse_logic.py:165:on_candle",
+              "calls": 210432,
+              "cpu_seconds": 0.47869700000000004,
+              "cumulative_seconds": 1.1230153,
+              "seconds_per_evaluation": 0.1403769125
+            },
+            {
+              "function": "backtest_execution.py:84:mark_account",
+              "calls": 210432,
+              "cpu_seconds": 0.1713426,
+              "cumulative_seconds": 0.3360967,
+              "seconds_per_evaluation": 0.0420120875
+            },
+            {
+              "function": "pulse_daily.py:27:observe",
+              "calls": 211857,
+              "cpu_seconds": 0.2246217,
+              "cumulative_seconds": 0.3296973,
+              "seconds_per_evaluation": 0.0412121625
+            },
+            {
+              "function": "backtest_runner.py:202:execute",
+              "calls": 2423,
+              "cpu_seconds": 0.010561500000000001,
+              "cumulative_seconds": 0.29615060000000004,
+              "seconds_per_evaluation": 0.037018825000000005
+            },
+            {
+              "function": "backtest_execution.py:121:execute_decision",
+              "calls": 2386,
+              "cpu_seconds": 0.0085064,
+              "cumulative_seconds": 0.182295,
+              "seconds_per_evaluation": 0.022786875
+            },
+            {
+              "function": "pulse_backtest.py:16:prepare_pulse_backtest",
+              "calls": 8,
+              "cpu_seconds": 0.0022427000000000002,
+              "cumulative_seconds": 0.17737940000000002,
+              "seconds_per_evaluation": 0.022172425000000003
+            },
+            {
+              "function": "pulse_strategy.py:55:_prepare",
+              "calls": 8,
+              "cpu_seconds": 0.0032477,
+              "cumulative_seconds": 0.1609809,
+              "seconds_per_evaluation": 0.0201226125
+            },
+            {
+              "function": "trade_engine.py:486:_update_drawdown",
+              "calls": 211819,
+              "cpu_seconds": 0.1204872,
+              "cumulative_seconds": 0.1469703,
+              "seconds_per_evaluation": 0.0183712875
+            },
+            {
+              "function": "pulse_features.py:71:entry_filter_reason",
+              "calls": 34161,
+              "cpu_seconds": 0.11162960000000001,
+              "cumulative_seconds": 0.1408405,
+              "seconds_per_evaluation": 0.0176050625
+            },
+            {
+              "function": "pulse_daily.py:13:begin",
+              "calls": 210432,
+              "cpu_seconds": 0.1341901,
+              "cumulative_seconds": 0.1372789,
+              "seconds_per_evaluation": 0.0171598625
+            },
+            {
+              "function": "backtest_execution.py:223:close_reference",
+              "calls": 1387,
+              "cpu_seconds": 0.0089613,
+              "cumulative_seconds": 0.12730470000000002,
+              "seconds_per_evaluation": 0.015913087500000003
+            },
+            {
+              "function": "~:0:<built-in method builtins.getattr>",
+              "calls": 297899,
+              "cpu_seconds": 0.0913211,
+              "cumulative_seconds": 0.11287970000000001,
+              "seconds_per_evaluation": 0.014109962500000002
+            },
+            {
+              "function": "<string>:1:<lambda>",
+              "calls": 215630,
+              "cpu_seconds": 0.0581064,
+              "cumulative_seconds": 0.1010867,
+              "seconds_per_evaluation": 0.0126358375
+            },
+            {
+              "function": "datetimes.py:678:to_datetime",
+              "calls": 8,
+              "cpu_seconds": 0.0005687,
+              "cumulative_seconds": 0.0891634,
+              "seconds_per_evaluation": 0.011145425
+            },
+            {
+              "function": "datetimes.py:316:_convert_listlike_datetimes",
+              "calls": 8,
+              "cpu_seconds": 0.0001329,
+              "cumulative_seconds": 0.0866712,
+              "seconds_per_evaluation": 0.0108339
+            },
+            {
+              "function": "trade_engine.py:774:close_at_reference",
+              "calls": 1387,
+              "cpu_seconds": 0.0027726,
+              "cumulative_seconds": 0.086493,
+              "seconds_per_evaluation": 0.010811625
+            },
+            {
+              "function": "backtest_execution.py:240:phase_exits",
+              "calls": 19712,
+              "cpu_seconds": 0.025905400000000002,
+              "cumulative_seconds": 0.08202000000000001,
+              "seconds_per_evaluation": 0.010252500000000001
+            },
+            {
+              "function": "datetimes.py:458:_array_strptime_with_fallback",
+              "calls": 8,
+              "cpu_seconds": 0.07437020000000001,
+              "cumulative_seconds": 0.07679760000000001,
+              "seconds_per_evaluation": 0.009599700000000001
+            },
+            {
+              "function": "~:0:<method 'update' of 'dict' objects>",
+              "calls": 211921,
+              "cpu_seconds": 0.0766888,
+              "cumulative_seconds": 0.0766888,
+              "seconds_per_evaluation": 0.0095861
+            },
+            {
+              "function": "trade_engine.py:645:open_risk_position",
+              "calls": 1388,
+              "cpu_seconds": 0.0193631,
+              "cumulative_seconds": 0.06207410000000001,
+              "seconds_per_evaluation": 0.007759262500000001
+            },
+            {
+              "function": "~:0:<built-in method builtins.min>",
+              "calls": 434915,
+              "cpu_seconds": 0.058387,
+              "cumulative_seconds": 0.058387,
+              "seconds_per_evaluation": 0.007298375
+            },
+            {
+              "function": "~:0:<method 'send' of 'generator' objects>",
+              "calls": 4597,
+              "cpu_seconds": 0.0036066,
+              "cumulative_seconds": 0.0580045,
+              "seconds_per_evaluation": 0.0072505625
+            },
+            {
+              "function": "pulse_logic.py:109:_execute_pending",
+              "calls": 4597,
+              "cpu_seconds": 0.026006300000000003,
+              "cumulative_seconds": 0.054397900000000006,
+              "seconds_per_evaluation": 0.006799737500000001
+            },
+            {
+              "function": "trade_engine.py:787:close_short",
+              "calls": 900,
+              "cpu_seconds": 0.0042034,
+              "cumulative_seconds": 0.053384600000000004,
+              "seconds_per_evaluation": 0.0066730750000000005
+            },
+            {
+              "function": "strategy_contract.py:38:execution_observation",
+              "calls": 2881,
+              "cpu_seconds": 0.021031300000000003,
+              "cumulative_seconds": 0.0473135,
+              "seconds_per_evaluation": 0.0059141875
+            },
+            {
+              "function": "~:0:<built-in method __new__ of type object at 0x00007FFCEA8198A0>",
+              "calls": 215854,
+              "cpu_seconds": 0.0430919,
+              "cumulative_seconds": 0.0430919,
+              "seconds_per_evaluation": 0.0053864875
+            },
+            {
+              "function": "rolling.py:562:_apply",
+              "calls": 58,
+              "cpu_seconds": 0.00010850000000000001,
+              "cumulative_seconds": 0.041714100000000004,
+              "seconds_per_evaluation": 0.0052142625000000005
+            },
+            {
+              "function": "rolling.py:460:_apply_columnwise",
+              "calls": 58,
+              "cpu_seconds": 0.0001049,
+              "cumulative_seconds": 0.041418300000000005,
+              "seconds_per_evaluation": 0.005177287500000001
+            },
+            {
+              "function": "rolling.py:440:_apply_series",
+              "calls": 58,
+              "cpu_seconds": 0.0003957,
+              "cumulative_seconds": 0.0410492,
+              "seconds_per_evaluation": 0.00513115
+            },
+            {
+              "function": "backtest_execution.py:80:position_snapshot",
+              "calls": 2881,
+              "cpu_seconds": 0.0115058,
+              "cumulative_seconds": 0.038399,
+              "seconds_per_evaluation": 0.004799875
+            },
+            {
+              "function": "rolling.py:595:homogeneous_func",
+              "calls": 58,
+              "cpu_seconds": 0.0003929,
+              "cumulative_seconds": 0.035529500000000006,
+              "seconds_per_evaluation": 0.004441187500000001
+            },
+            {
+              "function": "backtest_execution.py:66:_refresh_snapshot",
+              "calls": 2783,
+              "cpu_seconds": 0.0088658,
+              "cumulative_seconds": 0.0349626,
+              "seconds_per_evaluation": 0.004370325
+            },
+            {
+              "function": "rolling.py:601:calc",
+              "calls": 58,
+              "cpu_seconds": 0.0291853,
+              "cumulative_seconds": 0.0348161,
+              "seconds_per_evaluation": 0.0043520125
+            },
+            {
+              "function": "pulse_features.py:8:rolling_features",
+              "calls": 8,
+              "cpu_seconds": 0.0034009,
+              "cumulative_seconds": 0.0322491,
+              "seconds_per_evaluation": 0.0040311375
+            },
+            {
+              "function": "trade_engine.py:753:execute_protective_exit",
+              "calls": 495,
+              "cpu_seconds": 0.0008236000000000001,
+              "cumulative_seconds": 0.032029300000000004,
+              "seconds_per_evaluation": 0.0040036625000000005
+            },
+            {
+              "function": "trade_engine.py:601:close_long",
+              "calls": 487,
+              "cpu_seconds": 0.0024301,
+              "cumulative_seconds": 0.030335800000000003,
+              "seconds_per_evaluation": 0.0037919750000000004
+            },
+            {
+              "function": "trade_engine.py:1272:_calculate_close_short",
+              "calls": 900,
+              "cpu_seconds": 0.011267300000000001,
+              "cumulative_seconds": 0.0298256,
+              "seconds_per_evaluation": 0.0037282
+            },
+            {
+              "function": "~:0:<method '__getitem__' of 'dict' objects>",
+              "calls": 193420,
+              "cpu_seconds": 0.0292109,
+              "cumulative_seconds": 0.0292109,
+              "seconds_per_evaluation": 0.0036513625
+            },
+            {
+              "function": "pulse_features.py:32:quality_features",
+              "calls": 8,
+              "cpu_seconds": 0.0026819,
+              "cumulative_seconds": 0.025620100000000003,
+              "seconds_per_evaluation": 0.0032025125000000004
+            },
+            {
+              "function": "pulse_backtest.py:79:finalize",
+              "calls": 8,
+              "cpu_seconds": 0.0003195,
+              "cumulative_seconds": 0.023203500000000002,
+              "seconds_per_evaluation": 0.0029004375000000002
+            }
+          ],
+          "passes": {
+            "cold_features": {
+              "wall_seconds": 5.7451701001264155,
+              "worker_seconds": 5.644159300485626,
+              "cpu_seconds": 5.609375,
+              "runner_seconds": 5.014321300201118,
+              "p50": 0.17215530015528202,
+              "p90": 0.21361580002121627,
+              "p99": 0.24222619994543493
+            },
+            "warm_features": {
+              "wall_seconds": 5.861645499942824,
+              "worker_seconds": 5.770767899230123,
+              "cpu_seconds": 5.734375,
+              "runner_seconds": 5.1354472995735705,
+              "p50": 0.1791044999845326,
+              "p90": 0.2089136999566108,
+              "p99": 0.24636230012401938
+            }
+          }
+        }
+      },
+      "exact_fresh_process_results_accounts_signatures": true,
+      "spawned_workers": {
+        "before": {
+          "worker_seconds": 10.361900049610995,
+          "wall_seconds_with_startup": 7.029192149988376,
+          "first_worker_ready_seconds": 1.583779799984768,
+          "peak_per_worker_bytes": 151506944,
+          "combined_two_worker_peak_bytes": 302747648,
+          "task_pickle_bytes_median": 2582.0,
+          "result_pickle_bytes_median": 45572.0
+        },
+        "after": {
+          "worker_seconds": 10.323888249578886,
+          "wall_seconds_with_startup": 7.023424550076015,
+          "first_worker_ready_seconds": 1.558145800139755,
+          "peak_per_worker_bytes": 151535616,
+          "combined_two_worker_peak_bytes": 302845952,
+          "task_pickle_bytes_median": 2582.0,
+          "result_pickle_bytes_median": 45572.0
+        },
+        "reductions_percent": {
+          "worker_seconds": 0.3668419869919133,
+          "wall_seconds_with_startup": 0.0820521019953886
+        }
+      },
+      "exact_spawn_results_ranking_promotion_serial_parity": true,
+      "initial_pool_sha256": "606eee9ac3540308c73f6013e557253a79aca7921d9c6da627c2eb43c60229be",
+      "claim": "Control only; no Pulse speedup claimed"
+    }
+  },
+  "kernel_microbenchmark_prototype": {
+    "micro": {
+      "7": {
+        "original": 0.16112629987765104,
+        "tail": 0.1506675499258563,
+        "batch": 0.02448555000592023
+      },
+      "21": {
+        "original": 0.17990689992439002,
+        "tail": 0.13678279996383935,
+        "batch": 0.040156399947591126
+      },
+      "35": {
+        "original": 0.19598804984707385,
+        "tail": 0.1706916500115767,
+        "batch": 0.05539349990431219
+      }
+    },
+    "full_market_rows": 303308,
+    "exact": true
+  },
+  "rejected_runner_prototype": {
+    "ma": {
+      "baseline": [
+        {
+          "wall": 8.567663199966773,
+          "cpu": 8.53125
+        },
+        {
+          "wall": 8.73521630000323,
+          "cpu": 8.703125
+        },
+        {
+          "wall": 9.126967600081116,
+          "cpu": 9.0625
+        }
+      ],
+      "bound": [
+        {
+          "wall": 8.87189309997484,
+          "cpu": 8.71875
+        },
+        {
+          "wall": 8.713469000067562,
+          "cpu": 8.671875
+        },
+        {
+          "wall": 8.723918000003323,
+          "cpu": 8.703125
+        }
+      ]
+    },
+    "pulse": {
+      "baseline": [
+        {
+          "wall": 6.173516099806875,
+          "cpu": 6.125
+        },
+        {
+          "wall": 6.296932099852711,
+          "cpu": 6.265625
+        },
+        {
+          "wall": 5.877247299998999,
+          "cpu": 5.859375
+        }
+      ],
+      "bound": [
+        {
+          "wall": 5.400876499945298,
+          "cpu": 5.359375
+        },
+        {
+          "wall": 5.9328843001276255,
+          "cpu": 5.890625
+        },
+        {
+          "wall": 5.686098299920559,
+          "cpu": 5.6875
+        }
+      ]
+    }
+  },
+  "protected_file_sha256": {
+    "ma_strategy.py": "c09d02f644daddeda3a5c8a02daa0dd341ac78d626ae2b924476f80ce5064eae",
+    "pulse_strategy.py": "a5cb44fa98012b8f4a149707b7f17a30bdd2ae3ecd7909db103933e49cdcc4f6",
+    "example_strategy.py": "12c3ce85e2371da7c95b07c293c40d90e07b29bb50cfb9e05500a2f35d9cc3d4",
+    "ma_strategy_config.py": "9afeed0832b87b6ca01ef4a68f4842c4f18cd552fc491a99790496c0cdd1019b",
+    "pulse_strategy_config.py": "02614d7672c4cbefbcafee3023cbb1a6909386db40d04258587468a3b87df8f4",
+    "example_strategy_config.py": "b1c0c6e9de6faa09cb1622f94b4ce2e2281ae95a08053d977ddb0c23946bb137",
+    "backtest_execution.py": "e3322113f64d0af80ba8aebc0a085035e13799ffde6e39deab9f556fbb938d2f",
+    "trade_engine.py": "0a68095fd2dd7c011194e48b8bec84242dc02e04499ed9fb35ae27c5c7497fe3",
+    "financial_accounting.py": "0ed1c560571660229da26837a61f4ba03bc0f1c1063e4a52ac2677b58374c7ee",
+    "optimize.py": "80d4732c05912f2c189306aa79f7ae766af244dd41ae911fa7cf2392e7488799",
+    "backtest_runner.py": "1ccd102e44f26e8e8e5271b4437ed8bafb9cdbc8aaa5299353f19d0d99d2e23b"
+  },
+  "phase7c_files": [
+    "indicators.py",
+    "tools/benchmark_runtime.py",
+    "tests/test_indicators.py",
+    "tests/test_runtime_hotpaths.py",
+    "docs/RUNTIME_HOT_PATHS.md",
+    "docs/runtime_hot_path_measurements.json"
+  ],
+  "validation": {
+    "focused": {
+      "tests": 228,
+      "seconds": 144.729,
+      "passed": true
+    },
+    "full_suite": {
+      "tests": 688,
+      "seconds": 296.436,
+      "passed": true
+    },
+    "git_diff_check": true,
+    "untracked_whitespace_check": true,
+    "frozen_ma_exact": true,
+    "frozen_pulse_exact": true,
+    "raw_float64_bit_patterns": 16384,
+    "full_market_arrays_exact": true,
+    "native_ma_pulse_checkpoint_interrupt_resume_exact": true,
+    "fingerprint_contract_unchanged": true,
+    "worker_task_and_result_schema_unchanged": true,
+    "source_protected_files_unchanged": true
+  },
+  "kernel_microbenchmark": {
+    "rows": 26304,
+    "periods": {
+      "7": {
+        "baseline": 0.08310375001747161,
+        "optimized": 0.015175749897025526,
+        "speedup": 5.476088534759004
+      },
+      "21": {
+        "baseline": 0.17344029992818832,
+        "optimized": 0.053664600010961294,
+        "speedup": 3.2319312897657335
+      },
+      "35": {
+        "baseline": 0.22310099995229393,
+        "optimized": 0.061696300050243735,
+        "speedup": 3.616116359823956
+      }
+    },
+    "allocations": {
+      "baseline": {
+        "traced_peak_bytes": 852492,
+        "retained_bytes": 850836,
+        "retained_blocks": 26318
+      },
+      "optimized": {
+        "traced_peak_bytes": 1912352,
+        "retained_bytes": 851136,
+        "retained_blocks": 26320
+      }
+    }
+  },
+  "profiler_timer": "cProfile elapsed timer; diagnostic only, excluded from worker throughput",
+  "memory_note": "Fresh variant driver runs MA then Pulse; Pulse driver lifetime peak includes prior MA preparation. Spawned strategy workers are isolated. No new persistent cache.",
+  "source_changed_file_sha256": {
+    "indicators.py": "65f9c32497064e3d207506e8cd86da1a55993e238a308aa23dc6228f7c30fc34",
+    "tools/benchmark_runtime.py": "64a26eb754cea0c13b4621eb9ba87e4244e1a890eccb3dce35c519194e54fdbc",
+    "tests/test_indicators.py": "9d7061364a6e442d61373fcd65488570a1a20b368f1a789b52b6e51310468a02",
+    "tests/test_runtime_hotpaths.py": "3ac44b035cb137e93a6813cd75cebba45923579193b2209b7e4baed493263e3e",
+    "docs/RUNTIME_HOT_PATHS.md": "84ddfff5b7e73c1d01eb3398f70b46f9dc9e5f7803649aa51312535059250e61"
+  }
+}

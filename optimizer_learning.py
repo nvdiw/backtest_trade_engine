@@ -2,6 +2,7 @@
 import math
 import random
 import statistics
+from evaluation_termination import hard_rejected
 from optimizer_defaults import AUTO_STAGE_WEIGHTS
 from optimizer_progress import _show_loading_progress
 
@@ -14,6 +15,8 @@ def _finite_number(value):
     return number if math.isfinite(number) else None
 
 def _record_comparable_score(record):
+    if hard_rejected(record):
+        return None
     normalized = _finite_number(record.get("time_normalized_score"))
     return normalized if normalized is not None else _finite_number(
         record.get("objective_score")
@@ -21,6 +24,8 @@ def _record_comparable_score(record):
 
 def _surrogate_target(record):
     """Return a range-comparable learning label, preferring funnel feedback."""
+    if hard_rejected(record):
+        return None
     for key in ("learning_score", "robust_score", "time_normalized_score"):
         value = _finite_number(record.get(key))
         if value is not None:
@@ -90,6 +95,8 @@ def _apply_funnel_learning_scores(history, stage_records):
     return history
 
 def _importance_target(record, target):
+    if hard_rejected(record):
+        return None
     if target == "objective_score":
         return _surrogate_target(record)
     return _finite_number((record.get("result") or {}).get(target))

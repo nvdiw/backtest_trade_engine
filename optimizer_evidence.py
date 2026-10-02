@@ -91,6 +91,9 @@ def profit_evidence(result):
     Monthly downside and trade count reduce trust in fragile positive returns.
     This is a search heuristic, not a probability or an independent validation.
     """
+    from evaluation_termination import hard_rejected
+    if hard_rejected(result):
+        return 0.0
     trades = max(0, finite(result.get('closed_trades')))
     if not trades or finite(result.get('liquidations')) > 0:
         return 0.0

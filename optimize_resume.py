@@ -51,6 +51,8 @@ def restore_campaign(parser, args, arguments):
             args.param_grid = config.get('parameter_grid_source') if config.get('active_profile') else None
     args.output_dir = str(directory)
     args.resume = True
+    from evaluation_termination import restore_policy
+    restore_policy(args,state.get('config',{}) if state else saved)
     from strategy_adapter import resolve_strategy
     validator = getattr(resolve_strategy(args.strategy).module, 'validate_resume_campaign', None)
     if callable(validator):

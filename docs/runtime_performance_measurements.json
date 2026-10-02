@@ -1,0 +1,3711 @@
+{
+  "phase": 7,
+  "production_termination_default_changed": false,
+  "production_termination_limit": null,
+  "opt_in_default_limit": 45.0,
+  "risk_rule_existing": false,
+  "existing_rules": {
+    "objective": "optional --max-drawdown",
+    "pulse_optimizer_default": 25,
+    "auto_final_hard_maximum_drawdown": 50,
+    "temporal_default_maximum_drawdown": 40,
+    "analysis_shortlist_maximum_drawdown": 35
+  },
+  "authoritative_source": "AccountState.max_drawdown, negative raw percent; TradeEngine._update_drawdown",
+  "threshold_semantics": "abs(authoritative raw drawdown) > limit; equality continues",
+  "data_sha256": "da0e7823496d089625ba9c159dd6ede659b7795024ba0b73976244970b66fa62",
+  "seed": 42,
+  "timeframe": "15m",
+  "measurement_scope": "Matched native evaluation jobs, not full throughput/recall campaigns; worker time is elapsed service time",
+  "timing_limitations": [
+    "Other active host processes",
+    "A/B feature cache ordering; no demonstrated total termination speedup",
+    "Combined harness wall time includes full-reference breach checks; no separate campaign wall-speedup claim",
+    "Process-lifetime peak working sets, not isolated allocation peaks"
+  ],
+  "primary_discovery": {
+    "ma": {
+      "before": {
+        "strategy": "ma",
+        "profile_pool": "outputs\\p6b_verified\\ma\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2025-12-01",
+        "end": "2026-09-01",
+        "evaluations": 32,
+        "fixed_optimizer_warmup": 260,
+        "cold_initialization_seconds": 1.6484695000108331,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 13.54782330011949,
+            "mean_seconds": 0.42336947812873404,
+            "p50": 0.41104299994185567,
+            "p90": 0.6166550000198185,
+            "p99": 0.8414254998788238,
+            "runner_seconds": 9.435498799895868
+          },
+          "early": {
+            "worker_seconds": 14.834879300557077,
+            "mean_seconds": 0.46358997814240865,
+            "p50": 0.2990766998846084,
+            "p90": 0.6905869001056999,
+            "p99": 1.190713700139895,
+            "runner_seconds": 6.725210599368438
+          }
+        },
+        "measurement_wall_seconds": 34.276994300074875,
+        "early_terminated": 15,
+        "termination_rate": 0.46875,
+        "terminated_processed_fraction": 0.5585284874290348,
+        "candles_skipped": 174187,
+        "worker_seconds_saved": -1.2870560004375875,
+        "worker_seconds_saved_per_1000": -40.22050001367461,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 251404288,
+          "vms": 733126656,
+          "num_page_faults": 186477,
+          "peak_wset": 254234624,
+          "wset": 251404288,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265840,
+          "peak_nonpaged_pool": 48816,
+          "nonpaged_pool": 48816,
+          "pagefile": 733126656,
+          "peak_pagefile": 736313344,
+          "private": 733126656
+        },
+        "available_candles": 841728,
+        "processed_candles": 667541,
+        "all_processed_fraction": 0.7930602284823601,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "eb424c1d263b2cf95a5ff82a61418c620690fb451007e35362feafe3b15fac82",
+            "baseline_max_drawdown": -44.952743,
+            "baseline_profit": -30.356442,
+            "early_rejected": false,
+            "baseline_result_sha256": "835dec6e4429277fb4637e33514e315d3c1a4a6a19e739864ed3844012773f08",
+            "early_result_sha256": "835dec6e4429277fb4637e33514e315d3c1a4a6a19e739864ed3844012773f08"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "4c3ebda9bf9b73eb05419aa2fb7a421ad36f8433b40fb04696d3f62fced2f925",
+            "baseline_max_drawdown": -47.64045,
+            "baseline_profit": -28.452987,
+            "early_rejected": true,
+            "baseline_result_sha256": "41da8be97e11469ec0fa936794bf92b66fea1fcf9cb9fc39e4d27b480cc912e3",
+            "early_result_sha256": "5d0bab9d8e32c403496e3dc0dcedd3205b12b99aec0f41818386e7efcee7abe0"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "c7519a3b41e45b7991d6582022dcc2d62dc94f8d7778f4ed3c81b73ef1c749b6",
+            "baseline_max_drawdown": -34.350297,
+            "baseline_profit": -21.64895,
+            "early_rejected": false,
+            "baseline_result_sha256": "58549c91a2d883b263c153678b5deaca5f5c90124bd3d27648c161ff7511977d",
+            "early_result_sha256": "58549c91a2d883b263c153678b5deaca5f5c90124bd3d27648c161ff7511977d"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "2aacbbf88e06f215db3914f300c4252f90e694969eab69f7b47f60ec1ee2a00a",
+            "baseline_max_drawdown": -57.733525,
+            "baseline_profit": -41.09448,
+            "early_rejected": true,
+            "baseline_result_sha256": "2708bc9a320afeafb8d2b3c717860368290db993c84352499a8d97bccec9a452",
+            "early_result_sha256": "a450006d62baa1193ed622a79778b18586afc1c9eb3c2f6c5e4f4a68e3be2b5b"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "b9439bda1ddfd18350a57b25ea0a1aea6c0aa388ff09dfa7fbceeb30bc226e30",
+            "baseline_max_drawdown": -40.017971,
+            "baseline_profit": -29.793345,
+            "early_rejected": false,
+            "baseline_result_sha256": "45ef051f56c70c7b29e294a2ec4c08ad705c96342d4326f3c3882e6a589e7416",
+            "early_result_sha256": "45ef051f56c70c7b29e294a2ec4c08ad705c96342d4326f3c3882e6a589e7416"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f3037c1953241b5df87256dc326f08b7a7ba101540bf5135c54f42a01187055f",
+            "baseline_max_drawdown": -46.788957,
+            "baseline_profit": -46.275551,
+            "early_rejected": true,
+            "baseline_result_sha256": "cbb7b19e1388c2c339c304982a9ae96026d4e40181d32b508cf152c262506ee9",
+            "early_result_sha256": "25514dfa15bfd09905bd679219fb45c22a43d077c9923b3abacf13c4e8748271"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "8e28e151a2a238726f488154304df2adf41b09525e1757beedf059fe7aabc1fb",
+            "baseline_max_drawdown": -28.114999,
+            "baseline_profit": -18.467908,
+            "early_rejected": false,
+            "baseline_result_sha256": "bfc75265a32b00e5cfc9bc50773d29600598282db6a092519127778b15ce0f64",
+            "early_result_sha256": "bfc75265a32b00e5cfc9bc50773d29600598282db6a092519127778b15ce0f64"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "8c17402e1ae46724bd220da90ff0d18b705ba082c51f2ae4a5d66d57bc71410a",
+            "baseline_max_drawdown": -22.760245,
+            "baseline_profit": -22.760245,
+            "early_rejected": false,
+            "baseline_result_sha256": "a5c93387ec05407b2edd804a68fed88a777e0bfb89a57c3331b135375db9bfca",
+            "early_result_sha256": "a5c93387ec05407b2edd804a68fed88a777e0bfb89a57c3331b135375db9bfca"
+          },
+          {
+            "candidate": "c000001-000009",
+            "signature": "7f271544699dd3743ed478145b26893252ff899662b2c77fac04db6f72ea1dc0",
+            "baseline_max_drawdown": -33.157474,
+            "baseline_profit": -31.014989,
+            "early_rejected": false,
+            "baseline_result_sha256": "4b198471f67a128eb67aaf8bfb4e4ad99b2adefeb3833d0a36d659d864267ee2",
+            "early_result_sha256": "4b198471f67a128eb67aaf8bfb4e4ad99b2adefeb3833d0a36d659d864267ee2"
+          },
+          {
+            "candidate": "c000001-000010",
+            "signature": "43e8c3355835735f26565149d2c4ace035410e799680ba57ee9f11d5035a2aac",
+            "baseline_max_drawdown": -87.585673,
+            "baseline_profit": -83.856222,
+            "early_rejected": true,
+            "baseline_result_sha256": "4e58003505da2ff6392c5f9ea603f8bc774ad5f7d04e89bcb095b7cb9aa5bdfe",
+            "early_result_sha256": "3dbc09141574f331a18a7cef2a7d21b56b41f151fe8caf496f9298a903b2c2bc"
+          },
+          {
+            "candidate": "c000001-000011",
+            "signature": "8a882b6a83d8dd6c9979090a349f1a82359f527a81388fd341eb6c4b23b05a88",
+            "baseline_max_drawdown": -23.107847,
+            "baseline_profit": -19.232149,
+            "early_rejected": false,
+            "baseline_result_sha256": "8f41aadb8b705d21990343886c19d5959e9ee65d832ba03ee2742412920604f2",
+            "early_result_sha256": "8f41aadb8b705d21990343886c19d5959e9ee65d832ba03ee2742412920604f2"
+          },
+          {
+            "candidate": "c000001-000012",
+            "signature": "d5a27a2e9f2d790ed1144baee13b10c6af106515846c4736b80267bf24fe5430",
+            "baseline_max_drawdown": -24.869299,
+            "baseline_profit": -23.037385,
+            "early_rejected": false,
+            "baseline_result_sha256": "6480055217eb1bc32a01fa4ed06eb7d8efb2c0f5f47be7eaab5f1c00a6224011",
+            "early_result_sha256": "6480055217eb1bc32a01fa4ed06eb7d8efb2c0f5f47be7eaab5f1c00a6224011"
+          },
+          {
+            "candidate": "c000001-000013",
+            "signature": "88b7c6f824a756e3b8eca506d711c2b039343227d3bb23781049b5ccc22e1473",
+            "baseline_max_drawdown": -30.013794,
+            "baseline_profit": -26.496028,
+            "early_rejected": false,
+            "baseline_result_sha256": "e038590ccccc860ff175a4ef0bd67bf2540bdbbbf980e45c9163958863e8aa1a",
+            "early_result_sha256": "e038590ccccc860ff175a4ef0bd67bf2540bdbbbf980e45c9163958863e8aa1a"
+          },
+          {
+            "candidate": "c000001-000014",
+            "signature": "2fe9ab1f02cc56c41de4c780adaa6c0d9ba86353ea2e6b95b8ade89d0d4898b6",
+            "baseline_max_drawdown": -72.961349,
+            "baseline_profit": -61.070917,
+            "early_rejected": true,
+            "baseline_result_sha256": "354be193b025d8c3f41e5a8e0f1bb9bb1350586155b75ccf27d615dbbaac9ef6",
+            "early_result_sha256": "c0a248f89fecd27e517ae391e85790a26971a124253203bd9d07232cc22646bb"
+          },
+          {
+            "candidate": "c000001-000015",
+            "signature": "4270778e921fcfa993ceb441e82d7502f2b2c836e21963625232359e15788163",
+            "baseline_max_drawdown": -50.536781,
+            "baseline_profit": -4.689575,
+            "early_rejected": true,
+            "baseline_result_sha256": "9d0f24ae37ebc9c87851498fc66b3936035f18f87549fd5e55f70ca85086e274",
+            "early_result_sha256": "7d926fa1f9b84e2b069b82ea2b246602360f2a9ae2db19e3ff9cc26bb07f3092"
+          },
+          {
+            "candidate": "c000001-000016",
+            "signature": "cb74c0dc692fdc25d055817970fe4e5c48eb139434829b12e77be55686f3ad7d",
+            "baseline_max_drawdown": -46.003869,
+            "baseline_profit": 3.404899,
+            "early_rejected": true,
+            "baseline_result_sha256": "db7b3a85d3e2024bbb7ea51b8452f66b752d685adf337d9dd753060b19d36850",
+            "early_result_sha256": "971dc109298f68085ac30e6785a188b53af9a6af95b5ca9bb3ccd8c52f3d5ae8"
+          },
+          {
+            "candidate": "c000001-000017",
+            "signature": "144ed99cb73a0c54c525a17eb316cfb4389c5551588a291a24cafb263a0858bd",
+            "baseline_max_drawdown": -20.002905,
+            "baseline_profit": -17.805363,
+            "early_rejected": false,
+            "baseline_result_sha256": "d025022ce6d43d2bfa071dff7d25d6eee5cfccb9fdd464fe864b2995562f14c6",
+            "early_result_sha256": "d025022ce6d43d2bfa071dff7d25d6eee5cfccb9fdd464fe864b2995562f14c6"
+          },
+          {
+            "candidate": "c000001-000018",
+            "signature": "0b0f9e2b0c99c4a888b8a668b110ce6fdf7a7e92f8e90c596cb6b4ad40d1a757",
+            "baseline_max_drawdown": -34.041499,
+            "baseline_profit": -26.705364,
+            "early_rejected": false,
+            "baseline_result_sha256": "96be918c64f0744b94c852f898f126e0f7c6adadcd7216c40de564e182c4c66d",
+            "early_result_sha256": "96be918c64f0744b94c852f898f126e0f7c6adadcd7216c40de564e182c4c66d"
+          },
+          {
+            "candidate": "c000001-000019",
+            "signature": "fb6bf0980dc77cd4c6a092e0814b203110817910af9e62387f8283b0b8105c57",
+            "baseline_max_drawdown": -31.115647,
+            "baseline_profit": -17.0275,
+            "early_rejected": false,
+            "baseline_result_sha256": "95c1317b0055a919a2d3a28d54cae60aa3dacb95b93b7c5ea550865fcac9bfae",
+            "early_result_sha256": "95c1317b0055a919a2d3a28d54cae60aa3dacb95b93b7c5ea550865fcac9bfae"
+          },
+          {
+            "candidate": "c000001-000020",
+            "signature": "cb639e0d27b0b8ac20b18584684c6f592655d329aa6ac828d6b8127beef0c8c2",
+            "baseline_max_drawdown": -65.879688,
+            "baseline_profit": -55.69214,
+            "early_rejected": true,
+            "baseline_result_sha256": "61f8baacaacba3bd7eb35109d7f6446ddb6d2434a9901db50b6efa2567b362e8",
+            "early_result_sha256": "62a1a1209db7d30e364f54d958006f12a412cc0d975ee3592083cc25e52aa14d"
+          },
+          {
+            "candidate": "c000001-000021",
+            "signature": "a554dfad72b64f22f437d1bce3c00a995feea66b1c54cde19c6123893c39de7d",
+            "baseline_max_drawdown": -48.336544,
+            "baseline_profit": -25.668383,
+            "early_rejected": true,
+            "baseline_result_sha256": "1e7be429190f41256b8766b6988c2a1e6b58555fc3666f3cc97e23366c29911f",
+            "early_result_sha256": "815bed08db4c8e80b31fbae798f52d60384ce7bcf7abf76b4c0fecb8a2991990"
+          },
+          {
+            "candidate": "c000001-000022",
+            "signature": "88bc9d6da831ed9daff4d37b1f63825b8473654b5fb9e878202192ebaf603479",
+            "baseline_max_drawdown": -23.944227,
+            "baseline_profit": -18.314339,
+            "early_rejected": false,
+            "baseline_result_sha256": "7bfc0b6938598b160c453b2196c8e9bf507e604e867a3ccfad0911dda6fd3f61",
+            "early_result_sha256": "7bfc0b6938598b160c453b2196c8e9bf507e604e867a3ccfad0911dda6fd3f61"
+          },
+          {
+            "candidate": "c000001-000023",
+            "signature": "8effccf91a9ac8ec75237077d213d1c0cdef6c6af58a631544a451342bdc718e",
+            "baseline_max_drawdown": -65.998906,
+            "baseline_profit": -62.671188,
+            "early_rejected": true,
+            "baseline_result_sha256": "93f42c2715dd4f9ed5ede40733bf9337f63c047e05804129a182bfabcb0a9147",
+            "early_result_sha256": "c18ee10956526c4888a5dbf8f4323a0fd4ebefa7c756a7d8f8afbd9e37368d11"
+          },
+          {
+            "candidate": "c000001-000024",
+            "signature": "9a121b6876921520eabf0e266fc9603993ac54616741ac050615e25a3b9c636a",
+            "baseline_max_drawdown": -89.026217,
+            "baseline_profit": -88.62171,
+            "early_rejected": true,
+            "baseline_result_sha256": "083f0ea2558390f48fe5953f92d15bf02ce428ceed1065e5bca8acfbfa5e22f3",
+            "early_result_sha256": "2cf3ecf0efbbbee0552ee016031245adb3e2b451cff422c6107228df78c01109"
+          },
+          {
+            "candidate": "c000001-000025",
+            "signature": "b33c9cef9b84a5a5758b706391edf48539e112113c3a24d0eb77d4f6fa82df3a",
+            "baseline_max_drawdown": -27.309409,
+            "baseline_profit": -22.261973,
+            "early_rejected": false,
+            "baseline_result_sha256": "a79e91fdb30353057e9d67a90bc9ca8418285160732c7940b872e1e15ef9e4fc",
+            "early_result_sha256": "a79e91fdb30353057e9d67a90bc9ca8418285160732c7940b872e1e15ef9e4fc"
+          },
+          {
+            "candidate": "c000001-000026",
+            "signature": "a567aea2824b9c7d86d4d9cd2e7fe204ad7642847538d18956bc3d0e514ee77e",
+            "baseline_max_drawdown": -37.594851,
+            "baseline_profit": -33.118931,
+            "early_rejected": false,
+            "baseline_result_sha256": "6e2a736cdaf6d68f9fc1fda5ab794952363b63321b2522b44a23b64f804a642b",
+            "early_result_sha256": "6e2a736cdaf6d68f9fc1fda5ab794952363b63321b2522b44a23b64f804a642b"
+          },
+          {
+            "candidate": "c000001-000027",
+            "signature": "0a7e1da1d057dc8d715517c4bc1346727ad5d076e54a4191fe6dc8afcf624285",
+            "baseline_max_drawdown": -70.421744,
+            "baseline_profit": -67.605246,
+            "early_rejected": true,
+            "baseline_result_sha256": "593e09b780bbd32957e4b48cd3b3dcc305e485a4cef5aa59985e2c59ce6cbfa6",
+            "early_result_sha256": "711b028d2e7184b9821a19297fc31545089123417f49800a9b93a80a18603aee"
+          },
+          {
+            "candidate": "c000001-000028",
+            "signature": "0df07f4771cfd6175aef0918db8b467b26b82338bfbac48b3d216779a89cac0b",
+            "baseline_max_drawdown": -33.587397,
+            "baseline_profit": 33.841937,
+            "early_rejected": false,
+            "baseline_result_sha256": "8cf1a6c8cd9efa6c29d6c2518b7e71b2b9f3880747ebceea7d53bb6757ec77e6",
+            "early_result_sha256": "8cf1a6c8cd9efa6c29d6c2518b7e71b2b9f3880747ebceea7d53bb6757ec77e6"
+          },
+          {
+            "candidate": "c000001-000029",
+            "signature": "9ee5878fce54bc5a63ec5cdc4d4a8abe1c2c29426dd650d8f44a507baf663ef0",
+            "baseline_max_drawdown": -70.520013,
+            "baseline_profit": -65.510767,
+            "early_rejected": true,
+            "baseline_result_sha256": "c5f8a070a683d632b62cabb1214252e0b89e365e5d2258d6b8ac2303051e94d6",
+            "early_result_sha256": "c4693e28f1199c1c6ca7ceccb1d52c4ff9b195e9570e325b510c03f92c413919"
+          },
+          {
+            "candidate": "c000001-000030",
+            "signature": "a1bf1636bba16ac4df36b1912b650319f1bb0ff8ba1bddf446f518059c303024",
+            "baseline_max_drawdown": -69.006942,
+            "baseline_profit": -63.55413,
+            "early_rejected": true,
+            "baseline_result_sha256": "3796ae1868c8c547ced6134aafdfc9d01a109d0e3f7fd11aa4aad42c5a0f167a",
+            "early_result_sha256": "9abc0abbe7dc911cd6bea1b65869873b3f2075260f2a93d6f89377dab1b8abd1"
+          },
+          {
+            "candidate": "c000001-000031",
+            "signature": "970423bc8469cf126cc7cb48e08bfa1b5058c27574ea04da2d8ee24023614e6c",
+            "baseline_max_drawdown": 0.0,
+            "baseline_profit": 0.0,
+            "early_rejected": false,
+            "baseline_result_sha256": "0fa7dbaa4b2547bb3fbb9faa7f4cf1b12e7743b42cca4dfab5ac6a8f8030bd1e",
+            "early_result_sha256": "0fa7dbaa4b2547bb3fbb9faa7f4cf1b12e7743b42cca4dfab5ac6a8f8030bd1e"
+          },
+          {
+            "candidate": "c000001-000032",
+            "signature": "4436da2f2aa99b6b0ef5146d9af4aff75485595b756482a676522c92b0f42880",
+            "baseline_max_drawdown": -50.271001,
+            "baseline_profit": -16.679846,
+            "early_rejected": true,
+            "baseline_result_sha256": "c3f3f1cf2050de40a62ab9132d69a0f79778a9075ff3ca6a6359d9554fb7c791",
+            "early_result_sha256": "172146eb9973ac4637a45db63843c5cb6e56e45346bb1ba6671476fb05f7bda9"
+          }
+        ]
+      },
+      "after": {
+        "strategy": "ma",
+        "profile_pool": "outputs\\p6b_verified\\ma\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2025-12-01",
+        "end": "2026-09-01",
+        "evaluations": 32,
+        "fixed_optimizer_warmup": 260,
+        "cold_initialization_seconds": 1.661569399992004,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 12.361588299740106,
+            "mean_seconds": 0.3862996343668783,
+            "p50": 0.3573855999857187,
+            "p90": 0.5596972999628633,
+            "p99": 0.7060342999175191,
+            "runner_seconds": 8.58379659987986
+          },
+          "early": {
+            "worker_seconds": 13.989703600527719,
+            "mean_seconds": 0.4371782375164912,
+            "p50": 0.3040819000452757,
+            "p90": 0.6758342999964952,
+            "p99": 1.042822000104934,
+            "runner_seconds": 6.541421600384638
+          }
+        },
+        "measurement_wall_seconds": 31.424614199902862,
+        "early_terminated": 15,
+        "termination_rate": 0.46875,
+        "terminated_processed_fraction": 0.5585284874290348,
+        "candles_skipped": 174187,
+        "worker_seconds_saved": -1.6281153007876128,
+        "worker_seconds_saved_per_1000": -50.8786031496129,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 253968384,
+          "vms": 736083968,
+          "num_page_faults": 180319,
+          "peak_wset": 254017536,
+          "wset": 253968384,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265840,
+          "peak_nonpaged_pool": 48816,
+          "nonpaged_pool": 48816,
+          "pagefile": 736083968,
+          "peak_pagefile": 736346112,
+          "private": 736083968
+        },
+        "available_candles": 841728,
+        "processed_candles": 667541,
+        "all_processed_fraction": 0.7930602284823601,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "eb424c1d263b2cf95a5ff82a61418c620690fb451007e35362feafe3b15fac82",
+            "baseline_max_drawdown": -44.952743,
+            "baseline_profit": -30.356442,
+            "early_rejected": false,
+            "baseline_result_sha256": "835dec6e4429277fb4637e33514e315d3c1a4a6a19e739864ed3844012773f08",
+            "early_result_sha256": "835dec6e4429277fb4637e33514e315d3c1a4a6a19e739864ed3844012773f08"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "4c3ebda9bf9b73eb05419aa2fb7a421ad36f8433b40fb04696d3f62fced2f925",
+            "baseline_max_drawdown": -47.64045,
+            "baseline_profit": -28.452987,
+            "early_rejected": true,
+            "baseline_result_sha256": "41da8be97e11469ec0fa936794bf92b66fea1fcf9cb9fc39e4d27b480cc912e3",
+            "early_result_sha256": "5d0bab9d8e32c403496e3dc0dcedd3205b12b99aec0f41818386e7efcee7abe0"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "c7519a3b41e45b7991d6582022dcc2d62dc94f8d7778f4ed3c81b73ef1c749b6",
+            "baseline_max_drawdown": -34.350297,
+            "baseline_profit": -21.64895,
+            "early_rejected": false,
+            "baseline_result_sha256": "58549c91a2d883b263c153678b5deaca5f5c90124bd3d27648c161ff7511977d",
+            "early_result_sha256": "58549c91a2d883b263c153678b5deaca5f5c90124bd3d27648c161ff7511977d"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "2aacbbf88e06f215db3914f300c4252f90e694969eab69f7b47f60ec1ee2a00a",
+            "baseline_max_drawdown": -57.733525,
+            "baseline_profit": -41.09448,
+            "early_rejected": true,
+            "baseline_result_sha256": "2708bc9a320afeafb8d2b3c717860368290db993c84352499a8d97bccec9a452",
+            "early_result_sha256": "a450006d62baa1193ed622a79778b18586afc1c9eb3c2f6c5e4f4a68e3be2b5b"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "b9439bda1ddfd18350a57b25ea0a1aea6c0aa388ff09dfa7fbceeb30bc226e30",
+            "baseline_max_drawdown": -40.017971,
+            "baseline_profit": -29.793345,
+            "early_rejected": false,
+            "baseline_result_sha256": "45ef051f56c70c7b29e294a2ec4c08ad705c96342d4326f3c3882e6a589e7416",
+            "early_result_sha256": "45ef051f56c70c7b29e294a2ec4c08ad705c96342d4326f3c3882e6a589e7416"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f3037c1953241b5df87256dc326f08b7a7ba101540bf5135c54f42a01187055f",
+            "baseline_max_drawdown": -46.788957,
+            "baseline_profit": -46.275551,
+            "early_rejected": true,
+            "baseline_result_sha256": "cbb7b19e1388c2c339c304982a9ae96026d4e40181d32b508cf152c262506ee9",
+            "early_result_sha256": "25514dfa15bfd09905bd679219fb45c22a43d077c9923b3abacf13c4e8748271"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "8e28e151a2a238726f488154304df2adf41b09525e1757beedf059fe7aabc1fb",
+            "baseline_max_drawdown": -28.114999,
+            "baseline_profit": -18.467908,
+            "early_rejected": false,
+            "baseline_result_sha256": "bfc75265a32b00e5cfc9bc50773d29600598282db6a092519127778b15ce0f64",
+            "early_result_sha256": "bfc75265a32b00e5cfc9bc50773d29600598282db6a092519127778b15ce0f64"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "8c17402e1ae46724bd220da90ff0d18b705ba082c51f2ae4a5d66d57bc71410a",
+            "baseline_max_drawdown": -22.760245,
+            "baseline_profit": -22.760245,
+            "early_rejected": false,
+            "baseline_result_sha256": "a5c93387ec05407b2edd804a68fed88a777e0bfb89a57c3331b135375db9bfca",
+            "early_result_sha256": "a5c93387ec05407b2edd804a68fed88a777e0bfb89a57c3331b135375db9bfca"
+          },
+          {
+            "candidate": "c000001-000009",
+            "signature": "7f271544699dd3743ed478145b26893252ff899662b2c77fac04db6f72ea1dc0",
+            "baseline_max_drawdown": -33.157474,
+            "baseline_profit": -31.014989,
+            "early_rejected": false,
+            "baseline_result_sha256": "4b198471f67a128eb67aaf8bfb4e4ad99b2adefeb3833d0a36d659d864267ee2",
+            "early_result_sha256": "4b198471f67a128eb67aaf8bfb4e4ad99b2adefeb3833d0a36d659d864267ee2"
+          },
+          {
+            "candidate": "c000001-000010",
+            "signature": "43e8c3355835735f26565149d2c4ace035410e799680ba57ee9f11d5035a2aac",
+            "baseline_max_drawdown": -87.585673,
+            "baseline_profit": -83.856222,
+            "early_rejected": true,
+            "baseline_result_sha256": "4e58003505da2ff6392c5f9ea603f8bc774ad5f7d04e89bcb095b7cb9aa5bdfe",
+            "early_result_sha256": "3dbc09141574f331a18a7cef2a7d21b56b41f151fe8caf496f9298a903b2c2bc"
+          },
+          {
+            "candidate": "c000001-000011",
+            "signature": "8a882b6a83d8dd6c9979090a349f1a82359f527a81388fd341eb6c4b23b05a88",
+            "baseline_max_drawdown": -23.107847,
+            "baseline_profit": -19.232149,
+            "early_rejected": false,
+            "baseline_result_sha256": "8f41aadb8b705d21990343886c19d5959e9ee65d832ba03ee2742412920604f2",
+            "early_result_sha256": "8f41aadb8b705d21990343886c19d5959e9ee65d832ba03ee2742412920604f2"
+          },
+          {
+            "candidate": "c000001-000012",
+            "signature": "d5a27a2e9f2d790ed1144baee13b10c6af106515846c4736b80267bf24fe5430",
+            "baseline_max_drawdown": -24.869299,
+            "baseline_profit": -23.037385,
+            "early_rejected": false,
+            "baseline_result_sha256": "6480055217eb1bc32a01fa4ed06eb7d8efb2c0f5f47be7eaab5f1c00a6224011",
+            "early_result_sha256": "6480055217eb1bc32a01fa4ed06eb7d8efb2c0f5f47be7eaab5f1c00a6224011"
+          },
+          {
+            "candidate": "c000001-000013",
+            "signature": "88b7c6f824a756e3b8eca506d711c2b039343227d3bb23781049b5ccc22e1473",
+            "baseline_max_drawdown": -30.013794,
+            "baseline_profit": -26.496028,
+            "early_rejected": false,
+            "baseline_result_sha256": "e038590ccccc860ff175a4ef0bd67bf2540bdbbbf980e45c9163958863e8aa1a",
+            "early_result_sha256": "e038590ccccc860ff175a4ef0bd67bf2540bdbbbf980e45c9163958863e8aa1a"
+          },
+          {
+            "candidate": "c000001-000014",
+            "signature": "2fe9ab1f02cc56c41de4c780adaa6c0d9ba86353ea2e6b95b8ade89d0d4898b6",
+            "baseline_max_drawdown": -72.961349,
+            "baseline_profit": -61.070917,
+            "early_rejected": true,
+            "baseline_result_sha256": "354be193b025d8c3f41e5a8e0f1bb9bb1350586155b75ccf27d615dbbaac9ef6",
+            "early_result_sha256": "c0a248f89fecd27e517ae391e85790a26971a124253203bd9d07232cc22646bb"
+          },
+          {
+            "candidate": "c000001-000015",
+            "signature": "4270778e921fcfa993ceb441e82d7502f2b2c836e21963625232359e15788163",
+            "baseline_max_drawdown": -50.536781,
+            "baseline_profit": -4.689575,
+            "early_rejected": true,
+            "baseline_result_sha256": "9d0f24ae37ebc9c87851498fc66b3936035f18f87549fd5e55f70ca85086e274",
+            "early_result_sha256": "7d926fa1f9b84e2b069b82ea2b246602360f2a9ae2db19e3ff9cc26bb07f3092"
+          },
+          {
+            "candidate": "c000001-000016",
+            "signature": "cb74c0dc692fdc25d055817970fe4e5c48eb139434829b12e77be55686f3ad7d",
+            "baseline_max_drawdown": -46.003869,
+            "baseline_profit": 3.404899,
+            "early_rejected": true,
+            "baseline_result_sha256": "db7b3a85d3e2024bbb7ea51b8452f66b752d685adf337d9dd753060b19d36850",
+            "early_result_sha256": "971dc109298f68085ac30e6785a188b53af9a6af95b5ca9bb3ccd8c52f3d5ae8"
+          },
+          {
+            "candidate": "c000001-000017",
+            "signature": "144ed99cb73a0c54c525a17eb316cfb4389c5551588a291a24cafb263a0858bd",
+            "baseline_max_drawdown": -20.002905,
+            "baseline_profit": -17.805363,
+            "early_rejected": false,
+            "baseline_result_sha256": "d025022ce6d43d2bfa071dff7d25d6eee5cfccb9fdd464fe864b2995562f14c6",
+            "early_result_sha256": "d025022ce6d43d2bfa071dff7d25d6eee5cfccb9fdd464fe864b2995562f14c6"
+          },
+          {
+            "candidate": "c000001-000018",
+            "signature": "0b0f9e2b0c99c4a888b8a668b110ce6fdf7a7e92f8e90c596cb6b4ad40d1a757",
+            "baseline_max_drawdown": -34.041499,
+            "baseline_profit": -26.705364,
+            "early_rejected": false,
+            "baseline_result_sha256": "96be918c64f0744b94c852f898f126e0f7c6adadcd7216c40de564e182c4c66d",
+            "early_result_sha256": "96be918c64f0744b94c852f898f126e0f7c6adadcd7216c40de564e182c4c66d"
+          },
+          {
+            "candidate": "c000001-000019",
+            "signature": "fb6bf0980dc77cd4c6a092e0814b203110817910af9e62387f8283b0b8105c57",
+            "baseline_max_drawdown": -31.115647,
+            "baseline_profit": -17.0275,
+            "early_rejected": false,
+            "baseline_result_sha256": "95c1317b0055a919a2d3a28d54cae60aa3dacb95b93b7c5ea550865fcac9bfae",
+            "early_result_sha256": "95c1317b0055a919a2d3a28d54cae60aa3dacb95b93b7c5ea550865fcac9bfae"
+          },
+          {
+            "candidate": "c000001-000020",
+            "signature": "cb639e0d27b0b8ac20b18584684c6f592655d329aa6ac828d6b8127beef0c8c2",
+            "baseline_max_drawdown": -65.879688,
+            "baseline_profit": -55.69214,
+            "early_rejected": true,
+            "baseline_result_sha256": "61f8baacaacba3bd7eb35109d7f6446ddb6d2434a9901db50b6efa2567b362e8",
+            "early_result_sha256": "62a1a1209db7d30e364f54d958006f12a412cc0d975ee3592083cc25e52aa14d"
+          },
+          {
+            "candidate": "c000001-000021",
+            "signature": "a554dfad72b64f22f437d1bce3c00a995feea66b1c54cde19c6123893c39de7d",
+            "baseline_max_drawdown": -48.336544,
+            "baseline_profit": -25.668383,
+            "early_rejected": true,
+            "baseline_result_sha256": "1e7be429190f41256b8766b6988c2a1e6b58555fc3666f3cc97e23366c29911f",
+            "early_result_sha256": "815bed08db4c8e80b31fbae798f52d60384ce7bcf7abf76b4c0fecb8a2991990"
+          },
+          {
+            "candidate": "c000001-000022",
+            "signature": "88bc9d6da831ed9daff4d37b1f63825b8473654b5fb9e878202192ebaf603479",
+            "baseline_max_drawdown": -23.944227,
+            "baseline_profit": -18.314339,
+            "early_rejected": false,
+            "baseline_result_sha256": "7bfc0b6938598b160c453b2196c8e9bf507e604e867a3ccfad0911dda6fd3f61",
+            "early_result_sha256": "7bfc0b6938598b160c453b2196c8e9bf507e604e867a3ccfad0911dda6fd3f61"
+          },
+          {
+            "candidate": "c000001-000023",
+            "signature": "8effccf91a9ac8ec75237077d213d1c0cdef6c6af58a631544a451342bdc718e",
+            "baseline_max_drawdown": -65.998906,
+            "baseline_profit": -62.671188,
+            "early_rejected": true,
+            "baseline_result_sha256": "93f42c2715dd4f9ed5ede40733bf9337f63c047e05804129a182bfabcb0a9147",
+            "early_result_sha256": "c18ee10956526c4888a5dbf8f4323a0fd4ebefa7c756a7d8f8afbd9e37368d11"
+          },
+          {
+            "candidate": "c000001-000024",
+            "signature": "9a121b6876921520eabf0e266fc9603993ac54616741ac050615e25a3b9c636a",
+            "baseline_max_drawdown": -89.026217,
+            "baseline_profit": -88.62171,
+            "early_rejected": true,
+            "baseline_result_sha256": "083f0ea2558390f48fe5953f92d15bf02ce428ceed1065e5bca8acfbfa5e22f3",
+            "early_result_sha256": "2cf3ecf0efbbbee0552ee016031245adb3e2b451cff422c6107228df78c01109"
+          },
+          {
+            "candidate": "c000001-000025",
+            "signature": "b33c9cef9b84a5a5758b706391edf48539e112113c3a24d0eb77d4f6fa82df3a",
+            "baseline_max_drawdown": -27.309409,
+            "baseline_profit": -22.261973,
+            "early_rejected": false,
+            "baseline_result_sha256": "a79e91fdb30353057e9d67a90bc9ca8418285160732c7940b872e1e15ef9e4fc",
+            "early_result_sha256": "a79e91fdb30353057e9d67a90bc9ca8418285160732c7940b872e1e15ef9e4fc"
+          },
+          {
+            "candidate": "c000001-000026",
+            "signature": "a567aea2824b9c7d86d4d9cd2e7fe204ad7642847538d18956bc3d0e514ee77e",
+            "baseline_max_drawdown": -37.594851,
+            "baseline_profit": -33.118931,
+            "early_rejected": false,
+            "baseline_result_sha256": "6e2a736cdaf6d68f9fc1fda5ab794952363b63321b2522b44a23b64f804a642b",
+            "early_result_sha256": "6e2a736cdaf6d68f9fc1fda5ab794952363b63321b2522b44a23b64f804a642b"
+          },
+          {
+            "candidate": "c000001-000027",
+            "signature": "0a7e1da1d057dc8d715517c4bc1346727ad5d076e54a4191fe6dc8afcf624285",
+            "baseline_max_drawdown": -70.421744,
+            "baseline_profit": -67.605246,
+            "early_rejected": true,
+            "baseline_result_sha256": "593e09b780bbd32957e4b48cd3b3dcc305e485a4cef5aa59985e2c59ce6cbfa6",
+            "early_result_sha256": "711b028d2e7184b9821a19297fc31545089123417f49800a9b93a80a18603aee"
+          },
+          {
+            "candidate": "c000001-000028",
+            "signature": "0df07f4771cfd6175aef0918db8b467b26b82338bfbac48b3d216779a89cac0b",
+            "baseline_max_drawdown": -33.587397,
+            "baseline_profit": 33.841937,
+            "early_rejected": false,
+            "baseline_result_sha256": "8cf1a6c8cd9efa6c29d6c2518b7e71b2b9f3880747ebceea7d53bb6757ec77e6",
+            "early_result_sha256": "8cf1a6c8cd9efa6c29d6c2518b7e71b2b9f3880747ebceea7d53bb6757ec77e6"
+          },
+          {
+            "candidate": "c000001-000029",
+            "signature": "9ee5878fce54bc5a63ec5cdc4d4a8abe1c2c29426dd650d8f44a507baf663ef0",
+            "baseline_max_drawdown": -70.520013,
+            "baseline_profit": -65.510767,
+            "early_rejected": true,
+            "baseline_result_sha256": "c5f8a070a683d632b62cabb1214252e0b89e365e5d2258d6b8ac2303051e94d6",
+            "early_result_sha256": "c4693e28f1199c1c6ca7ceccb1d52c4ff9b195e9570e325b510c03f92c413919"
+          },
+          {
+            "candidate": "c000001-000030",
+            "signature": "a1bf1636bba16ac4df36b1912b650319f1bb0ff8ba1bddf446f518059c303024",
+            "baseline_max_drawdown": -69.006942,
+            "baseline_profit": -63.55413,
+            "early_rejected": true,
+            "baseline_result_sha256": "3796ae1868c8c547ced6134aafdfc9d01a109d0e3f7fd11aa4aad42c5a0f167a",
+            "early_result_sha256": "9abc0abbe7dc911cd6bea1b65869873b3f2075260f2a93d6f89377dab1b8abd1"
+          },
+          {
+            "candidate": "c000001-000031",
+            "signature": "970423bc8469cf126cc7cb48e08bfa1b5058c27574ea04da2d8ee24023614e6c",
+            "baseline_max_drawdown": 0.0,
+            "baseline_profit": 0.0,
+            "early_rejected": false,
+            "baseline_result_sha256": "0fa7dbaa4b2547bb3fbb9faa7f4cf1b12e7743b42cca4dfab5ac6a8f8030bd1e",
+            "early_result_sha256": "0fa7dbaa4b2547bb3fbb9faa7f4cf1b12e7743b42cca4dfab5ac6a8f8030bd1e"
+          },
+          {
+            "candidate": "c000001-000032",
+            "signature": "4436da2f2aa99b6b0ef5146d9af4aff75485595b756482a676522c92b0f42880",
+            "baseline_max_drawdown": -50.271001,
+            "baseline_profit": -16.679846,
+            "early_rejected": true,
+            "baseline_result_sha256": "c3f3f1cf2050de40a62ab9132d69a0f79778a9075ff3ca6a6359d9554fb7c791",
+            "early_result_sha256": "172146eb9973ac4637a45db63843c5cb6e56e45346bb1ba6671476fb05f7bda9"
+          }
+        ]
+      },
+      "profile": "full",
+      "pool_sha256": "ef5cd30c618c71b35a5403538966507f6ac2a70749af253bbb74324e40672a9d",
+      "before_after_result_hash_parity": true,
+      "observed_runtime_optimization_reduction": 0.08755908414962288,
+      "performance_attribution": "MA scalar conversion isolated at 34.09%; end-to-end observed only; Pulse difference is noise"
+    },
+    "pulse": {
+      "before": {
+        "strategy": "pulse",
+        "profile_pool": "outputs\\p6b_verified\\pulse\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2025-12-01",
+        "end": "2026-09-01",
+        "evaluations": 32,
+        "fixed_optimizer_warmup": 81,
+        "cold_initialization_seconds": 0.6511569998692721,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 6.349944000365213,
+            "mean_seconds": 0.1984357500114129,
+            "p50": 0.19115699990652502,
+            "p90": 0.2410567000042647,
+            "p99": 0.2740249000489712,
+            "runner_seconds": 5.9741267000790685
+          },
+          "early": {
+            "worker_seconds": 6.5153492006938905,
+            "mean_seconds": 0.20360466252168408,
+            "p50": 0.1929731999989599,
+            "p90": 0.2336527002044022,
+            "p99": 0.282791200093925,
+            "runner_seconds": 6.11481500021182
+          }
+        },
+        "measurement_wall_seconds": 13.052720200037584,
+        "early_terminated": 0,
+        "termination_rate": 0.0,
+        "terminated_processed_fraction": null,
+        "candles_skipped": 0,
+        "worker_seconds_saved": -0.1654052003286779,
+        "worker_seconds_saved_per_1000": -5.168912510271184,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 275865600,
+          "vms": 756117504,
+          "num_page_faults": 217496,
+          "peak_wset": 289288192,
+          "wset": 275865600,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265936,
+          "peak_nonpaged_pool": 51672,
+          "nonpaged_pool": 50040,
+          "pagefile": 756117504,
+          "peak_pagefile": 782397440,
+          "private": 756117504
+        },
+        "available_candles": 841728,
+        "processed_candles": 841728,
+        "all_processed_fraction": 1.0,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "dc370a1b1b83f465324b3840821d0f527b231e84fdad8b23daca1ada02341898",
+            "baseline_max_drawdown": -20.539454,
+            "baseline_profit": -19.913186,
+            "early_rejected": false,
+            "baseline_result_sha256": "7d291762743d0d2fe05e4456b0905f98abba0f0206a6d9bd55bbbdd61c39ecac",
+            "early_result_sha256": "7d291762743d0d2fe05e4456b0905f98abba0f0206a6d9bd55bbbdd61c39ecac"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "18ef1d921ae5d4f6a87b8d49984cf62c7b7577bb006403e275d2af8e5f2f4dd7",
+            "baseline_max_drawdown": -1.805388,
+            "baseline_profit": -1.53793,
+            "early_rejected": false,
+            "baseline_result_sha256": "0959ac8c338143eebb33d711fce65a938b451c67e9d84cf8c47705f0b4adf742",
+            "early_result_sha256": "0959ac8c338143eebb33d711fce65a938b451c67e9d84cf8c47705f0b4adf742"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "8e3013d3591e9bb18ba9b9b17a76d0f702200376e0ac1d8e67e80b92240f77db",
+            "baseline_max_drawdown": -0.702544,
+            "baseline_profit": -0.420114,
+            "early_rejected": false,
+            "baseline_result_sha256": "c45cc0867085c32665d9a5303538e4bcd5aabda7bdd1c17355eac53d7eafeb54",
+            "early_result_sha256": "c45cc0867085c32665d9a5303538e4bcd5aabda7bdd1c17355eac53d7eafeb54"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "9f514e24a30993486358f36f6d3a3454168fa940b2d7675dd6425a862bc8da5b",
+            "baseline_max_drawdown": -6.300913,
+            "baseline_profit": -6.1712,
+            "early_rejected": false,
+            "baseline_result_sha256": "7566f9c73bea5d9c4d5d3e5ba2def53b652ca2de0b9c6a7f5236b2fcad7a319a",
+            "early_result_sha256": "7566f9c73bea5d9c4d5d3e5ba2def53b652ca2de0b9c6a7f5236b2fcad7a319a"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "830749fae5f849b465783114eb29e892658db93d2fa20ff45809ac1afa0bda0c",
+            "baseline_max_drawdown": -1.665348,
+            "baseline_profit": -1.199004,
+            "early_rejected": false,
+            "baseline_result_sha256": "0670bee59f07de4877020198246f807d59d03b89ba58cad3a423278028babf99",
+            "early_result_sha256": "0670bee59f07de4877020198246f807d59d03b89ba58cad3a423278028babf99"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f8e6a3f3153a9e9dd0ce5434419db5050d29a5b6c61c35a5a89da9cc61e4bcb3",
+            "baseline_max_drawdown": -3.129569,
+            "baseline_profit": -2.491242,
+            "early_rejected": false,
+            "baseline_result_sha256": "ac2c3bf68a61bfb694f92bbf3bf1a354aaf2c0cbfcd18431e7988c554de53ce5",
+            "early_result_sha256": "ac2c3bf68a61bfb694f92bbf3bf1a354aaf2c0cbfcd18431e7988c554de53ce5"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "913ccb4e384eb788eea99275b27b4ce65a3a6566a2d3e7fcad9d3fc034ffcc91",
+            "baseline_max_drawdown": -2.598016,
+            "baseline_profit": -1.399304,
+            "early_rejected": false,
+            "baseline_result_sha256": "6b3f5ddf766a58b30e58ac12ff7ee98e38462dcb8e3f428e3c9e69d489b56941",
+            "early_result_sha256": "6b3f5ddf766a58b30e58ac12ff7ee98e38462dcb8e3f428e3c9e69d489b56941"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "96446827f59d9f3406884d74832e1387e475e74822d5f0c7e88b120cb348af13",
+            "baseline_max_drawdown": -1.177649,
+            "baseline_profit": 0.889326,
+            "early_rejected": false,
+            "baseline_result_sha256": "208801827f12220366f1e7744b2b679200326f9edf42793a42600fd6727e79df",
+            "early_result_sha256": "208801827f12220366f1e7744b2b679200326f9edf42793a42600fd6727e79df"
+          },
+          {
+            "candidate": "c000001-000009",
+            "signature": "90551d48b1b1a91962b17141507f555a1faee88299326c61a647e1cb30135cff",
+            "baseline_max_drawdown": -3.220751,
+            "baseline_profit": -2.042289,
+            "early_rejected": false,
+            "baseline_result_sha256": "23a53156ab67efd0f20f19643a8cd6418307bbd5df37a4878cb7be155ce706b2",
+            "early_result_sha256": "23a53156ab67efd0f20f19643a8cd6418307bbd5df37a4878cb7be155ce706b2"
+          },
+          {
+            "candidate": "c000001-000010",
+            "signature": "9524246d493bbbeb3f4cc4e117174e5436ed580661663c965f73a7b0e19bc871",
+            "baseline_max_drawdown": 0.0,
+            "baseline_profit": 0.0,
+            "early_rejected": false,
+            "baseline_result_sha256": "ce075eb8c42ebe3610198b7e9f73b42415b35984922b58acc0c0ce5083c4718f",
+            "early_result_sha256": "ce075eb8c42ebe3610198b7e9f73b42415b35984922b58acc0c0ce5083c4718f"
+          },
+          {
+            "candidate": "c000001-000011",
+            "signature": "f6e343aa0b7432c2ba9fa931ec7bc0a41ec06d69d1500f6ec6690d00cafc957c",
+            "baseline_max_drawdown": -0.541247,
+            "baseline_profit": -0.236974,
+            "early_rejected": false,
+            "baseline_result_sha256": "8c85de6657da2a3f53ad86e9bc2d88ae3251376ef489b0342f41b48e572c8a52",
+            "early_result_sha256": "8c85de6657da2a3f53ad86e9bc2d88ae3251376ef489b0342f41b48e572c8a52"
+          },
+          {
+            "candidate": "c000001-000012",
+            "signature": "fe16491dea58a595fc691a3765fd75a3c54db449358613c80d0653ddfb17a907",
+            "baseline_max_drawdown": -5.955104,
+            "baseline_profit": -4.991602,
+            "early_rejected": false,
+            "baseline_result_sha256": "c9cb0796c80ddfbd6618bf7f1a65fd11d64fd1182b00c0dbd058bc6a7de17d18",
+            "early_result_sha256": "c9cb0796c80ddfbd6618bf7f1a65fd11d64fd1182b00c0dbd058bc6a7de17d18"
+          },
+          {
+            "candidate": "c000001-000013",
+            "signature": "d517a7636fee4a25af7e19a3a718459b76d9f97c5a5f9c6cc4f505ccc8ceff92",
+            "baseline_max_drawdown": -1.233133,
+            "baseline_profit": 0.434922,
+            "early_rejected": false,
+            "baseline_result_sha256": "79c6acca675efaff13d348180bc42cd694a750db20920ee0509d19ed4287e565",
+            "early_result_sha256": "79c6acca675efaff13d348180bc42cd694a750db20920ee0509d19ed4287e565"
+          },
+          {
+            "candidate": "c000001-000014",
+            "signature": "3e15b2840163a5d7bf18f3f65e582b5243c01231671275c6fdc280557d10139a",
+            "baseline_max_drawdown": -2.644769,
+            "baseline_profit": -1.335436,
+            "early_rejected": false,
+            "baseline_result_sha256": "2184043f7b7c8fc92e02f2caccb9e00d631f19e8f7e27aec3d6fb61dba62fe03",
+            "early_result_sha256": "2184043f7b7c8fc92e02f2caccb9e00d631f19e8f7e27aec3d6fb61dba62fe03"
+          },
+          {
+            "candidate": "c000001-000015",
+            "signature": "bc271ea7ad8fc852e6ad9fe216fcad2b5b9d823819bba2471d6f70e2cb4dba91",
+            "baseline_max_drawdown": -0.251846,
+            "baseline_profit": 0.930466,
+            "early_rejected": false,
+            "baseline_result_sha256": "078f355798441deed9467ccdfe2003fb73b684daec151019ee6e33b03516bd70",
+            "early_result_sha256": "078f355798441deed9467ccdfe2003fb73b684daec151019ee6e33b03516bd70"
+          },
+          {
+            "candidate": "c000001-000016",
+            "signature": "abaf474cc00d5e82bcb705856b12c5bdb6ed0cc677b6cf129e4a1c28bdab5f9b",
+            "baseline_max_drawdown": -2.512311,
+            "baseline_profit": -1.389437,
+            "early_rejected": false,
+            "baseline_result_sha256": "43de00a30404fe312f4802c9d2fe59bb6a7b97ef6f64e29d14d8df502161f427",
+            "early_result_sha256": "43de00a30404fe312f4802c9d2fe59bb6a7b97ef6f64e29d14d8df502161f427"
+          },
+          {
+            "candidate": "c000001-000017",
+            "signature": "62efd9ba2d6019ac01987480299df70f4b5004a9fe033e534b2a7cab90f6847c",
+            "baseline_max_drawdown": -1.093119,
+            "baseline_profit": -0.098326,
+            "early_rejected": false,
+            "baseline_result_sha256": "fed78adbaefc74b17e7e6f900cf42f1ff17491d12d5826e1d8641c996c8a04a7",
+            "early_result_sha256": "fed78adbaefc74b17e7e6f900cf42f1ff17491d12d5826e1d8641c996c8a04a7"
+          },
+          {
+            "candidate": "c000001-000018",
+            "signature": "48a3c036f8cc77af679b5bfff09da94524b5617828a04015b68cecaa4289a693",
+            "baseline_max_drawdown": -0.362109,
+            "baseline_profit": 0.118355,
+            "early_rejected": false,
+            "baseline_result_sha256": "42982e94fc27eff2a9202d1bc30a723c18dfea4e52dacd454dd772a3b247fc0e",
+            "early_result_sha256": "42982e94fc27eff2a9202d1bc30a723c18dfea4e52dacd454dd772a3b247fc0e"
+          },
+          {
+            "candidate": "c000001-000019",
+            "signature": "af74b488123ec133fdc4a9eb8e329594eb7b82db48cb0b849cb926ef1b1b7f37",
+            "baseline_max_drawdown": -2.32262,
+            "baseline_profit": -1.684526,
+            "early_rejected": false,
+            "baseline_result_sha256": "d13beba30b1840938205b824792b57a8174c22e5ce8618e117393b34f190a6cb",
+            "early_result_sha256": "d13beba30b1840938205b824792b57a8174c22e5ce8618e117393b34f190a6cb"
+          },
+          {
+            "candidate": "c000001-000020",
+            "signature": "2851eb793c2f5ea1223551df7b7980cf2a30f2ad935fe60db0af4f4b52a3aece",
+            "baseline_max_drawdown": -1.983874,
+            "baseline_profit": -1.983874,
+            "early_rejected": false,
+            "baseline_result_sha256": "0bf4718b5095c196b00172d131d49daff263fe055a3eea4ed76109a43ea302e8",
+            "early_result_sha256": "0bf4718b5095c196b00172d131d49daff263fe055a3eea4ed76109a43ea302e8"
+          },
+          {
+            "candidate": "c000001-000021",
+            "signature": "ee2cd5e2ea7d558817cf75c878081a49d7560d90b6d2a17ba0e76c9ad7c66e72",
+            "baseline_max_drawdown": -7.316746,
+            "baseline_profit": -6.931735,
+            "early_rejected": false,
+            "baseline_result_sha256": "999f41fc6078e6a603115494c79cd5dc7abd5fb040a39c160d201dfd17e927d5",
+            "early_result_sha256": "999f41fc6078e6a603115494c79cd5dc7abd5fb040a39c160d201dfd17e927d5"
+          },
+          {
+            "candidate": "c000001-000022",
+            "signature": "1ec7125088027763b01e417cce3ce171361122bf3e48e33081874dde72bf79a8",
+            "baseline_max_drawdown": -7.613282,
+            "baseline_profit": -5.831663,
+            "early_rejected": false,
+            "baseline_result_sha256": "6a5bb4a2cc14576d90e8ec40b595515778762dbf4d8f75318f4915ad01c36246",
+            "early_result_sha256": "6a5bb4a2cc14576d90e8ec40b595515778762dbf4d8f75318f4915ad01c36246"
+          },
+          {
+            "candidate": "c000001-000023",
+            "signature": "6de48006a93fb7c803ef7da83643efea7e22d1b58faf2b4274a902b2f6e2c8bd",
+            "baseline_max_drawdown": -0.588575,
+            "baseline_profit": 1.456633,
+            "early_rejected": false,
+            "baseline_result_sha256": "8809b2aaaf199763a2c10d15dcc6ce0aba194abf6412221f62aa80973e24a583",
+            "early_result_sha256": "8809b2aaaf199763a2c10d15dcc6ce0aba194abf6412221f62aa80973e24a583"
+          },
+          {
+            "candidate": "c000001-000024",
+            "signature": "59059b714fa3d7cc9e0c0d02eecbe1db7ee87afbbf07319c84be73a2ecd6efbb",
+            "baseline_max_drawdown": -16.584334,
+            "baseline_profit": -14.552594,
+            "early_rejected": false,
+            "baseline_result_sha256": "f80266fd8141e8f056724c749defd737f793e0a2bf2f47bbe8aa7626229dbc4a",
+            "early_result_sha256": "f80266fd8141e8f056724c749defd737f793e0a2bf2f47bbe8aa7626229dbc4a"
+          },
+          {
+            "candidate": "c000001-000025",
+            "signature": "ebfc27d4e32ffb9f49b1d422f51e6ad01083ba4205452e43e567227a9108c0fd",
+            "baseline_max_drawdown": -4.42441,
+            "baseline_profit": -0.33174,
+            "early_rejected": false,
+            "baseline_result_sha256": "457b07342b13c89e759421f166e45c665851f355536e8c39577ea769a482a61c",
+            "early_result_sha256": "457b07342b13c89e759421f166e45c665851f355536e8c39577ea769a482a61c"
+          },
+          {
+            "candidate": "c000001-000026",
+            "signature": "848b87ee896599cd2fa3b181f50e3122d846ce0ea5b5a37510cf1c7f221625c8",
+            "baseline_max_drawdown": 0.0,
+            "baseline_profit": 0.0,
+            "early_rejected": false,
+            "baseline_result_sha256": "9367e13df6ddeb158f87ff7e6536d16f3c4dd90050d38c489f8d7a299aaccc78",
+            "early_result_sha256": "9367e13df6ddeb158f87ff7e6536d16f3c4dd90050d38c489f8d7a299aaccc78"
+          },
+          {
+            "candidate": "c000001-000027",
+            "signature": "a69002db404faec8e78d186700ea1e601fdeecc4cd99ad2179fc7f2e6e9f07b4",
+            "baseline_max_drawdown": -3.933468,
+            "baseline_profit": -3.057694,
+            "early_rejected": false,
+            "baseline_result_sha256": "2e65d006a951b5cc688c62e03079cc43e233f3be9edcd1032677daac0f220d48",
+            "early_result_sha256": "2e65d006a951b5cc688c62e03079cc43e233f3be9edcd1032677daac0f220d48"
+          },
+          {
+            "candidate": "c000001-000028",
+            "signature": "d185273a95cad3bd36d39873bbcfe6ce89571c14f8634b430ddb8e35cd806ad3",
+            "baseline_max_drawdown": -9.120904,
+            "baseline_profit": -8.964765,
+            "early_rejected": false,
+            "baseline_result_sha256": "f44c345b538c5ce3b8f63cb302f490651953c058b1baea992c5cb9e628dddd8d",
+            "early_result_sha256": "f44c345b538c5ce3b8f63cb302f490651953c058b1baea992c5cb9e628dddd8d"
+          },
+          {
+            "candidate": "c000001-000029",
+            "signature": "727e9d9e5304705e9b1d41d9a53883cd3b99ec68817625bcd9f8cac3f67ed9ec",
+            "baseline_max_drawdown": -5.481094,
+            "baseline_profit": -4.580005,
+            "early_rejected": false,
+            "baseline_result_sha256": "65918944e006696c104bde4d4e2ff19c06700a2e4286041103672a389a772a91",
+            "early_result_sha256": "65918944e006696c104bde4d4e2ff19c06700a2e4286041103672a389a772a91"
+          },
+          {
+            "candidate": "c000001-000030",
+            "signature": "989a85a38ff5adcda84b87d5254fd969309b0125b8702f2fe4967f586a7b8458",
+            "baseline_max_drawdown": -1.007539,
+            "baseline_profit": 1.516614,
+            "early_rejected": false,
+            "baseline_result_sha256": "12695265de11776f902929f81dc5e6269e3c7f61fc9ad561a56eaef96f2460e7",
+            "early_result_sha256": "12695265de11776f902929f81dc5e6269e3c7f61fc9ad561a56eaef96f2460e7"
+          },
+          {
+            "candidate": "c000001-000031",
+            "signature": "1f91bcb86d9bfcdf58943b88a33fc2572d79e5dfc7c75b7bccf52db5b9b7d577",
+            "baseline_max_drawdown": -0.714612,
+            "baseline_profit": 0.488107,
+            "early_rejected": false,
+            "baseline_result_sha256": "3508e78965adbadf74c6d144cefd1aefe0276e0ea43bf073b94d52966f773c7f",
+            "early_result_sha256": "3508e78965adbadf74c6d144cefd1aefe0276e0ea43bf073b94d52966f773c7f"
+          },
+          {
+            "candidate": "c000001-000032",
+            "signature": "bb53799fcdba3c502c4d689e32a6cbb042fa8dc3e4245d6adc6610c525a612fa",
+            "baseline_max_drawdown": -0.484839,
+            "baseline_profit": -0.130622,
+            "early_rejected": false,
+            "baseline_result_sha256": "2c5dbffe65d37c22d03c808f58840fd0d7da84b5f209d3168c2e67923a0ee926",
+            "early_result_sha256": "2c5dbffe65d37c22d03c808f58840fd0d7da84b5f209d3168c2e67923a0ee926"
+          }
+        ]
+      },
+      "after": {
+        "strategy": "pulse",
+        "profile_pool": "outputs\\p6b_verified\\pulse\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2025-12-01",
+        "end": "2026-09-01",
+        "evaluations": 32,
+        "fixed_optimizer_warmup": 81,
+        "cold_initialization_seconds": 0.5321796999778599,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 6.257205099798739,
+            "mean_seconds": 0.1955376593687106,
+            "p50": 0.1904054000042379,
+            "p90": 0.2347283000126481,
+            "p99": 0.266613099956885,
+            "runner_seconds": 5.895584000041708
+          },
+          "early": {
+            "worker_seconds": 6.584709400543943,
+            "mean_seconds": 0.20577216876699822,
+            "p50": 0.20240509998984635,
+            "p90": 0.25075950007885695,
+            "p99": 0.2626990999560803,
+            "runner_seconds": 6.215571000473574
+          }
+        },
+        "measurement_wall_seconds": 13.017782700015232,
+        "early_terminated": 0,
+        "termination_rate": 0.0,
+        "terminated_processed_fraction": null,
+        "candles_skipped": 0,
+        "worker_seconds_saved": -0.3275043007452041,
+        "worker_seconds_saved_per_1000": -10.234509398287628,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 275292160,
+          "vms": 755838976,
+          "num_page_faults": 210490,
+          "peak_wset": 286904320,
+          "wset": 275292160,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265936,
+          "peak_nonpaged_pool": 51672,
+          "nonpaged_pool": 50040,
+          "pagefile": 755838976,
+          "peak_pagefile": 779481088,
+          "private": 755838976
+        },
+        "available_candles": 841728,
+        "processed_candles": 841728,
+        "all_processed_fraction": 1.0,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "dc370a1b1b83f465324b3840821d0f527b231e84fdad8b23daca1ada02341898",
+            "baseline_max_drawdown": -20.539454,
+            "baseline_profit": -19.913186,
+            "early_rejected": false,
+            "baseline_result_sha256": "7d291762743d0d2fe05e4456b0905f98abba0f0206a6d9bd55bbbdd61c39ecac",
+            "early_result_sha256": "7d291762743d0d2fe05e4456b0905f98abba0f0206a6d9bd55bbbdd61c39ecac"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "18ef1d921ae5d4f6a87b8d49984cf62c7b7577bb006403e275d2af8e5f2f4dd7",
+            "baseline_max_drawdown": -1.805388,
+            "baseline_profit": -1.53793,
+            "early_rejected": false,
+            "baseline_result_sha256": "0959ac8c338143eebb33d711fce65a938b451c67e9d84cf8c47705f0b4adf742",
+            "early_result_sha256": "0959ac8c338143eebb33d711fce65a938b451c67e9d84cf8c47705f0b4adf742"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "8e3013d3591e9bb18ba9b9b17a76d0f702200376e0ac1d8e67e80b92240f77db",
+            "baseline_max_drawdown": -0.702544,
+            "baseline_profit": -0.420114,
+            "early_rejected": false,
+            "baseline_result_sha256": "c45cc0867085c32665d9a5303538e4bcd5aabda7bdd1c17355eac53d7eafeb54",
+            "early_result_sha256": "c45cc0867085c32665d9a5303538e4bcd5aabda7bdd1c17355eac53d7eafeb54"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "9f514e24a30993486358f36f6d3a3454168fa940b2d7675dd6425a862bc8da5b",
+            "baseline_max_drawdown": -6.300913,
+            "baseline_profit": -6.1712,
+            "early_rejected": false,
+            "baseline_result_sha256": "7566f9c73bea5d9c4d5d3e5ba2def53b652ca2de0b9c6a7f5236b2fcad7a319a",
+            "early_result_sha256": "7566f9c73bea5d9c4d5d3e5ba2def53b652ca2de0b9c6a7f5236b2fcad7a319a"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "830749fae5f849b465783114eb29e892658db93d2fa20ff45809ac1afa0bda0c",
+            "baseline_max_drawdown": -1.665348,
+            "baseline_profit": -1.199004,
+            "early_rejected": false,
+            "baseline_result_sha256": "0670bee59f07de4877020198246f807d59d03b89ba58cad3a423278028babf99",
+            "early_result_sha256": "0670bee59f07de4877020198246f807d59d03b89ba58cad3a423278028babf99"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f8e6a3f3153a9e9dd0ce5434419db5050d29a5b6c61c35a5a89da9cc61e4bcb3",
+            "baseline_max_drawdown": -3.129569,
+            "baseline_profit": -2.491242,
+            "early_rejected": false,
+            "baseline_result_sha256": "ac2c3bf68a61bfb694f92bbf3bf1a354aaf2c0cbfcd18431e7988c554de53ce5",
+            "early_result_sha256": "ac2c3bf68a61bfb694f92bbf3bf1a354aaf2c0cbfcd18431e7988c554de53ce5"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "913ccb4e384eb788eea99275b27b4ce65a3a6566a2d3e7fcad9d3fc034ffcc91",
+            "baseline_max_drawdown": -2.598016,
+            "baseline_profit": -1.399304,
+            "early_rejected": false,
+            "baseline_result_sha256": "6b3f5ddf766a58b30e58ac12ff7ee98e38462dcb8e3f428e3c9e69d489b56941",
+            "early_result_sha256": "6b3f5ddf766a58b30e58ac12ff7ee98e38462dcb8e3f428e3c9e69d489b56941"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "96446827f59d9f3406884d74832e1387e475e74822d5f0c7e88b120cb348af13",
+            "baseline_max_drawdown": -1.177649,
+            "baseline_profit": 0.889326,
+            "early_rejected": false,
+            "baseline_result_sha256": "208801827f12220366f1e7744b2b679200326f9edf42793a42600fd6727e79df",
+            "early_result_sha256": "208801827f12220366f1e7744b2b679200326f9edf42793a42600fd6727e79df"
+          },
+          {
+            "candidate": "c000001-000009",
+            "signature": "90551d48b1b1a91962b17141507f555a1faee88299326c61a647e1cb30135cff",
+            "baseline_max_drawdown": -3.220751,
+            "baseline_profit": -2.042289,
+            "early_rejected": false,
+            "baseline_result_sha256": "23a53156ab67efd0f20f19643a8cd6418307bbd5df37a4878cb7be155ce706b2",
+            "early_result_sha256": "23a53156ab67efd0f20f19643a8cd6418307bbd5df37a4878cb7be155ce706b2"
+          },
+          {
+            "candidate": "c000001-000010",
+            "signature": "9524246d493bbbeb3f4cc4e117174e5436ed580661663c965f73a7b0e19bc871",
+            "baseline_max_drawdown": 0.0,
+            "baseline_profit": 0.0,
+            "early_rejected": false,
+            "baseline_result_sha256": "ce075eb8c42ebe3610198b7e9f73b42415b35984922b58acc0c0ce5083c4718f",
+            "early_result_sha256": "ce075eb8c42ebe3610198b7e9f73b42415b35984922b58acc0c0ce5083c4718f"
+          },
+          {
+            "candidate": "c000001-000011",
+            "signature": "f6e343aa0b7432c2ba9fa931ec7bc0a41ec06d69d1500f6ec6690d00cafc957c",
+            "baseline_max_drawdown": -0.541247,
+            "baseline_profit": -0.236974,
+            "early_rejected": false,
+            "baseline_result_sha256": "8c85de6657da2a3f53ad86e9bc2d88ae3251376ef489b0342f41b48e572c8a52",
+            "early_result_sha256": "8c85de6657da2a3f53ad86e9bc2d88ae3251376ef489b0342f41b48e572c8a52"
+          },
+          {
+            "candidate": "c000001-000012",
+            "signature": "fe16491dea58a595fc691a3765fd75a3c54db449358613c80d0653ddfb17a907",
+            "baseline_max_drawdown": -5.955104,
+            "baseline_profit": -4.991602,
+            "early_rejected": false,
+            "baseline_result_sha256": "c9cb0796c80ddfbd6618bf7f1a65fd11d64fd1182b00c0dbd058bc6a7de17d18",
+            "early_result_sha256": "c9cb0796c80ddfbd6618bf7f1a65fd11d64fd1182b00c0dbd058bc6a7de17d18"
+          },
+          {
+            "candidate": "c000001-000013",
+            "signature": "d517a7636fee4a25af7e19a3a718459b76d9f97c5a5f9c6cc4f505ccc8ceff92",
+            "baseline_max_drawdown": -1.233133,
+            "baseline_profit": 0.434922,
+            "early_rejected": false,
+            "baseline_result_sha256": "79c6acca675efaff13d348180bc42cd694a750db20920ee0509d19ed4287e565",
+            "early_result_sha256": "79c6acca675efaff13d348180bc42cd694a750db20920ee0509d19ed4287e565"
+          },
+          {
+            "candidate": "c000001-000014",
+            "signature": "3e15b2840163a5d7bf18f3f65e582b5243c01231671275c6fdc280557d10139a",
+            "baseline_max_drawdown": -2.644769,
+            "baseline_profit": -1.335436,
+            "early_rejected": false,
+            "baseline_result_sha256": "2184043f7b7c8fc92e02f2caccb9e00d631f19e8f7e27aec3d6fb61dba62fe03",
+            "early_result_sha256": "2184043f7b7c8fc92e02f2caccb9e00d631f19e8f7e27aec3d6fb61dba62fe03"
+          },
+          {
+            "candidate": "c000001-000015",
+            "signature": "bc271ea7ad8fc852e6ad9fe216fcad2b5b9d823819bba2471d6f70e2cb4dba91",
+            "baseline_max_drawdown": -0.251846,
+            "baseline_profit": 0.930466,
+            "early_rejected": false,
+            "baseline_result_sha256": "078f355798441deed9467ccdfe2003fb73b684daec151019ee6e33b03516bd70",
+            "early_result_sha256": "078f355798441deed9467ccdfe2003fb73b684daec151019ee6e33b03516bd70"
+          },
+          {
+            "candidate": "c000001-000016",
+            "signature": "abaf474cc00d5e82bcb705856b12c5bdb6ed0cc677b6cf129e4a1c28bdab5f9b",
+            "baseline_max_drawdown": -2.512311,
+            "baseline_profit": -1.389437,
+            "early_rejected": false,
+            "baseline_result_sha256": "43de00a30404fe312f4802c9d2fe59bb6a7b97ef6f64e29d14d8df502161f427",
+            "early_result_sha256": "43de00a30404fe312f4802c9d2fe59bb6a7b97ef6f64e29d14d8df502161f427"
+          },
+          {
+            "candidate": "c000001-000017",
+            "signature": "62efd9ba2d6019ac01987480299df70f4b5004a9fe033e534b2a7cab90f6847c",
+            "baseline_max_drawdown": -1.093119,
+            "baseline_profit": -0.098326,
+            "early_rejected": false,
+            "baseline_result_sha256": "fed78adbaefc74b17e7e6f900cf42f1ff17491d12d5826e1d8641c996c8a04a7",
+            "early_result_sha256": "fed78adbaefc74b17e7e6f900cf42f1ff17491d12d5826e1d8641c996c8a04a7"
+          },
+          {
+            "candidate": "c000001-000018",
+            "signature": "48a3c036f8cc77af679b5bfff09da94524b5617828a04015b68cecaa4289a693",
+            "baseline_max_drawdown": -0.362109,
+            "baseline_profit": 0.118355,
+            "early_rejected": false,
+            "baseline_result_sha256": "42982e94fc27eff2a9202d1bc30a723c18dfea4e52dacd454dd772a3b247fc0e",
+            "early_result_sha256": "42982e94fc27eff2a9202d1bc30a723c18dfea4e52dacd454dd772a3b247fc0e"
+          },
+          {
+            "candidate": "c000001-000019",
+            "signature": "af74b488123ec133fdc4a9eb8e329594eb7b82db48cb0b849cb926ef1b1b7f37",
+            "baseline_max_drawdown": -2.32262,
+            "baseline_profit": -1.684526,
+            "early_rejected": false,
+            "baseline_result_sha256": "d13beba30b1840938205b824792b57a8174c22e5ce8618e117393b34f190a6cb",
+            "early_result_sha256": "d13beba30b1840938205b824792b57a8174c22e5ce8618e117393b34f190a6cb"
+          },
+          {
+            "candidate": "c000001-000020",
+            "signature": "2851eb793c2f5ea1223551df7b7980cf2a30f2ad935fe60db0af4f4b52a3aece",
+            "baseline_max_drawdown": -1.983874,
+            "baseline_profit": -1.983874,
+            "early_rejected": false,
+            "baseline_result_sha256": "0bf4718b5095c196b00172d131d49daff263fe055a3eea4ed76109a43ea302e8",
+            "early_result_sha256": "0bf4718b5095c196b00172d131d49daff263fe055a3eea4ed76109a43ea302e8"
+          },
+          {
+            "candidate": "c000001-000021",
+            "signature": "ee2cd5e2ea7d558817cf75c878081a49d7560d90b6d2a17ba0e76c9ad7c66e72",
+            "baseline_max_drawdown": -7.316746,
+            "baseline_profit": -6.931735,
+            "early_rejected": false,
+            "baseline_result_sha256": "999f41fc6078e6a603115494c79cd5dc7abd5fb040a39c160d201dfd17e927d5",
+            "early_result_sha256": "999f41fc6078e6a603115494c79cd5dc7abd5fb040a39c160d201dfd17e927d5"
+          },
+          {
+            "candidate": "c000001-000022",
+            "signature": "1ec7125088027763b01e417cce3ce171361122bf3e48e33081874dde72bf79a8",
+            "baseline_max_drawdown": -7.613282,
+            "baseline_profit": -5.831663,
+            "early_rejected": false,
+            "baseline_result_sha256": "6a5bb4a2cc14576d90e8ec40b595515778762dbf4d8f75318f4915ad01c36246",
+            "early_result_sha256": "6a5bb4a2cc14576d90e8ec40b595515778762dbf4d8f75318f4915ad01c36246"
+          },
+          {
+            "candidate": "c000001-000023",
+            "signature": "6de48006a93fb7c803ef7da83643efea7e22d1b58faf2b4274a902b2f6e2c8bd",
+            "baseline_max_drawdown": -0.588575,
+            "baseline_profit": 1.456633,
+            "early_rejected": false,
+            "baseline_result_sha256": "8809b2aaaf199763a2c10d15dcc6ce0aba194abf6412221f62aa80973e24a583",
+            "early_result_sha256": "8809b2aaaf199763a2c10d15dcc6ce0aba194abf6412221f62aa80973e24a583"
+          },
+          {
+            "candidate": "c000001-000024",
+            "signature": "59059b714fa3d7cc9e0c0d02eecbe1db7ee87afbbf07319c84be73a2ecd6efbb",
+            "baseline_max_drawdown": -16.584334,
+            "baseline_profit": -14.552594,
+            "early_rejected": false,
+            "baseline_result_sha256": "f80266fd8141e8f056724c749defd737f793e0a2bf2f47bbe8aa7626229dbc4a",
+            "early_result_sha256": "f80266fd8141e8f056724c749defd737f793e0a2bf2f47bbe8aa7626229dbc4a"
+          },
+          {
+            "candidate": "c000001-000025",
+            "signature": "ebfc27d4e32ffb9f49b1d422f51e6ad01083ba4205452e43e567227a9108c0fd",
+            "baseline_max_drawdown": -4.42441,
+            "baseline_profit": -0.33174,
+            "early_rejected": false,
+            "baseline_result_sha256": "457b07342b13c89e759421f166e45c665851f355536e8c39577ea769a482a61c",
+            "early_result_sha256": "457b07342b13c89e759421f166e45c665851f355536e8c39577ea769a482a61c"
+          },
+          {
+            "candidate": "c000001-000026",
+            "signature": "848b87ee896599cd2fa3b181f50e3122d846ce0ea5b5a37510cf1c7f221625c8",
+            "baseline_max_drawdown": 0.0,
+            "baseline_profit": 0.0,
+            "early_rejected": false,
+            "baseline_result_sha256": "9367e13df6ddeb158f87ff7e6536d16f3c4dd90050d38c489f8d7a299aaccc78",
+            "early_result_sha256": "9367e13df6ddeb158f87ff7e6536d16f3c4dd90050d38c489f8d7a299aaccc78"
+          },
+          {
+            "candidate": "c000001-000027",
+            "signature": "a69002db404faec8e78d186700ea1e601fdeecc4cd99ad2179fc7f2e6e9f07b4",
+            "baseline_max_drawdown": -3.933468,
+            "baseline_profit": -3.057694,
+            "early_rejected": false,
+            "baseline_result_sha256": "2e65d006a951b5cc688c62e03079cc43e233f3be9edcd1032677daac0f220d48",
+            "early_result_sha256": "2e65d006a951b5cc688c62e03079cc43e233f3be9edcd1032677daac0f220d48"
+          },
+          {
+            "candidate": "c000001-000028",
+            "signature": "d185273a95cad3bd36d39873bbcfe6ce89571c14f8634b430ddb8e35cd806ad3",
+            "baseline_max_drawdown": -9.120904,
+            "baseline_profit": -8.964765,
+            "early_rejected": false,
+            "baseline_result_sha256": "f44c345b538c5ce3b8f63cb302f490651953c058b1baea992c5cb9e628dddd8d",
+            "early_result_sha256": "f44c345b538c5ce3b8f63cb302f490651953c058b1baea992c5cb9e628dddd8d"
+          },
+          {
+            "candidate": "c000001-000029",
+            "signature": "727e9d9e5304705e9b1d41d9a53883cd3b99ec68817625bcd9f8cac3f67ed9ec",
+            "baseline_max_drawdown": -5.481094,
+            "baseline_profit": -4.580005,
+            "early_rejected": false,
+            "baseline_result_sha256": "65918944e006696c104bde4d4e2ff19c06700a2e4286041103672a389a772a91",
+            "early_result_sha256": "65918944e006696c104bde4d4e2ff19c06700a2e4286041103672a389a772a91"
+          },
+          {
+            "candidate": "c000001-000030",
+            "signature": "989a85a38ff5adcda84b87d5254fd969309b0125b8702f2fe4967f586a7b8458",
+            "baseline_max_drawdown": -1.007539,
+            "baseline_profit": 1.516614,
+            "early_rejected": false,
+            "baseline_result_sha256": "12695265de11776f902929f81dc5e6269e3c7f61fc9ad561a56eaef96f2460e7",
+            "early_result_sha256": "12695265de11776f902929f81dc5e6269e3c7f61fc9ad561a56eaef96f2460e7"
+          },
+          {
+            "candidate": "c000001-000031",
+            "signature": "1f91bcb86d9bfcdf58943b88a33fc2572d79e5dfc7c75b7bccf52db5b9b7d577",
+            "baseline_max_drawdown": -0.714612,
+            "baseline_profit": 0.488107,
+            "early_rejected": false,
+            "baseline_result_sha256": "3508e78965adbadf74c6d144cefd1aefe0276e0ea43bf073b94d52966f773c7f",
+            "early_result_sha256": "3508e78965adbadf74c6d144cefd1aefe0276e0ea43bf073b94d52966f773c7f"
+          },
+          {
+            "candidate": "c000001-000032",
+            "signature": "bb53799fcdba3c502c4d689e32a6cbb042fa8dc3e4245d6adc6610c525a612fa",
+            "baseline_max_drawdown": -0.484839,
+            "baseline_profit": -0.130622,
+            "early_rejected": false,
+            "baseline_result_sha256": "2c5dbffe65d37c22d03c808f58840fd0d7da84b5f209d3168c2e67923a0ee926",
+            "early_result_sha256": "2c5dbffe65d37c22d03c808f58840fd0d7da84b5f209d3168c2e67923a0ee926"
+          }
+        ]
+      },
+      "profile": "quality",
+      "pool_sha256": "606eee9ac3540308c73f6013e557253a79aca7921d9c6da627c2eb43c60229be",
+      "before_after_result_hash_parity": true,
+      "observed_runtime_optimization_reduction": 0.01460468006664939,
+      "performance_attribution": "MA scalar conversion isolated at 34.09%; end-to-end observed only; Pulse difference is noise"
+    }
+  },
+  "stage_windows": {
+    "ma": {
+      "validation": {
+        "strategy": "ma",
+        "profile_pool": "outputs\\p6b_verified\\ma\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2025-09-01",
+        "end": "2026-09-01",
+        "evaluations": 8,
+        "fixed_optimizer_warmup": 260,
+        "cold_initialization_seconds": 1.6272936000023037,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 4.133077399339527,
+            "mean_seconds": 0.5166346749174409,
+            "p50": 0.3932358999736607,
+            "p90": 0.8728320999071002,
+            "p99": 0.8728320999071002,
+            "runner_seconds": 2.3314603997860104
+          },
+          "early": {
+            "worker_seconds": 6.273323899600655,
+            "mean_seconds": 0.7841654874500819,
+            "p50": 0.22892199992202222,
+            "p90": 1.3098507998511195,
+            "p99": 1.3098507998511195,
+            "runner_seconds": 1.6620151998940855
+          }
+        },
+        "measurement_wall_seconds": 11.999097099993378,
+        "early_terminated": 4,
+        "termination_rate": 0.5,
+        "terminated_processed_fraction": 0.5452768264840182,
+        "candles_skipped": 63734,
+        "worker_seconds_saved": -2.140246500261128,
+        "worker_seconds_saved_per_1000": -267.530812532641,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 232951808,
+          "vms": 715173888,
+          "num_page_faults": 159037,
+          "peak_wset": 241324032,
+          "wset": 232951808,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265840,
+          "peak_nonpaged_pool": 46776,
+          "nonpaged_pool": 46776,
+          "pagefile": 715173888,
+          "peak_pagefile": 724824064,
+          "private": 715173888
+        },
+        "available_candles": 280320,
+        "processed_candles": 216586,
+        "all_processed_fraction": 0.7726384132420091,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "eb424c1d263b2cf95a5ff82a61418c620690fb451007e35362feafe3b15fac82",
+            "baseline_max_drawdown": -48.287375,
+            "baseline_profit": 32.769057,
+            "early_rejected": true,
+            "baseline_result_sha256": "86c30d5d9f8d298ea81f8a7d18b8e7c173f7de0f27f662a262ff732ee3551e4f",
+            "early_result_sha256": "ca6fddf7aedc2695fe6a95bd4354dba27ff0568f953103904a79b6ced450c189"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "4c3ebda9bf9b73eb05419aa2fb7a421ad36f8433b40fb04696d3f62fced2f925",
+            "baseline_max_drawdown": -48.855979,
+            "baseline_profit": -35.149881,
+            "early_rejected": true,
+            "baseline_result_sha256": "98fbb064449614ecf77a50cb4fff32f9f82a59f82313d2890124577749036d52",
+            "early_result_sha256": "03346b6a66a297632557cce05b776b544ef300b10100e2c043447502c3733fe5"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "c7519a3b41e45b7991d6582022dcc2d62dc94f8d7778f4ed3c81b73ef1c749b6",
+            "baseline_max_drawdown": -39.024538,
+            "baseline_profit": -27.188678,
+            "early_rejected": false,
+            "baseline_result_sha256": "adfc36b816f1dbbae4d2bd2609ab0468d82bb1d765b2c3b5f7caae52742ae50c",
+            "early_result_sha256": "adfc36b816f1dbbae4d2bd2609ab0468d82bb1d765b2c3b5f7caae52742ae50c"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "2aacbbf88e06f215db3914f300c4252f90e694969eab69f7b47f60ec1ee2a00a",
+            "baseline_max_drawdown": -60.440461,
+            "baseline_profit": -55.761114,
+            "early_rejected": true,
+            "baseline_result_sha256": "544257de26be7250f53f98f5a995b483f0546dd97dfda129693c2e2f4f48c867",
+            "early_result_sha256": "73c2cbf86a9e7eceab74d941523ac96dfcbc6d77cff55e310b0c13e1e776fa29"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "b9439bda1ddfd18350a57b25ea0a1aea6c0aa388ff09dfa7fbceeb30bc226e30",
+            "baseline_max_drawdown": -29.378684,
+            "baseline_profit": -19.838392,
+            "early_rejected": false,
+            "baseline_result_sha256": "d5e8dd4717f7dd94dcf145c215979a9b16cee34475d70ca74c154166f092837c",
+            "early_result_sha256": "d5e8dd4717f7dd94dcf145c215979a9b16cee34475d70ca74c154166f092837c"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f3037c1953241b5df87256dc326f08b7a7ba101540bf5135c54f42a01187055f",
+            "baseline_max_drawdown": -64.838693,
+            "baseline_profit": -64.838693,
+            "early_rejected": true,
+            "baseline_result_sha256": "2fdbd906f1633f2773e5c417fd803510a06bada0bb2fae67d6c546bce35fec35",
+            "early_result_sha256": "8683b6430ec093f98e255bd91f40cdf08d65c1526a74571fe4f60ab67ddd2d1c"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "8e28e151a2a238726f488154304df2adf41b09525e1757beedf059fe7aabc1fb",
+            "baseline_max_drawdown": -42.077643,
+            "baseline_profit": -19.837621,
+            "early_rejected": false,
+            "baseline_result_sha256": "75e50e4856071d7d0dec02e2b40107911b656d86feb15c679b4ca6b90505be68",
+            "early_result_sha256": "75e50e4856071d7d0dec02e2b40107911b656d86feb15c679b4ca6b90505be68"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "8c17402e1ae46724bd220da90ff0d18b705ba082c51f2ae4a5d66d57bc71410a",
+            "baseline_max_drawdown": -21.917221,
+            "baseline_profit": -20.973059,
+            "early_rejected": false,
+            "baseline_result_sha256": "7ba37fed28f41db059d97bc9fb963adcd7a41f37ea8ee33f67c0124e0d10cdbd",
+            "early_result_sha256": "7ba37fed28f41db059d97bc9fb963adcd7a41f37ea8ee33f67c0124e0d10cdbd"
+          }
+        ]
+      },
+      "final": {
+        "strategy": "ma",
+        "profile_pool": "outputs\\p6b_verified\\ma\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2025-06-01",
+        "end": "2026-09-01",
+        "evaluations": 8,
+        "fixed_optimizer_warmup": 260,
+        "cold_initialization_seconds": 2.3714683998841792,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 5.223046700004488,
+            "mean_seconds": 0.652880837500561,
+            "p50": 0.4779693998862058,
+            "p90": 0.9927125999238342,
+            "p99": 0.9927125999238342,
+            "runner_seconds": 3.134559999918565
+          },
+          "early": {
+            "worker_seconds": 8.620088499737903,
+            "mean_seconds": 1.077511062467238,
+            "p50": 0.31797209987416863,
+            "p90": 1.8242450999096036,
+            "p99": 1.8242450999096036,
+            "runner_seconds": 2.2711352999322116
+          }
+        },
+        "measurement_wall_seconds": 16.02783600008115,
+        "early_terminated": 4,
+        "termination_rate": 0.5,
+        "terminated_processed_fraction": 0.4372549690007294,
+        "candles_skipped": 98755,
+        "worker_seconds_saved": -3.3970417997334152,
+        "worker_seconds_saved_per_1000": -424.6302249666769,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 384020480,
+          "vms": 867340288,
+          "num_page_faults": 268033,
+          "peak_wset": 392347648,
+          "wset": 384020480,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265936,
+          "peak_nonpaged_pool": 62616,
+          "nonpaged_pool": 62008,
+          "pagefile": 867340288,
+          "peak_pagefile": 876244992,
+          "private": 867340288
+        },
+        "available_candles": 350976,
+        "processed_candles": 252221,
+        "all_processed_fraction": 0.7186274845003647,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "eb424c1d263b2cf95a5ff82a61418c620690fb451007e35362feafe3b15fac82",
+            "baseline_max_drawdown": -48.138112,
+            "baseline_profit": -8.533983,
+            "early_rejected": true,
+            "baseline_result_sha256": "8aa59fde84e3b2f2b9dffe3cda4aacd1876f4a7f0f72be03388902d411455378",
+            "early_result_sha256": "517e3837f296b7423f85490fa77a81b72d3e655b9b72979b57b31832df5a95c6"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "4c3ebda9bf9b73eb05419aa2fb7a421ad36f8433b40fb04696d3f62fced2f925",
+            "baseline_max_drawdown": -50.566994,
+            "baseline_profit": -41.479436,
+            "early_rejected": true,
+            "baseline_result_sha256": "202b1ddf24ec499b83cf07995f8585ff199c9d29e33a81f3a49b914afe9036c2",
+            "early_result_sha256": "b83a2d9bcb2407eab7fdf594e311d980c4ec76378e7caff478595e630114ca22"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "c7519a3b41e45b7991d6582022dcc2d62dc94f8d7778f4ed3c81b73ef1c749b6",
+            "baseline_max_drawdown": -34.676645,
+            "baseline_profit": -24.889283,
+            "early_rejected": false,
+            "baseline_result_sha256": "3a23b29f426f3c0b1406654b061aa5b057ae5c6e7ac8969c407921a5bb348d8e",
+            "early_result_sha256": "3a23b29f426f3c0b1406654b061aa5b057ae5c6e7ac8969c407921a5bb348d8e"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "2aacbbf88e06f215db3914f300c4252f90e694969eab69f7b47f60ec1ee2a00a",
+            "baseline_max_drawdown": -60.044093,
+            "baseline_profit": -55.954913,
+            "early_rejected": true,
+            "baseline_result_sha256": "ffb54d5840f484df1152a0a2f6795ae8372ba41677a1d37d5209902359d513c0",
+            "early_result_sha256": "f5dbf11d4ae91253a484ce284deee6d57e1865350484e6fe91c75a8834a33e82"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "b9439bda1ddfd18350a57b25ea0a1aea6c0aa388ff09dfa7fbceeb30bc226e30",
+            "baseline_max_drawdown": -29.568416,
+            "baseline_profit": -20.028125,
+            "early_rejected": false,
+            "baseline_result_sha256": "4f708fd76a87d9c7071c9f05e69cd1ab4dcf7b3e7465687051c12045a820adef",
+            "early_result_sha256": "4f708fd76a87d9c7071c9f05e69cd1ab4dcf7b3e7465687051c12045a820adef"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f3037c1953241b5df87256dc326f08b7a7ba101540bf5135c54f42a01187055f",
+            "baseline_max_drawdown": -70.770538,
+            "baseline_profit": -69.085536,
+            "early_rejected": true,
+            "baseline_result_sha256": "13b80db753eceead1ea0e77643bd03dc11222b39971c6251fa22976294a81f0a",
+            "early_result_sha256": "7729d930a4a1249de089a15535d3e352ad6b6a7799c50276e8eadadca2b96850"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "8e28e151a2a238726f488154304df2adf41b09525e1757beedf059fe7aabc1fb",
+            "baseline_max_drawdown": -42.821913,
+            "baseline_profit": -29.25779,
+            "early_rejected": false,
+            "baseline_result_sha256": "b64b3e1aaa53b77a8930db89c15e8761c13821370b359f0766a1505328dbe64e",
+            "early_result_sha256": "b64b3e1aaa53b77a8930db89c15e8761c13821370b359f0766a1505328dbe64e"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "8c17402e1ae46724bd220da90ff0d18b705ba082c51f2ae4a5d66d57bc71410a",
+            "baseline_max_drawdown": -23.622071,
+            "baseline_profit": -17.353404,
+            "early_rejected": false,
+            "baseline_result_sha256": "fedab4e5b846943ed737b93fea6e19e1b655f0ff858517756ca058f0e0da3aa1",
+            "early_result_sha256": "fedab4e5b846943ed737b93fea6e19e1b655f0ff858517756ca058f0e0da3aa1"
+          }
+        ]
+      },
+      "temporal_recent_window": {
+        "strategy": "ma",
+        "profile_pool": "outputs\\p6b_verified\\ma\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2026-03-01",
+        "end": "2026-09-01",
+        "evaluations": 8,
+        "fixed_optimizer_warmup": 260,
+        "cold_initialization_seconds": 0.9977961999829859,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 2.2620679002720863,
+            "mean_seconds": 0.2827584875340108,
+            "p50": 0.22542750020511448,
+            "p90": 0.38531329995021224,
+            "p99": 0.38531329995021224,
+            "runner_seconds": 1.3657688002567738
+          },
+          "early": {
+            "worker_seconds": 4.1113029001280665,
+            "mean_seconds": 0.5139128625160083,
+            "p50": 0.2336913999170065,
+            "p90": 0.9145339999813586,
+            "p99": 0.9145339999813586,
+            "runner_seconds": 1.2878623001743108
+          }
+        },
+        "measurement_wall_seconds": 6.890983100049198,
+        "early_terminated": 3,
+        "termination_rate": 0.375,
+        "terminated_processed_fraction": 0.7157872886473431,
+        "candles_skipped": 15061,
+        "worker_seconds_saved": -1.8492349998559803,
+        "worker_seconds_saved_per_1000": -231.15437498199753,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 436088832,
+          "vms": 922087424,
+          "num_page_faults": 302704,
+          "peak_wset": 436088832,
+          "wset": 436088832,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265936,
+          "peak_nonpaged_pool": 68872,
+          "nonpaged_pool": 68264,
+          "pagefile": 922087424,
+          "peak_pagefile": 922087424,
+          "private": 922087424
+        },
+        "available_candles": 141312,
+        "processed_candles": 126251,
+        "all_processed_fraction": 0.8934202332427537,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "eb424c1d263b2cf95a5ff82a61418c620690fb451007e35362feafe3b15fac82",
+            "baseline_max_drawdown": -43.656764,
+            "baseline_profit": -27.179835,
+            "early_rejected": false,
+            "baseline_result_sha256": "a1af8abc9633dddc7a4ed9d2d44295f2f69f23fee2cb4badf58c99a676ed1fec",
+            "early_result_sha256": "a1af8abc9633dddc7a4ed9d2d44295f2f69f23fee2cb4badf58c99a676ed1fec"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "4c3ebda9bf9b73eb05419aa2fb7a421ad36f8433b40fb04696d3f62fced2f925",
+            "baseline_max_drawdown": -50.409198,
+            "baseline_profit": -22.90485,
+            "early_rejected": true,
+            "baseline_result_sha256": "50eb96d421a57e011e06097f8614523211ba2aae00f041f8b98122322b4df6e8",
+            "early_result_sha256": "7e52ae58dd7d98cbb0c7f60509aecee76e4dc232047ad88bf135ca6b4cdcf836"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "c7519a3b41e45b7991d6582022dcc2d62dc94f8d7778f4ed3c81b73ef1c749b6",
+            "baseline_max_drawdown": -46.408968,
+            "baseline_profit": -15.625634,
+            "early_rejected": true,
+            "baseline_result_sha256": "94c7f43bdb639daf3f8eced04ab31695dd6ee0e26b799bc53d2c960eee02748d",
+            "early_result_sha256": "f0498f22541ab91927a03731ee3a85f7f9604f0e159ec040227f150d53f8b1e1"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "2aacbbf88e06f215db3914f300c4252f90e694969eab69f7b47f60ec1ee2a00a",
+            "baseline_max_drawdown": -44.045382,
+            "baseline_profit": -39.756685,
+            "early_rejected": false,
+            "baseline_result_sha256": "f1c12b5f0bf6e0ef09b1595303ac37a4bb6cf1303568d9eb7ea1c465c5636088",
+            "early_result_sha256": "f1c12b5f0bf6e0ef09b1595303ac37a4bb6cf1303568d9eb7ea1c465c5636088"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "b9439bda1ddfd18350a57b25ea0a1aea6c0aa388ff09dfa7fbceeb30bc226e30",
+            "baseline_max_drawdown": -30.356043,
+            "baseline_profit": -28.955304,
+            "early_rejected": false,
+            "baseline_result_sha256": "0a5299dca77adf49956660aa22897dedfc077fc841258565bb4e7f893093a743",
+            "early_result_sha256": "0a5299dca77adf49956660aa22897dedfc077fc841258565bb4e7f893093a743"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f3037c1953241b5df87256dc326f08b7a7ba101540bf5135c54f42a01187055f",
+            "baseline_max_drawdown": -39.554846,
+            "baseline_profit": -33.601092,
+            "early_rejected": false,
+            "baseline_result_sha256": "ac51ea7b46f7a0be64b86c80cae8e57ea6ba5362db8eabc74365c6fafeaafd96",
+            "early_result_sha256": "ac51ea7b46f7a0be64b86c80cae8e57ea6ba5362db8eabc74365c6fafeaafd96"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "8e28e151a2a238726f488154304df2adf41b09525e1757beedf059fe7aabc1fb",
+            "baseline_max_drawdown": -55.390888,
+            "baseline_profit": -18.795257,
+            "early_rejected": true,
+            "baseline_result_sha256": "d5ca8d3362cb17c9d0e0e4311bf87d521f46a1c3c09fe7655c665efd2ccc938c",
+            "early_result_sha256": "5d5e44a2466a794aae076b0f754055764ff411aea53086d47084f2374a55bd5a"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "8c17402e1ae46724bd220da90ff0d18b705ba082c51f2ae4a5d66d57bc71410a",
+            "baseline_max_drawdown": -19.625765,
+            "baseline_profit": -16.254289,
+            "early_rejected": false,
+            "baseline_result_sha256": "389ed3db9e4ecb500422d7ccde3316c237b6b259db05e64f42b1691a149923b8",
+            "early_result_sha256": "389ed3db9e4ecb500422d7ccde3316c237b6b259db05e64f42b1691a149923b8"
+          }
+        ]
+      }
+    },
+    "pulse": {
+      "validation": {
+        "strategy": "pulse",
+        "profile_pool": "outputs\\p6b_verified\\pulse\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2025-09-01",
+        "end": "2026-09-01",
+        "evaluations": 8,
+        "fixed_optimizer_warmup": 81,
+        "cold_initialization_seconds": 0.7456901997793466,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 2.134567799977958,
+            "mean_seconds": 0.2668209749972448,
+            "p50": 0.2443019999191165,
+            "p90": 0.26429910003207624,
+            "p99": 0.26429910003207624,
+            "runner_seconds": 2.034558500163257
+          },
+          "early": {
+            "worker_seconds": 2.1377601004205644,
+            "mean_seconds": 0.26722001255257055,
+            "p50": 0.2502923000138253,
+            "p90": 0.30788930016569793,
+            "p99": 0.30788930016569793,
+            "runner_seconds": 2.0314598996192217
+          }
+        },
+        "measurement_wall_seconds": 4.330162199912593,
+        "early_terminated": 0,
+        "termination_rate": 0.0,
+        "terminated_processed_fraction": null,
+        "candles_skipped": 0,
+        "worker_seconds_saved": -0.0031923004426062107,
+        "worker_seconds_saved_per_1000": -0.39903755532577634,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 465752064,
+          "vms": 950177792,
+          "num_page_faults": 335360,
+          "peak_wset": 475652096,
+          "wset": 465752064,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265936,
+          "peak_nonpaged_pool": 71256,
+          "nonpaged_pool": 69488,
+          "pagefile": 950177792,
+          "peak_pagefile": 974573568,
+          "private": 950177792
+        },
+        "available_candles": 280320,
+        "processed_candles": 280320,
+        "all_processed_fraction": 1.0,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "dc370a1b1b83f465324b3840821d0f527b231e84fdad8b23daca1ada02341898",
+            "baseline_max_drawdown": -25.711764,
+            "baseline_profit": -25.269377,
+            "early_rejected": false,
+            "baseline_result_sha256": "0ca72fe8591074c140bf5401994f4ab9e2cbc0fd11bd78585bfd70104c6ebb5d",
+            "early_result_sha256": "0ca72fe8591074c140bf5401994f4ab9e2cbc0fd11bd78585bfd70104c6ebb5d"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "18ef1d921ae5d4f6a87b8d49984cf62c7b7577bb006403e275d2af8e5f2f4dd7",
+            "baseline_max_drawdown": -2.598593,
+            "baseline_profit": -1.786704,
+            "early_rejected": false,
+            "baseline_result_sha256": "5b7f3897bf0df5df98e0f9828af820b7ebf7d1749a44f4ddaa8774d64e8995b3",
+            "early_result_sha256": "5b7f3897bf0df5df98e0f9828af820b7ebf7d1749a44f4ddaa8774d64e8995b3"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "8e3013d3591e9bb18ba9b9b17a76d0f702200376e0ac1d8e67e80b92240f77db",
+            "baseline_max_drawdown": -1.160692,
+            "baseline_profit": -0.929548,
+            "early_rejected": false,
+            "baseline_result_sha256": "cc5c9e88c9b4621a07d8163c740887648812fdd3ff6cc57a1c89c17b7b1a6258",
+            "early_result_sha256": "cc5c9e88c9b4621a07d8163c740887648812fdd3ff6cc57a1c89c17b7b1a6258"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "9f514e24a30993486358f36f6d3a3454168fa940b2d7675dd6425a862bc8da5b",
+            "baseline_max_drawdown": -8.782236,
+            "baseline_profit": -8.682046,
+            "early_rejected": false,
+            "baseline_result_sha256": "a9c07a1785b91338bf3cccdb7a92d2ddba7cfc07b0d77ae44848129316651621",
+            "early_result_sha256": "a9c07a1785b91338bf3cccdb7a92d2ddba7cfc07b0d77ae44848129316651621"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "830749fae5f849b465783114eb29e892658db93d2fa20ff45809ac1afa0bda0c",
+            "baseline_max_drawdown": -2.219762,
+            "baseline_profit": -2.192331,
+            "early_rejected": false,
+            "baseline_result_sha256": "e7093c281a8ecd0df8ac025b716b3da18ca994a5a041afb22e68676a54e526f5",
+            "early_result_sha256": "e7093c281a8ecd0df8ac025b716b3da18ca994a5a041afb22e68676a54e526f5"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f8e6a3f3153a9e9dd0ce5434419db5050d29a5b6c61c35a5a89da9cc61e4bcb3",
+            "baseline_max_drawdown": -3.129569,
+            "baseline_profit": -1.563478,
+            "early_rejected": false,
+            "baseline_result_sha256": "71c611b098429ce735a0bd6a192f5f2189b553b85de36d586570ce5763b2ac7d",
+            "early_result_sha256": "71c611b098429ce735a0bd6a192f5f2189b553b85de36d586570ce5763b2ac7d"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "913ccb4e384eb788eea99275b27b4ce65a3a6566a2d3e7fcad9d3fc034ffcc91",
+            "baseline_max_drawdown": -2.607043,
+            "baseline_profit": 1.126895,
+            "early_rejected": false,
+            "baseline_result_sha256": "8d3aa019b9b1456bd79613d62be17d1d029a93d30fa8a0473e317fcc5cb65ed7",
+            "early_result_sha256": "8d3aa019b9b1456bd79613d62be17d1d029a93d30fa8a0473e317fcc5cb65ed7"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "96446827f59d9f3406884d74832e1387e475e74822d5f0c7e88b120cb348af13",
+            "baseline_max_drawdown": -1.177649,
+            "baseline_profit": 0.939497,
+            "early_rejected": false,
+            "baseline_result_sha256": "39fd0e3af890605e34de2d3865e08582f3028ff955cdc5f61f20eb0438c38725",
+            "early_result_sha256": "39fd0e3af890605e34de2d3865e08582f3028ff955cdc5f61f20eb0438c38725"
+          }
+        ]
+      },
+      "final": {
+        "strategy": "pulse",
+        "profile_pool": "outputs\\p6b_verified\\pulse\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2025-06-01",
+        "end": "2026-09-01",
+        "evaluations": 8,
+        "fixed_optimizer_warmup": 81,
+        "cold_initialization_seconds": 0.9461928000673652,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 2.6377113999333233,
+            "mean_seconds": 0.3297139249916654,
+            "p50": 0.30648230016231537,
+            "p90": 0.36657499987632036,
+            "p99": 0.36657499987632036,
+            "runner_seconds": 2.532499600434676
+          },
+          "early": {
+            "worker_seconds": 2.815083900699392,
+            "mean_seconds": 0.351885487587424,
+            "p50": 0.3435137001797557,
+            "p90": 0.4078355999663472,
+            "p99": 0.4078355999663472,
+            "runner_seconds": 2.681690500350669
+          }
+        },
+        "measurement_wall_seconds": 5.53463299991563,
+        "early_terminated": 0,
+        "termination_rate": 0.0,
+        "terminated_processed_fraction": null,
+        "candles_skipped": 0,
+        "worker_seconds_saved": -0.1773725007660687,
+        "worker_seconds_saved_per_1000": -22.171562595758587,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 484372480,
+          "vms": 968978432,
+          "num_page_faults": 371546,
+          "peak_wset": 514428928,
+          "wset": 484372480,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265936,
+          "peak_nonpaged_pool": 72344,
+          "nonpaged_pool": 70032,
+          "pagefile": 968978432,
+          "peak_pagefile": 1010176000,
+          "private": 968978432
+        },
+        "available_candles": 350976,
+        "processed_candles": 350976,
+        "all_processed_fraction": 1.0,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "dc370a1b1b83f465324b3840821d0f527b231e84fdad8b23daca1ada02341898",
+            "baseline_max_drawdown": -31.959738,
+            "baseline_profit": -31.537177,
+            "early_rejected": false,
+            "baseline_result_sha256": "e3c969f9a07bfa587c757a57ffab85aff77874877853064003cd01d8b9065b7e",
+            "early_result_sha256": "e3c969f9a07bfa587c757a57ffab85aff77874877853064003cd01d8b9065b7e"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "18ef1d921ae5d4f6a87b8d49984cf62c7b7577bb006403e275d2af8e5f2f4dd7",
+            "baseline_max_drawdown": -2.598593,
+            "baseline_profit": -1.751074,
+            "early_rejected": false,
+            "baseline_result_sha256": "e0f961271cb352a62f6282799be734c00cc6faf8b953901e8ae2ecddc2cd24de",
+            "early_result_sha256": "e0f961271cb352a62f6282799be734c00cc6faf8b953901e8ae2ecddc2cd24de"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "8e3013d3591e9bb18ba9b9b17a76d0f702200376e0ac1d8e67e80b92240f77db",
+            "baseline_max_drawdown": -1.160692,
+            "baseline_profit": -0.502462,
+            "early_rejected": false,
+            "baseline_result_sha256": "f96e2f0f1fb8460987f57c39083c15ad5893954a2a3f87a93917718ff6738ba4",
+            "early_result_sha256": "f96e2f0f1fb8460987f57c39083c15ad5893954a2a3f87a93917718ff6738ba4"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "9f514e24a30993486358f36f6d3a3454168fa940b2d7675dd6425a862bc8da5b",
+            "baseline_max_drawdown": -11.172625,
+            "baseline_profit": -11.037927,
+            "early_rejected": false,
+            "baseline_result_sha256": "9f05a8aeedf0bb524406149c8f26e954741e967fe1b002d8044294da129147b3",
+            "early_result_sha256": "9f05a8aeedf0bb524406149c8f26e954741e967fe1b002d8044294da129147b3"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "830749fae5f849b465783114eb29e892658db93d2fa20ff45809ac1afa0bda0c",
+            "baseline_max_drawdown": -2.527249,
+            "baseline_profit": -2.283023,
+            "early_rejected": false,
+            "baseline_result_sha256": "767bee8ba587677d8c9375a719324baa871f1b107a7f6a8a41356cccb6e8bda1",
+            "early_result_sha256": "767bee8ba587677d8c9375a719324baa871f1b107a7f6a8a41356cccb6e8bda1"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f8e6a3f3153a9e9dd0ce5434419db5050d29a5b6c61c35a5a89da9cc61e4bcb3",
+            "baseline_max_drawdown": -3.129569,
+            "baseline_profit": -1.716137,
+            "early_rejected": false,
+            "baseline_result_sha256": "6745f59c95b4b3a15daa55765965012845905caaa3de3e1a3e4927310d834bb1",
+            "early_result_sha256": "6745f59c95b4b3a15daa55765965012845905caaa3de3e1a3e4927310d834bb1"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "913ccb4e384eb788eea99275b27b4ce65a3a6566a2d3e7fcad9d3fc034ffcc91",
+            "baseline_max_drawdown": -2.607043,
+            "baseline_profit": -0.234484,
+            "early_rejected": false,
+            "baseline_result_sha256": "9f74e777e0f92773f2ec38d44b8180cfff7b98d0716e87bbc4985d0f86767270",
+            "early_result_sha256": "9f74e777e0f92773f2ec38d44b8180cfff7b98d0716e87bbc4985d0f86767270"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "96446827f59d9f3406884d74832e1387e475e74822d5f0c7e88b120cb348af13",
+            "baseline_max_drawdown": -1.177649,
+            "baseline_profit": 1.297554,
+            "early_rejected": false,
+            "baseline_result_sha256": "ef3dc58eddd6c6ddb552013a2fdcf75fcc26e8cc1f65461a75cae6a880f4f2ee",
+            "early_result_sha256": "ef3dc58eddd6c6ddb552013a2fdcf75fcc26e8cc1f65461a75cae6a880f4f2ee"
+          }
+        ]
+      },
+      "temporal_recent_window": {
+        "strategy": "pulse",
+        "profile_pool": "outputs\\p6b_verified\\pulse\\baseline\\cycles\\cycle_000001\\discovery_pool_candidates.json",
+        "data": "data_candle/btc_15m_data_2018_to_2026.csv",
+        "timeframe": "15m",
+        "start": "2026-03-01",
+        "end": "2026-09-01",
+        "evaluations": 8,
+        "fixed_optimizer_warmup": 81,
+        "cold_initialization_seconds": 0.47522930009290576,
+        "worker_compute": {
+          "baseline": {
+            "worker_seconds": 1.002695499919355,
+            "mean_seconds": 0.12533693748991936,
+            "p50": 0.11068659997545183,
+            "p90": 0.1469531999900937,
+            "p99": 0.1469531999900937,
+            "runner_seconds": 0.9491104995831847
+          },
+          "early": {
+            "worker_seconds": 1.141475700540468,
+            "mean_seconds": 0.1426844625675585,
+            "p50": 0.12844280013814569,
+            "p90": 0.17607849999330938,
+            "p99": 0.17607849999330938,
+            "runner_seconds": 1.0685712997801602
+          }
+        },
+        "measurement_wall_seconds": 2.1764036999084055,
+        "early_terminated": 0,
+        "termination_rate": 0.0,
+        "terminated_processed_fraction": null,
+        "candles_skipped": 0,
+        "worker_seconds_saved": -0.13878020062111318,
+        "worker_seconds_saved_per_1000": -17.347525077639148,
+        "completed_exact_parity": true,
+        "configured_rejection_parity": true,
+        "memory_bytes": {
+          "rss": 444829696,
+          "vms": 928935936,
+          "num_page_faults": 391781,
+          "peak_wset": 514514944,
+          "wset": 444829696,
+          "peak_paged_pool": 266592,
+          "paged_pool": 265936,
+          "peak_nonpaged_pool": 72344,
+          "nonpaged_pool": 68672,
+          "pagefile": 928935936,
+          "peak_pagefile": 1010794496,
+          "private": 928935936
+        },
+        "available_candles": 141312,
+        "processed_candles": 141312,
+        "all_processed_fraction": 1.0,
+        "candidate_result_checks": [
+          {
+            "candidate": "c000001-000001",
+            "signature": "dc370a1b1b83f465324b3840821d0f527b231e84fdad8b23daca1ada02341898",
+            "baseline_max_drawdown": -15.932056,
+            "baseline_profit": -15.462723,
+            "early_rejected": false,
+            "baseline_result_sha256": "b41e2802aaad76dfff31d3b7cf66173a7e8c11879f258c0138e099b1b406c90a",
+            "early_result_sha256": "b41e2802aaad76dfff31d3b7cf66173a7e8c11879f258c0138e099b1b406c90a"
+          },
+          {
+            "candidate": "c000001-000002",
+            "signature": "18ef1d921ae5d4f6a87b8d49984cf62c7b7577bb006403e275d2af8e5f2f4dd7",
+            "baseline_max_drawdown": -1.292956,
+            "baseline_profit": -1.060351,
+            "early_rejected": false,
+            "baseline_result_sha256": "6d8d3f60e3ead56e5d25d147f682e7c530f618920066e191ed71cdd5f668dd69",
+            "early_result_sha256": "6d8d3f60e3ead56e5d25d147f682e7c530f618920066e191ed71cdd5f668dd69"
+          },
+          {
+            "candidate": "c000001-000003",
+            "signature": "8e3013d3591e9bb18ba9b9b17a76d0f702200376e0ac1d8e67e80b92240f77db",
+            "baseline_max_drawdown": -0.61659,
+            "baseline_profit": -0.61659,
+            "early_rejected": false,
+            "baseline_result_sha256": "922783c0f89a975fd67360ad3f24dc3b883bb4f88749e67c207ca23a6533a4ff",
+            "early_result_sha256": "922783c0f89a975fd67360ad3f24dc3b883bb4f88749e67c207ca23a6533a4ff"
+          },
+          {
+            "candidate": "c000001-000004",
+            "signature": "9f514e24a30993486358f36f6d3a3454168fa940b2d7675dd6425a862bc8da5b",
+            "baseline_max_drawdown": -5.393186,
+            "baseline_profit": -5.382452,
+            "early_rejected": false,
+            "baseline_result_sha256": "ebfc95f4b12c52f1cc504cc3a5a93f2b3f3147485ea6d82bbeffb509663ff9b9",
+            "early_result_sha256": "ebfc95f4b12c52f1cc504cc3a5a93f2b3f3147485ea6d82bbeffb509663ff9b9"
+          },
+          {
+            "candidate": "c000001-000005",
+            "signature": "830749fae5f849b465783114eb29e892658db93d2fa20ff45809ac1afa0bda0c",
+            "baseline_max_drawdown": -1.300724,
+            "baseline_profit": -1.283861,
+            "early_rejected": false,
+            "baseline_result_sha256": "cf3620c7d5b898b61dd173b1a0fa9c9f9e7a786e7727e793233bdde9f526289f",
+            "early_result_sha256": "cf3620c7d5b898b61dd173b1a0fa9c9f9e7a786e7727e793233bdde9f526289f"
+          },
+          {
+            "candidate": "c000001-000006",
+            "signature": "f8e6a3f3153a9e9dd0ce5434419db5050d29a5b6c61c35a5a89da9cc61e4bcb3",
+            "baseline_max_drawdown": -1.666632,
+            "baseline_profit": -1.526804,
+            "early_rejected": false,
+            "baseline_result_sha256": "b91fafc4fbd4f7481ba54e8a55887f12848a12b78ad9c6e8a4c231f27956e55b",
+            "early_result_sha256": "b91fafc4fbd4f7481ba54e8a55887f12848a12b78ad9c6e8a4c231f27956e55b"
+          },
+          {
+            "candidate": "c000001-000007",
+            "signature": "913ccb4e384eb788eea99275b27b4ce65a3a6566a2d3e7fcad9d3fc034ffcc91",
+            "baseline_max_drawdown": -1.558379,
+            "baseline_profit": -0.667553,
+            "early_rejected": false,
+            "baseline_result_sha256": "edf9d38957c97dbac8e01e90c4d12e50de474ccea3cfedb1534b8a2e970877a2",
+            "early_result_sha256": "edf9d38957c97dbac8e01e90c4d12e50de474ccea3cfedb1534b8a2e970877a2"
+          },
+          {
+            "candidate": "c000001-000008",
+            "signature": "96446827f59d9f3406884d74832e1387e475e74822d5f0c7e88b120cb348af13",
+            "baseline_max_drawdown": -1.177649,
+            "baseline_profit": 0.208353,
+            "early_rejected": false,
+            "baseline_result_sha256": "f5ee8525a615144e3e230edc89dfee3804c8f96a9c3e9a5ae6167505e7df3606",
+            "early_result_sha256": "f5ee8525a615144e3e230edc89dfee3804c8f96a9c3e9a5ae6167505e7df3606"
+          }
+        ]
+      }
+    }
+  },
+  "overhead": {
+    "policy_default_enabled": false,
+    "threshold": 45,
+    "threshold_semantic": "new opt-in hard policy",
+    "data_sha256": "da0e7823496d089625ba9c159dd6ede659b7795024ba0b73976244970b66fa62",
+    "strategies": {
+      "ma": {
+        "workers": 2,
+        "first_worker_ready_seconds": 1.5294984998181462,
+        "worker_policy_handshake": [
+          [
+            28400,
+            45
+          ],
+          [
+            28400,
+            45
+          ]
+        ],
+        "task_wall_seconds": 1.8144187000580132,
+        "evaluation_worker_seconds": 3.142425199970603,
+        "task_pickle_bytes": [
+          6645,
+          6611,
+          6609,
+          6616
+        ],
+        "result_pickle_bytes": [
+          13826,
+          13251,
+          12329,
+          14663
+        ],
+        "task_pickle_roundtrip_seconds": 4.790049977600574e-05,
+        "worker_memory_bytes": {
+          "11776": {
+            "rss": 150355968,
+            "vms": 632463360,
+            "num_page_faults": 94004,
+            "peak_wset": 153350144,
+            "wset": 150355968,
+            "peak_paged_pool": 259864,
+            "paged_pool": 259768,
+            "peak_nonpaged_pool": 53216,
+            "nonpaged_pool": 38480,
+            "pagefile": 632463360,
+            "peak_pagefile": 653713408,
+            "private": 632463360
+          },
+          "28400": {
+            "rss": 143568896,
+            "vms": 624914432,
+            "num_page_faults": 93428,
+            "peak_wset": 149643264,
+            "wset": 143568896,
+            "peak_paged_pool": 259864,
+            "paged_pool": 259672,
+            "peak_nonpaged_pool": 50072,
+            "nonpaged_pool": 37664,
+            "pagefile": 624914432,
+            "peak_pagefile": 653701120,
+            "private": 624914432
+          }
+        },
+        "serial_spawn_exact_parity": true,
+        "scope": "Four native optimizer tasks; startup includes existing preload"
+      },
+      "pulse": {
+        "workers": 2,
+        "first_worker_ready_seconds": 1.5102280999999493,
+        "worker_policy_handshake": [
+          [
+            19296,
+            45
+          ],
+          [
+            19296,
+            45
+          ]
+        ],
+        "task_wall_seconds": 0.3380315999966115,
+        "evaluation_worker_seconds": 0.5622717998921871,
+        "task_pickle_bytes": [
+          2582,
+          2582,
+          2582,
+          2582
+        ],
+        "result_pickle_bytes": [
+          62824,
+          45221,
+          44932,
+          51983
+        ],
+        "task_pickle_roundtrip_seconds": 1.9744000164791943e-05,
+        "worker_memory_bytes": {
+          "35352": {
+            "rss": 123174912,
+            "vms": 604270592,
+            "num_page_faults": 84374,
+            "peak_wset": 151023616,
+            "wset": 123174912,
+            "peak_paged_pool": 259864,
+            "paged_pool": 259672,
+            "peak_nonpaged_pool": 81328,
+            "nonpaged_pool": 35080,
+            "pagefile": 604270592,
+            "peak_pagefile": 653869056,
+            "private": 604270592
+          },
+          "19296": {
+            "rss": 122720256,
+            "vms": 603738112,
+            "num_page_faults": 84437,
+            "peak_wset": 151134208,
+            "wset": 122720256,
+            "peak_paged_pool": 259864,
+            "paged_pool": 259768,
+            "peak_nonpaged_pool": 97976,
+            "nonpaged_pool": 35080,
+            "pagefile": 603738112,
+            "peak_pagefile": 653520896,
+            "private": 603738112
+          }
+        },
+        "serial_spawn_exact_parity": true,
+        "scope": "Four native optimizer tasks; startup includes existing preload"
+      }
+    },
+    "moving_average": {
+      "candles": 30000,
+      "repetitions": 12,
+      "previous_median_seconds": 0.012549049919471145,
+      "optimized_median_seconds": 0.00827149988617748,
+      "speedup": 1.5171432137044318,
+      "reduction": 0.3408664449295563,
+      "exact_parity": true
+    }
+  },
+  "process_cpu_profiles": {
+    "timer": "time.process_time",
+    "evaluations_per_profile": 8,
+    "scope": "CPU profiling with cold feature caches and preloaded immutable market window",
+    "strategies": {
+      "ma": {
+        "before": [
+          {
+            "function": "benchmark_runtime.py:23:evaluate",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 30.421875000000004,
+            "seconds_per_evaluation": 3.8027343750000004
+          },
+          {
+            "function": "ma_backtest.py:13:prepare_ma_backtest",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 23.109375,
+            "seconds_per_evaluation": 2.888671875
+          },
+          {
+            "function": "ma_strategy.py:271:prepare_backtest",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 23.109375,
+            "seconds_per_evaluation": 2.888671875
+          },
+          {
+            "function": "ma_backtest.py:85:_cached_indicator",
+            "calls": 160,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 22.984375,
+            "seconds_per_evaluation": 2.873046875
+          },
+          {
+            "function": "ma_strategy.py:132:_get_cached_indicator",
+            "calls": 160,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 22.984375,
+            "seconds_per_evaluation": 2.873046875
+          },
+          {
+            "function": "ma_strategy.py:147:_side_indicators",
+            "calls": 16,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 22.328125,
+            "seconds_per_evaluation": 2.791015625
+          },
+          {
+            "function": "ma_strategy.py:156:cached",
+            "calls": 144,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 22.296875,
+            "seconds_per_evaluation": 2.787109375
+          },
+          {
+            "function": "indicators.py:139:get_ATR_MA",
+            "calls": 13,
+            "cpu_seconds": 5.78125,
+            "cumulative_seconds": 12.953125,
+            "seconds_per_evaluation": 1.619140625
+          },
+          {
+            "function": "ma_strategy.py:168:<lambda>",
+            "calls": 13,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 12.953125,
+            "seconds_per_evaluation": 1.619140625
+          },
+          {
+            "function": "backtest_runner.py:48:run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 7.265625000000001,
+            "seconds_per_evaluation": 0.9082031250000001
+          },
+          {
+            "function": "backtest_runner.py:25:run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 7.265625000000001,
+            "seconds_per_evaluation": 0.9082031250000001
+          },
+          {
+            "function": "backtest_runner.py:87:_run",
+            "calls": 8,
+            "cpu_seconds": 1.375,
+            "cumulative_seconds": 7.250000000000001,
+            "seconds_per_evaluation": 0.9062500000000001
+          },
+          {
+            "function": "~:0:<built-in method builtins.round>",
+            "calls": 1405802,
+            "cpu_seconds": 5.296875,
+            "cumulative_seconds": 5.296875,
+            "seconds_per_evaluation": 0.662109375
+          },
+          {
+            "function": "~:0:<method 'append' of 'list' objects>",
+            "calls": 7199761,
+            "cpu_seconds": 4.515625,
+            "cumulative_seconds": 4.515625,
+            "seconds_per_evaluation": 0.564453125
+          },
+          {
+            "function": "ma_strategy.py:163:<lambda>",
+            "calls": 28,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 3.8906250000000004,
+            "seconds_per_evaluation": 0.48632812500000006
+          },
+          {
+            "function": "cpu_profile.txt:17:previous_ma",
+            "calls": 21,
+            "cpu_seconds": 0.859375,
+            "cumulative_seconds": 2.65625,
+            "seconds_per_evaluation": 0.33203125
+          },
+          {
+            "function": "~:0:<method 'send' of 'generator' objects>",
+            "calls": 161566,
+            "cpu_seconds": 0.25,
+            "cumulative_seconds": 2.09375,
+            "seconds_per_evaluation": 0.26171875
+          },
+          {
+            "function": "indicators.py:85:get_ATR",
+            "calls": 6,
+            "cpu_seconds": 0.734375,
+            "cumulative_seconds": 2.0,
+            "seconds_per_evaluation": 0.25
+          },
+          {
+            "function": "ma_strategy.py:165:<lambda>",
+            "calls": 6,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 2.0,
+            "seconds_per_evaluation": 0.25
+          },
+          {
+            "function": "indicators.py:174:get_RSI",
+            "calls": 6,
+            "cpu_seconds": 0.671875,
+            "cumulative_seconds": 1.9687500000000002,
+            "seconds_per_evaluation": 0.24609375000000003
+          },
+          {
+            "function": "ma_strategy.py:171:<lambda>",
+            "calls": 6,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 1.9687500000000002,
+            "seconds_per_evaluation": 0.24609375000000003
+          },
+          {
+            "function": "ma_strategy.py:430:on_candle",
+            "calls": 161566,
+            "cpu_seconds": 1.28125,
+            "cumulative_seconds": 1.8437500000000002,
+            "seconds_per_evaluation": 0.23046875000000003
+          },
+          {
+            "function": "backtest_execution.py:84:mark_account",
+            "calls": 190452,
+            "cpu_seconds": 0.53125,
+            "cumulative_seconds": 1.6875,
+            "seconds_per_evaluation": 0.2109375
+          },
+          {
+            "function": "indicators.py:163:get_volume_avg",
+            "calls": 7,
+            "cpu_seconds": 0.6875,
+            "cumulative_seconds": 1.421875,
+            "seconds_per_evaluation": 0.177734375
+          },
+          {
+            "function": "ma_strategy.py:170:<lambda>",
+            "calls": 7,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 1.421875,
+            "seconds_per_evaluation": 0.177734375
+          },
+          {
+            "function": "indicators.py:21:get_EMA",
+            "calls": 7,
+            "cpu_seconds": 0.3125,
+            "cumulative_seconds": 1.234375,
+            "seconds_per_evaluation": 0.154296875
+          },
+          {
+            "function": "missing.py:101:isna",
+            "calls": 557844,
+            "cpu_seconds": 0.5625,
+            "cumulative_seconds": 1.125,
+            "seconds_per_evaluation": 0.140625
+          },
+          {
+            "function": "~:0:<built-in method builtins.sum>",
+            "calls": 534729,
+            "cpu_seconds": 1.046875,
+            "cumulative_seconds": 1.046875,
+            "seconds_per_evaluation": 0.130859375
+          },
+          {
+            "function": "~:0:<built-in method builtins.max>",
+            "calls": 1127266,
+            "cpu_seconds": 0.6875,
+            "cumulative_seconds": 0.703125,
+            "seconds_per_evaluation": 0.087890625
+          },
+          {
+            "function": "ma_strategy.py:203:_side_cross_events",
+            "calls": 15,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 0.6875,
+            "seconds_per_evaluation": 0.0859375
+          },
+          {
+            "function": "ma_strategy.py:181:_update_side_cross",
+            "calls": 9862,
+            "cpu_seconds": 0.265625,
+            "cumulative_seconds": 0.625,
+            "seconds_per_evaluation": 0.078125
+          },
+          {
+            "function": "backtest_runner.py:60:_check_termination",
+            "calls": 191784,
+            "cpu_seconds": 0.1875,
+            "cumulative_seconds": 0.609375,
+            "seconds_per_evaluation": 0.076171875
+          },
+          {
+            "function": "~:0:<built-in method builtins.abs>",
+            "calls": 790699,
+            "cpu_seconds": 0.59375,
+            "cumulative_seconds": 0.59375,
+            "seconds_per_evaluation": 0.07421875
+          },
+          {
+            "function": "trade_engine.py:780:accrued_position_costs",
+            "calls": 29927,
+            "cpu_seconds": 0.0625,
+            "cumulative_seconds": 0.5625,
+            "seconds_per_evaluation": 0.0703125
+          },
+          {
+            "function": "missing.py:184:_isna",
+            "calls": 557844,
+            "cpu_seconds": 0.5625,
+            "cumulative_seconds": 0.5625,
+            "seconds_per_evaluation": 0.0703125
+          },
+          {
+            "function": "trade_engine.py:486:_update_drawdown",
+            "calls": 191104,
+            "cpu_seconds": 0.34375,
+            "cumulative_seconds": 0.515625,
+            "seconds_per_evaluation": 0.064453125
+          },
+          {
+            "function": "trade_engine.py:471:_funding_cost",
+            "calls": 30579,
+            "cpu_seconds": 0.25,
+            "cumulative_seconds": 0.5,
+            "seconds_per_evaluation": 0.0625
+          },
+          {
+            "function": "~:0:<built-in method builtins.len>",
+            "calls": 929406,
+            "cpu_seconds": 0.5,
+            "cumulative_seconds": 0.5,
+            "seconds_per_evaluation": 0.0625
+          },
+          {
+            "function": "ma_strategy.py:379:before_candle",
+            "calls": 190449,
+            "cpu_seconds": 0.4375,
+            "cumulative_seconds": 0.48437500000000006,
+            "seconds_per_evaluation": 0.06054687500000001
+          },
+          {
+            "function": "evaluation_termination.py:27:observe",
+            "calls": 191784,
+            "cpu_seconds": 0.203125,
+            "cumulative_seconds": 0.421875,
+            "seconds_per_evaluation": 0.052734375
+          },
+          {
+            "function": "<string>:1:<lambda>",
+            "calls": 191781,
+            "cpu_seconds": 0.23437500000000003,
+            "cumulative_seconds": 0.390625,
+            "seconds_per_evaluation": 0.048828125
+          },
+          {
+            "function": "ma_backtest.py:285:<lambda>",
+            "calls": 7,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.375,
+            "seconds_per_evaluation": 0.046875
+          },
+          {
+            "function": "backtest_execution.py:121:execute_decision",
+            "calls": 1332,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.328125,
+            "seconds_per_evaluation": 0.041015625
+          },
+          {
+            "function": "ma_backtest.py:280:<lambda>",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.3125,
+            "seconds_per_evaluation": 0.0390625
+          },
+          {
+            "function": "~:0:<built-in method builtins.min>",
+            "calls": 287660,
+            "cpu_seconds": 0.28125,
+            "cumulative_seconds": 0.28125,
+            "seconds_per_evaluation": 0.03515625
+          }
+        ],
+        "after": [
+          {
+            "function": "benchmark_runtime.py:23:evaluate",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 29.796875000000004,
+            "seconds_per_evaluation": 3.7246093750000004
+          },
+          {
+            "function": "ma_backtest.py:13:prepare_ma_backtest",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 22.40625,
+            "seconds_per_evaluation": 2.80078125
+          },
+          {
+            "function": "ma_strategy.py:271:prepare_backtest",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 22.40625,
+            "seconds_per_evaluation": 2.80078125
+          },
+          {
+            "function": "ma_backtest.py:85:_cached_indicator",
+            "calls": 160,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 22.28125,
+            "seconds_per_evaluation": 2.78515625
+          },
+          {
+            "function": "ma_strategy.py:132:_get_cached_indicator",
+            "calls": 160,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 22.28125,
+            "seconds_per_evaluation": 2.78515625
+          },
+          {
+            "function": "ma_strategy.py:147:_side_indicators",
+            "calls": 16,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 21.578125,
+            "seconds_per_evaluation": 2.697265625
+          },
+          {
+            "function": "ma_strategy.py:156:cached",
+            "calls": 144,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 21.546875,
+            "seconds_per_evaluation": 2.693359375
+          },
+          {
+            "function": "indicators.py:139:get_ATR_MA",
+            "calls": 13,
+            "cpu_seconds": 5.84375,
+            "cumulative_seconds": 13.09375,
+            "seconds_per_evaluation": 1.63671875
+          },
+          {
+            "function": "ma_strategy.py:168:<lambda>",
+            "calls": 13,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 13.09375,
+            "seconds_per_evaluation": 1.63671875
+          },
+          {
+            "function": "backtest_runner.py:48:run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 7.343750000000001,
+            "seconds_per_evaluation": 0.9179687500000001
+          },
+          {
+            "function": "backtest_runner.py:25:run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 7.343750000000001,
+            "seconds_per_evaluation": 0.9179687500000001
+          },
+          {
+            "function": "backtest_runner.py:87:_run",
+            "calls": 8,
+            "cpu_seconds": 1.328125,
+            "cumulative_seconds": 7.328125000000001,
+            "seconds_per_evaluation": 0.9160156250000001
+          },
+          {
+            "function": "~:0:<built-in method builtins.round>",
+            "calls": 1405802,
+            "cpu_seconds": 4.953125,
+            "cumulative_seconds": 4.953125,
+            "seconds_per_evaluation": 0.619140625
+          },
+          {
+            "function": "~:0:<method 'append' of 'list' objects>",
+            "calls": 7199761,
+            "cpu_seconds": 4.796875,
+            "cumulative_seconds": 4.796875,
+            "seconds_per_evaluation": 0.599609375
+          },
+          {
+            "function": "ma_strategy.py:163:<lambda>",
+            "calls": 28,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 3.234375,
+            "seconds_per_evaluation": 0.404296875
+          },
+          {
+            "function": "~:0:<method 'send' of 'generator' objects>",
+            "calls": 161566,
+            "cpu_seconds": 0.34375,
+            "cumulative_seconds": 2.296875,
+            "seconds_per_evaluation": 0.287109375
+          },
+          {
+            "function": "ma_strategy.py:430:on_candle",
+            "calls": 161566,
+            "cpu_seconds": 1.359375,
+            "cumulative_seconds": 1.9531250000000002,
+            "seconds_per_evaluation": 0.24414062500000003
+          },
+          {
+            "function": "indicators.py:11:get_MA",
+            "calls": 21,
+            "cpu_seconds": 0.890625,
+            "cumulative_seconds": 1.9062500000000002,
+            "seconds_per_evaluation": 0.23828125000000003
+          },
+          {
+            "function": "indicators.py:174:get_RSI",
+            "calls": 6,
+            "cpu_seconds": 0.75,
+            "cumulative_seconds": 1.8906250000000002,
+            "seconds_per_evaluation": 0.23632812500000003
+          },
+          {
+            "function": "ma_strategy.py:171:<lambda>",
+            "calls": 6,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 1.8906250000000002,
+            "seconds_per_evaluation": 0.23632812500000003
+          },
+          {
+            "function": "indicators.py:85:get_ATR",
+            "calls": 6,
+            "cpu_seconds": 0.703125,
+            "cumulative_seconds": 1.8593750000000002,
+            "seconds_per_evaluation": 0.23242187500000003
+          },
+          {
+            "function": "ma_strategy.py:165:<lambda>",
+            "calls": 6,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 1.8593750000000002,
+            "seconds_per_evaluation": 0.23242187500000003
+          },
+          {
+            "function": "backtest_execution.py:84:mark_account",
+            "calls": 190452,
+            "cpu_seconds": 0.34375,
+            "cumulative_seconds": 1.515625,
+            "seconds_per_evaluation": 0.189453125
+          },
+          {
+            "function": "indicators.py:163:get_volume_avg",
+            "calls": 7,
+            "cpu_seconds": 0.671875,
+            "cumulative_seconds": 1.421875,
+            "seconds_per_evaluation": 0.177734375
+          },
+          {
+            "function": "ma_strategy.py:170:<lambda>",
+            "calls": 7,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 1.421875,
+            "seconds_per_evaluation": 0.177734375
+          },
+          {
+            "function": "indicators.py:21:get_EMA",
+            "calls": 7,
+            "cpu_seconds": 0.359375,
+            "cumulative_seconds": 1.328125,
+            "seconds_per_evaluation": 0.166015625
+          },
+          {
+            "function": "~:0:<built-in method builtins.sum>",
+            "calls": 534729,
+            "cpu_seconds": 1.078125,
+            "cumulative_seconds": 1.078125,
+            "seconds_per_evaluation": 0.134765625
+          },
+          {
+            "function": "~:0:<built-in method builtins.max>",
+            "calls": 1127266,
+            "cpu_seconds": 0.765625,
+            "cumulative_seconds": 0.78125,
+            "seconds_per_evaluation": 0.09765625
+          },
+          {
+            "function": "ma_strategy.py:203:_side_cross_events",
+            "calls": 15,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 0.734375,
+            "seconds_per_evaluation": 0.091796875
+          },
+          {
+            "function": "backtest_runner.py:60:_check_termination",
+            "calls": 191784,
+            "cpu_seconds": 0.390625,
+            "cumulative_seconds": 0.71875,
+            "seconds_per_evaluation": 0.08984375
+          },
+          {
+            "function": "ma_strategy.py:181:_update_side_cross",
+            "calls": 9862,
+            "cpu_seconds": 0.296875,
+            "cumulative_seconds": 0.671875,
+            "seconds_per_evaluation": 0.083984375
+          },
+          {
+            "function": "trade_engine.py:486:_update_drawdown",
+            "calls": 191104,
+            "cpu_seconds": 0.421875,
+            "cumulative_seconds": 0.640625,
+            "seconds_per_evaluation": 0.080078125
+          },
+          {
+            "function": "~:0:<built-in method builtins.len>",
+            "calls": 929406,
+            "cpu_seconds": 0.48437500000000006,
+            "cumulative_seconds": 0.48437500000000006,
+            "seconds_per_evaluation": 0.06054687500000001
+          },
+          {
+            "function": "trade_engine.py:780:accrued_position_costs",
+            "calls": 29927,
+            "cpu_seconds": 0.078125,
+            "cumulative_seconds": 0.45312500000000006,
+            "seconds_per_evaluation": 0.05664062500000001
+          },
+          {
+            "function": "<string>:1:<lambda>",
+            "calls": 191781,
+            "cpu_seconds": 0.265625,
+            "cumulative_seconds": 0.40625,
+            "seconds_per_evaluation": 0.05078125
+          },
+          {
+            "function": "ma_backtest.py:280:<lambda>",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.390625,
+            "seconds_per_evaluation": 0.048828125
+          },
+          {
+            "function": "~:0:<built-in method builtins.abs>",
+            "calls": 790699,
+            "cpu_seconds": 0.390625,
+            "cumulative_seconds": 0.390625,
+            "seconds_per_evaluation": 0.048828125
+          },
+          {
+            "function": "ma_strategy.py:379:before_candle",
+            "calls": 190449,
+            "cpu_seconds": 0.359375,
+            "cumulative_seconds": 0.375,
+            "seconds_per_evaluation": 0.046875
+          },
+          {
+            "function": "trade_engine.py:471:_funding_cost",
+            "calls": 30579,
+            "cpu_seconds": 0.23437500000000003,
+            "cumulative_seconds": 0.375,
+            "seconds_per_evaluation": 0.046875
+          },
+          {
+            "function": "backtest_execution.py:121:execute_decision",
+            "calls": 1332,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.34375,
+            "seconds_per_evaluation": 0.04296875
+          },
+          {
+            "function": "ma_backtest.py:285:<lambda>",
+            "calls": 7,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.34375,
+            "seconds_per_evaluation": 0.04296875
+          },
+          {
+            "function": "evaluation_termination.py:27:observe",
+            "calls": 191784,
+            "cpu_seconds": 0.265625,
+            "cumulative_seconds": 0.328125,
+            "seconds_per_evaluation": 0.041015625
+          },
+          {
+            "function": "strategy_contract.py:29:read_only",
+            "calls": 76805,
+            "cpu_seconds": 0.203125,
+            "cumulative_seconds": 0.296875,
+            "seconds_per_evaluation": 0.037109375
+          },
+          {
+            "function": "~:0:<built-in method builtins.any>",
+            "calls": 76936,
+            "cpu_seconds": 0.25,
+            "cumulative_seconds": 0.296875,
+            "seconds_per_evaluation": 0.037109375
+          },
+          {
+            "function": "~:0:<built-in method math.isnan>",
+            "calls": 557844,
+            "cpu_seconds": 0.28125,
+            "cumulative_seconds": 0.28125,
+            "seconds_per_evaluation": 0.03515625
+          }
+        ],
+        "exact_parity": true
+      },
+      "pulse": {
+        "before": [
+          {
+            "function": "benchmark_runtime.py:23:evaluate",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 8.34375,
+            "seconds_per_evaluation": 1.04296875
+          },
+          {
+            "function": "backtest_runner.py:166:_run_phased",
+            "calls": 8,
+            "cpu_seconds": 1.359375,
+            "cumulative_seconds": 8.09375,
+            "seconds_per_evaluation": 1.01171875
+          },
+          {
+            "function": "backtest_runner.py:48:run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 8.09375,
+            "seconds_per_evaluation": 1.01171875
+          },
+          {
+            "function": "backtest_runner.py:87:_run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 8.09375,
+            "seconds_per_evaluation": 1.01171875
+          },
+          {
+            "function": "backtest_runner.py:25:run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 8.09375,
+            "seconds_per_evaluation": 1.01171875
+          },
+          {
+            "function": "pulse_logic.py:165:on_candle",
+            "calls": 210432,
+            "cpu_seconds": 1.046875,
+            "cumulative_seconds": 2.546875,
+            "seconds_per_evaluation": 0.318359375
+          },
+          {
+            "function": "backtest_execution.py:84:mark_account",
+            "calls": 210432,
+            "cpu_seconds": 0.375,
+            "cumulative_seconds": 1.015625,
+            "seconds_per_evaluation": 0.126953125
+          },
+          {
+            "function": "backtest_runner.py:202:execute",
+            "calls": 2423,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 0.9062500000000001,
+            "seconds_per_evaluation": 0.11328125000000001
+          },
+          {
+            "function": "pulse_daily.py:27:observe",
+            "calls": 211857,
+            "cpu_seconds": 0.46875000000000006,
+            "cumulative_seconds": 0.71875,
+            "seconds_per_evaluation": 0.08984375
+          },
+          {
+            "function": "backtest_runner.py:60:_check_termination",
+            "calls": 213313,
+            "cpu_seconds": 0.328125,
+            "cumulative_seconds": 0.703125,
+            "seconds_per_evaluation": 0.087890625
+          },
+          {
+            "function": "<string>:1:<lambda>",
+            "calls": 215630,
+            "cpu_seconds": 0.359375,
+            "cumulative_seconds": 0.640625,
+            "seconds_per_evaluation": 0.080078125
+          },
+          {
+            "function": "trade_engine.py:486:_update_drawdown",
+            "calls": 211819,
+            "cpu_seconds": 0.46875000000000006,
+            "cumulative_seconds": 0.609375,
+            "seconds_per_evaluation": 0.076171875
+          },
+          {
+            "function": "backtest_execution.py:121:execute_decision",
+            "calls": 2386,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.5625,
+            "seconds_per_evaluation": 0.0703125
+          },
+          {
+            "function": "~:0:<built-in method builtins.getattr>",
+            "calls": 297958,
+            "cpu_seconds": 0.390625,
+            "cumulative_seconds": 0.546875,
+            "seconds_per_evaluation": 0.068359375
+          },
+          {
+            "function": "backtest_execution.py:223:close_reference",
+            "calls": 1387,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.375,
+            "seconds_per_evaluation": 0.046875
+          },
+          {
+            "function": "evaluation_termination.py:27:observe",
+            "calls": 213313,
+            "cpu_seconds": 0.328125,
+            "cumulative_seconds": 0.375,
+            "seconds_per_evaluation": 0.046875
+          },
+          {
+            "function": "pulse_features.py:71:entry_filter_reason",
+            "calls": 34161,
+            "cpu_seconds": 0.28125,
+            "cumulative_seconds": 0.34375,
+            "seconds_per_evaluation": 0.04296875
+          },
+          {
+            "function": "trade_engine.py:774:close_at_reference",
+            "calls": 1387,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.3125,
+            "seconds_per_evaluation": 0.0390625
+          },
+          {
+            "function": "pulse_daily.py:13:begin",
+            "calls": 210432,
+            "cpu_seconds": 0.28125,
+            "cumulative_seconds": 0.296875,
+            "seconds_per_evaluation": 0.037109375
+          },
+          {
+            "function": "~:0:<built-in method __new__ of type object at 0x00007FFCEA8198A0>",
+            "calls": 215869,
+            "cpu_seconds": 0.28125,
+            "cumulative_seconds": 0.28125,
+            "seconds_per_evaluation": 0.03515625
+          },
+          {
+            "function": "~:0:<built-in method builtins.min>",
+            "calls": 434986,
+            "cpu_seconds": 0.265625,
+            "cumulative_seconds": 0.265625,
+            "seconds_per_evaluation": 0.033203125
+          },
+          {
+            "function": "pulse_backtest.py:16:prepare_pulse_backtest",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.25,
+            "seconds_per_evaluation": 0.03125
+          },
+          {
+            "function": "strategy_contract.py:38:execution_observation",
+            "calls": 2881,
+            "cpu_seconds": 0.125,
+            "cumulative_seconds": 0.25,
+            "seconds_per_evaluation": 0.03125
+          },
+          {
+            "function": "trade_engine.py:645:open_risk_position",
+            "calls": 1388,
+            "cpu_seconds": 0.046875,
+            "cumulative_seconds": 0.21875,
+            "seconds_per_evaluation": 0.02734375
+          },
+          {
+            "function": "pulse_strategy.py:55:_prepare",
+            "calls": 8,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.21875,
+            "seconds_per_evaluation": 0.02734375
+          },
+          {
+            "function": "backtest_execution.py:240:phase_exits",
+            "calls": 19712,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 0.21875,
+            "seconds_per_evaluation": 0.02734375
+          },
+          {
+            "function": "trade_engine.py:787:close_short",
+            "calls": 900,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.203125,
+            "seconds_per_evaluation": 0.025390625
+          },
+          {
+            "function": "trade_engine.py:753:execute_protective_exit",
+            "calls": 495,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.15625,
+            "seconds_per_evaluation": 0.01953125
+          },
+          {
+            "function": "pulse_logic.py:62:opening_work_pending",
+            "calls": 210432,
+            "cpu_seconds": 0.15625,
+            "cumulative_seconds": 0.15625,
+            "seconds_per_evaluation": 0.01953125
+          },
+          {
+            "function": "trade_engine.py:1272:_calculate_close_short",
+            "calls": 900,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 0.140625,
+            "seconds_per_evaluation": 0.017578125
+          },
+          {
+            "function": "~:0:<method 'update' of 'dict' objects>",
+            "calls": 211921,
+            "cpu_seconds": 0.140625,
+            "cumulative_seconds": 0.140625,
+            "seconds_per_evaluation": 0.017578125
+          },
+          {
+            "function": "backtest_execution.py:66:_refresh_snapshot",
+            "calls": 2783,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 0.125,
+            "seconds_per_evaluation": 0.015625
+          },
+          {
+            "function": "datetimes.py:678:to_datetime",
+            "calls": 10,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.109375,
+            "seconds_per_evaluation": 0.013671875
+          },
+          {
+            "function": "datetimes.py:458:_array_strptime_with_fallback",
+            "calls": 10,
+            "cpu_seconds": 0.109375,
+            "cumulative_seconds": 0.109375,
+            "seconds_per_evaluation": 0.013671875
+          },
+          {
+            "function": "datetimes.py:316:_convert_listlike_datetimes",
+            "calls": 10,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.109375,
+            "seconds_per_evaluation": 0.013671875
+          },
+          {
+            "function": "trade_engine.py:601:close_long",
+            "calls": 487,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.109375,
+            "seconds_per_evaluation": 0.013671875
+          },
+          {
+            "function": "backtest_execution.py:80:position_snapshot",
+            "calls": 2881,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.109375,
+            "seconds_per_evaluation": 0.013671875
+          },
+          {
+            "function": "backtest_execution.py:72:<genexpr>",
+            "calls": 4171,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 0.09375,
+            "seconds_per_evaluation": 0.01171875
+          },
+          {
+            "function": "~:0:<method 'send' of 'generator' objects>",
+            "calls": 4597,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.09375,
+            "seconds_per_evaluation": 0.01171875
+          },
+          {
+            "function": "trade_engine.py:1180:_calculate_open_short",
+            "calls": 900,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          },
+          {
+            "function": "trade_engine.py:1885:finalize_account",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          },
+          {
+            "function": "pulse_backtest.py:79:finalize",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          },
+          {
+            "function": "pulse_features.py:32:quality_features",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          },
+          {
+            "function": "trade_engine.py:573:open_short",
+            "calls": 900,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          },
+          {
+            "function": "pulse_logic.py:109:_execute_pending",
+            "calls": 4597,
+            "cpu_seconds": 0.0625,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          }
+        ],
+        "after": [
+          {
+            "function": "benchmark_runtime.py:23:evaluate",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 7.875000000000001,
+            "seconds_per_evaluation": 0.9843750000000001
+          },
+          {
+            "function": "backtest_runner.py:48:run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 7.609375000000001,
+            "seconds_per_evaluation": 0.9511718750000001
+          },
+          {
+            "function": "backtest_runner.py:87:_run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 7.609375000000001,
+            "seconds_per_evaluation": 0.9511718750000001
+          },
+          {
+            "function": "backtest_runner.py:25:run",
+            "calls": 8,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 7.609375000000001,
+            "seconds_per_evaluation": 0.9511718750000001
+          },
+          {
+            "function": "backtest_runner.py:166:_run_phased",
+            "calls": 8,
+            "cpu_seconds": 1.171875,
+            "cumulative_seconds": 7.609375000000001,
+            "seconds_per_evaluation": 0.9511718750000001
+          },
+          {
+            "function": "pulse_logic.py:165:on_candle",
+            "calls": 210432,
+            "cpu_seconds": 1.0,
+            "cumulative_seconds": 2.671875,
+            "seconds_per_evaluation": 0.333984375
+          },
+          {
+            "function": "backtest_runner.py:60:_check_termination",
+            "calls": 213313,
+            "cpu_seconds": 0.53125,
+            "cumulative_seconds": 1.015625,
+            "seconds_per_evaluation": 0.126953125
+          },
+          {
+            "function": "pulse_daily.py:27:observe",
+            "calls": 211857,
+            "cpu_seconds": 0.609375,
+            "cumulative_seconds": 0.9531250000000001,
+            "seconds_per_evaluation": 0.11914062500000001
+          },
+          {
+            "function": "backtest_execution.py:84:mark_account",
+            "calls": 210432,
+            "cpu_seconds": 0.28125,
+            "cumulative_seconds": 0.703125,
+            "seconds_per_evaluation": 0.087890625
+          },
+          {
+            "function": "backtest_runner.py:202:execute",
+            "calls": 2423,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.671875,
+            "seconds_per_evaluation": 0.083984375
+          },
+          {
+            "function": "<string>:1:<lambda>",
+            "calls": 215630,
+            "cpu_seconds": 0.34375,
+            "cumulative_seconds": 0.5,
+            "seconds_per_evaluation": 0.0625
+          },
+          {
+            "function": "~:0:<built-in method builtins.getattr>",
+            "calls": 297958,
+            "cpu_seconds": 0.359375,
+            "cumulative_seconds": 0.5,
+            "seconds_per_evaluation": 0.0625
+          },
+          {
+            "function": "evaluation_termination.py:27:observe",
+            "calls": 213313,
+            "cpu_seconds": 0.3125,
+            "cumulative_seconds": 0.48437500000000006,
+            "seconds_per_evaluation": 0.06054687500000001
+          },
+          {
+            "function": "backtest_execution.py:121:execute_decision",
+            "calls": 2386,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.4375,
+            "seconds_per_evaluation": 0.0546875
+          },
+          {
+            "function": "pulse_features.py:71:entry_filter_reason",
+            "calls": 34161,
+            "cpu_seconds": 0.265625,
+            "cumulative_seconds": 0.421875,
+            "seconds_per_evaluation": 0.052734375
+          },
+          {
+            "function": "trade_engine.py:486:_update_drawdown",
+            "calls": 211819,
+            "cpu_seconds": 0.25,
+            "cumulative_seconds": 0.390625,
+            "seconds_per_evaluation": 0.048828125
+          },
+          {
+            "function": "~:0:<built-in method builtins.min>",
+            "calls": 434986,
+            "cpu_seconds": 0.3125,
+            "cumulative_seconds": 0.3125,
+            "seconds_per_evaluation": 0.0390625
+          },
+          {
+            "function": "backtest_execution.py:223:close_reference",
+            "calls": 1387,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.28125,
+            "seconds_per_evaluation": 0.03515625
+          },
+          {
+            "function": "backtest_execution.py:240:phase_exits",
+            "calls": 19712,
+            "cpu_seconds": 0.09375,
+            "cumulative_seconds": 0.23437500000000003,
+            "seconds_per_evaluation": 0.029296875000000003
+          },
+          {
+            "function": "pulse_backtest.py:16:prepare_pulse_backtest",
+            "calls": 8,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.21875,
+            "seconds_per_evaluation": 0.02734375
+          },
+          {
+            "function": "pulse_strategy.py:55:_prepare",
+            "calls": 8,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.1875,
+            "seconds_per_evaluation": 0.0234375
+          },
+          {
+            "function": "pulse_daily.py:13:begin",
+            "calls": 210432,
+            "cpu_seconds": 0.1875,
+            "cumulative_seconds": 0.1875,
+            "seconds_per_evaluation": 0.0234375
+          },
+          {
+            "function": "backtest_execution.py:80:position_snapshot",
+            "calls": 2881,
+            "cpu_seconds": 0.03125,
+            "cumulative_seconds": 0.1875,
+            "seconds_per_evaluation": 0.0234375
+          },
+          {
+            "function": "strategy_contract.py:38:execution_observation",
+            "calls": 2881,
+            "cpu_seconds": 0.078125,
+            "cumulative_seconds": 0.171875,
+            "seconds_per_evaluation": 0.021484375
+          },
+          {
+            "function": "~:0:<method 'update' of 'dict' objects>",
+            "calls": 211921,
+            "cpu_seconds": 0.171875,
+            "cumulative_seconds": 0.171875,
+            "seconds_per_evaluation": 0.021484375
+          },
+          {
+            "function": "~:0:<built-in method builtins.abs>",
+            "calls": 213673,
+            "cpu_seconds": 0.171875,
+            "cumulative_seconds": 0.171875,
+            "seconds_per_evaluation": 0.021484375
+          },
+          {
+            "function": "backtest_execution.py:66:_refresh_snapshot",
+            "calls": 2783,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.15625,
+            "seconds_per_evaluation": 0.01953125
+          },
+          {
+            "function": "~:0:<built-in method __new__ of type object at 0x00007FFCEA8198A0>",
+            "calls": 215869,
+            "cpu_seconds": 0.15625,
+            "cumulative_seconds": 0.15625,
+            "seconds_per_evaluation": 0.01953125
+          },
+          {
+            "function": "~:0:<method '__getitem__' of 'dict' objects>",
+            "calls": 193420,
+            "cpu_seconds": 0.15625,
+            "cumulative_seconds": 0.15625,
+            "seconds_per_evaluation": 0.01953125
+          },
+          {
+            "function": "trade_engine.py:645:open_risk_position",
+            "calls": 1388,
+            "cpu_seconds": 0.046875,
+            "cumulative_seconds": 0.140625,
+            "seconds_per_evaluation": 0.017578125
+          },
+          {
+            "function": "dataclasses.py:1308:fields",
+            "calls": 2897,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.140625,
+            "seconds_per_evaluation": 0.017578125
+          },
+          {
+            "function": "trade_engine.py:774:close_at_reference",
+            "calls": 1387,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.140625,
+            "seconds_per_evaluation": 0.017578125
+          },
+          {
+            "function": "pulse_logic.py:62:opening_work_pending",
+            "calls": 210432,
+            "cpu_seconds": 0.140625,
+            "cumulative_seconds": 0.140625,
+            "seconds_per_evaluation": 0.017578125
+          },
+          {
+            "function": "backtest_execution.py:72:<genexpr>",
+            "calls": 4171,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.125,
+            "seconds_per_evaluation": 0.015625
+          },
+          {
+            "function": "datetimes.py:316:_convert_listlike_datetimes",
+            "calls": 10,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.09375,
+            "seconds_per_evaluation": 0.01171875
+          },
+          {
+            "function": "datetimes.py:678:to_datetime",
+            "calls": 10,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.09375,
+            "seconds_per_evaluation": 0.01171875
+          },
+          {
+            "function": "dataclasses.py:1323:<genexpr>",
+            "calls": 33947,
+            "cpu_seconds": 0.09375,
+            "cumulative_seconds": 0.09375,
+            "seconds_per_evaluation": 0.01171875
+          },
+          {
+            "function": "trade_engine.py:787:close_short",
+            "calls": 900,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.09375,
+            "seconds_per_evaluation": 0.01171875
+          },
+          {
+            "function": "~:0:<built-in method builtins.isinstance>",
+            "calls": 127749,
+            "cpu_seconds": 0.078125,
+            "cumulative_seconds": 0.09375,
+            "seconds_per_evaluation": 0.01171875
+          },
+          {
+            "function": "datetimes.py:458:_array_strptime_with_fallback",
+            "calls": 10,
+            "cpu_seconds": 0.078125,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          },
+          {
+            "function": "pulse_logic.py:66:emit",
+            "calls": 36883,
+            "cpu_seconds": 0.0625,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          },
+          {
+            "function": "trade_engine.py:753:execute_protective_exit",
+            "calls": 495,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          },
+          {
+            "function": "~:0:<method 'send' of 'generator' objects>",
+            "calls": 4597,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.078125,
+            "seconds_per_evaluation": 0.009765625
+          },
+          {
+            "function": "rolling.py:460:_apply_columnwise",
+            "calls": 58,
+            "cpu_seconds": 0.0,
+            "cumulative_seconds": 0.0625,
+            "seconds_per_evaluation": 0.0078125
+          },
+          {
+            "function": "rolling.py:440:_apply_series",
+            "calls": 58,
+            "cpu_seconds": 0.015625,
+            "cumulative_seconds": 0.0625,
+            "seconds_per_evaluation": 0.0078125
+          }
+        ],
+        "exact_parity": true
+      }
+    }
+  },
+  "isolated_feature_conversion": {
+    "candles": 30000,
+    "repetitions": 12,
+    "previous_median_seconds": 0.012549049919471145,
+    "optimized_median_seconds": 0.00827149988617748,
+    "speedup": 1.5171432137044318,
+    "reduction": 0.3408664449295563,
+    "exact_parity": true
+  },
+  "files_changed": [
+    "backtest_runner.py",
+    "campaign_transfer.py",
+    "evaluation_termination.py",
+    "indicators.py",
+    "optimization_ranking.py",
+    "optimize.py",
+    "optimize_resume.py",
+    "optimizer_cli.py",
+    "optimizer_discovery.py",
+    "optimizer_evidence.py",
+    "optimizer_learning.py",
+    "optimizer_selection.py",
+    "optimizer_temporal.py",
+    "strategy_adapter.py",
+    "tests/test_evaluation_termination.py",
+    "tests/test_indicators.py",
+    "tools/benchmark_runtime.py",
+    "tools/benchmark_discovery.py",
+    "docs/RUNTIME_PERFORMANCE.md",
+    "docs/runtime_performance_measurements.json"
+  ],
+  "pre_existing_changes_excluded": [
+    "ma_strategy_config.py",
+    "Phase 6A/B additions other than the scoped-policy wrapper in tools/benchmark_discovery.py"
+  ],
+  "atomic_checkpoint_probe": {
+    "repetitions": 20,
+    "checkpoint_bytes": 82441,
+    "median_wall_seconds": 0.0037612500600516796,
+    "scope": "Existing atomic _write_json on an existing 53KB state; isolated warm-filesystem probe"
+  },
+  "python_version": "3.13.9",
+  "reference_implementation": "Previous scalar MA conversion isolated by benchmark monkeypatch; all other runtime code identical",
+  "source_sha256": {
+    "backtest_runner.py": "1ccd102e44f26e8e8e5271b4437ed8bafb9cdbc8aaa5299353f19d0d99d2e23b",
+    "campaign_transfer.py": "b6c1073bf15325972925a562645cd5e3c57f53e8e3bc4d640fa30e03c128b393",
+    "evaluation_termination.py": "a7d333bbf7556234e66ae81e7d35c0ca912b6762a802cc164162ea0b81109413",
+    "indicators.py": "1b264673cdab44c25d3f78799731ac4efc4247372a17aa0b0f04add69ca430ec",
+    "optimization_ranking.py": "1b677adccb1b5ace6867461d913cbcf9b2537f5092afe5c27b21822d7efc74ad",
+    "optimize.py": "80d4732c05912f2c189306aa79f7ae766af244dd41ae911fa7cf2392e7488799",
+    "optimize_resume.py": "4a4867ed51c0f8eb7c74faab33a8f394feeb5e784863c4e60887e84ce849e933",
+    "optimizer_cli.py": "65a9af9dc4f84f6d30ebe4b1e694620338a9542f3c58b6a202d018eafe7f2d2d",
+    "optimizer_discovery.py": "65d1787450ef38dc9fe8b3f52eb244b35a957d773c0f0b6503033ac82032b4d5",
+    "optimizer_evidence.py": "03a3bc03625391f5b9c06bc4655ef3201df284249123744905f096ab467d49b8",
+    "optimizer_learning.py": "813a0339317520d129e461f4ff811aaa3f93e39c40f7a6f6d03ab6d8ec60adc6",
+    "optimizer_selection.py": "d052e7293fca590c9776f81d3d366458a9904bab3d41ba253d9b406725900448",
+    "optimizer_temporal.py": "cb2f4c8c6634dcd86c54e052dcdc6166c165558762beb351283ec1649cd75d23",
+    "strategy_adapter.py": "73fc9d1e3459d76103d2e3e7fac690ea94c21eeec7a4fa016d582951fd62f3fc",
+    "tests\\test_evaluation_termination.py": "acc36ae74196ae915b91fd8dd5428ce955bb09cefd8f7a615bc5c983acf0872c",
+    "tests\\test_indicators.py": "6097271c43ceec2cf9da749f5c96c34af978133a807bcf245962dfabf95cc7a7",
+    "tools\\benchmark_runtime.py": "ea15a5f809f1db378982bf9b4b6d2fb5877989fe837c1af09f8562bb12c822ab",
+    "tools\\benchmark_discovery.py": "31d3b421371727dc529990fc19047f3acce9d170c3875ee8938e7eeff12622b1",
+    "ma_strategy.py": "c09d02f644daddeda3a5c8a02daa0dd341ac78d626ae2b924476f80ce5064eae",
+    "ma_strategy_config.py": "9afeed0832b87b6ca01ef4a68f4842c4f18cd552fc491a99790496c0cdd1019b",
+    "pulse_strategy.py": "a5cb44fa98012b8f4a149707b7f17a30bdd2ae3ecd7909db103933e49cdcc4f6",
+    "pulse_strategy_config.py": "02614d7672c4cbefbcafee3023cbb1a6909386db40d04258587468a3b87df8f4",
+    "example_strategy.py": "12c3ce85e2371da7c95b07c293c40d90e07b29bb50cfb9e05500a2f35d9cc3d4",
+    "example_strategy_config.py": "b1c0c6e9de6faa09cb1622f94b4ce2e2281ae95a08053d977ddb0c23946bb137"
+  },
+  "validation": {
+    "focused": {
+      "tests": 175,
+      "seconds": 56.929,
+      "passed": true
+    },
+    "full_suite": {
+      "tests": 684,
+      "seconds": 276.835,
+      "passed": true
+    },
+    "diff_check": "passed",
+    "accounting_parity": "exact reached-prefix ledger parity",
+    "ma_frozen_parity": "exact",
+    "pulse_frozen_parity": "exact",
+    "ranking_promotion": "default-off results and ordering unchanged; configured violations explicitly excluded",
+    "resume": "Native configured checkpoint/interrupt/resume and censored stage CSV replay equivalent excluding timing",
+    "configuration": "Legacy absent remains off; threshold changes fail before reuse",
+    "serial_spawn_parity": true
+  }
+}

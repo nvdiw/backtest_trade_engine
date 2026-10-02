@@ -1,0 +1,254 @@
+{
+  "identity": {
+    "data_sha256": "da0e7823496d089625ba9c159dd6ede659b7795024ba0b73976244970b66fa62",
+    "start": "2026-01-15",
+    "end": "2026-04-15",
+    "timeframe": "15m",
+    "seed": 88123,
+    "count": 8,
+    "machine": {
+      "system": "Windows",
+      "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+      "cpus": 16,
+      "python": "3.13.9"
+    },
+    "workloads": {
+      "ma": {
+        "profile": "full",
+        "grid": "36b21e91dfe4a99bab2e523adbd03dfa9380c14515b213f41acdc8ee08232b63",
+        "params": "3ae7dd9e236490b743f4f83050fcea1bf70b690b60ca7b921babfa42b5b9c18a",
+        "warmup": 260
+      },
+      "pulse": {
+        "profile": "quality",
+        "grid": "deb44f618f4205cb360455945af13279aa302bd69622e1df59bb53ef888f253c",
+        "params": "194a57fbac741f4b1323f0d9cbc26a8786ae06d9e0e94cc65a2059c630a1a151",
+        "warmup": 81
+      }
+    }
+  },
+  "timings": {
+    "atr_reference": [
+      0.10933319991454482,
+      0.11098570004105568,
+      0.1093660001643002,
+      0.114221700001508,
+      0.1096896999515593,
+      0.11062679998576641,
+      0.10953809996135533,
+      0.11024679988622665,
+      0.11249920004047453,
+      0.11048340005800128
+    ],
+    "atr_optimized": [
+      0.03003660007379949,
+      0.029651799937710166,
+      0.030446399934589863,
+      0.029489499982446432,
+      0.02937579993158579,
+      0.029394099954515696,
+      0.02950940001755953,
+      0.029701000079512596,
+      0.030611500144004822,
+      0.029894000152125955
+    ],
+    "ma_cold_preparation": [
+      1.093042700784281,
+      1.1371742999181151,
+      1.0277529004961252,
+      1.1208523996174335,
+      1.2008369995746762
+    ],
+    "ma_cold_full": [
+      1.8297099005430937,
+      1.893783399835229,
+      1.798265700461343,
+      1.8760730000212789,
+      1.9059422996360809
+    ],
+    "ma_warm_preparation": [
+      0.022667200537398458,
+      0.022198899881914258,
+      0.023975299671292305,
+      0.021610500756651163,
+      0.02376840030774474
+    ],
+    "ma_warm_full": [
+      0.9486930002458394,
+      0.8195444997400045,
+      0.8620879000518471,
+      0.7259564003907144,
+      0.917317999759689
+    ],
+    "ma_optimizer_batch_wall": [
+      0.3236595999915153,
+      0.5752024999819696,
+      0.41177879995666444,
+      0.4370239998679608,
+      0.4037236999720335
+    ],
+    "pulse_cold_preparation": [
+      0.0815542999189347,
+      0.0849264997523278,
+      0.06331959925591946,
+      0.07097539980895817,
+      0.07128230039961636
+    ],
+    "pulse_cold_full": [
+      0.5943046002648771,
+      0.6392471995204687,
+      0.46057569957338274,
+      0.48448910005390644,
+      0.49885770003311336
+    ],
+    "pulse_warm_preparation": [
+      0.012433300027623773,
+      0.013317001052200794,
+      0.01531529938802123,
+      0.011736700311303139,
+      0.013859600061550736
+    ],
+    "pulse_warm_full": [
+      0.4410689997021109,
+      0.4516961006447673,
+      0.5541468993760645,
+      0.40176240005530417,
+      0.5124701999593526
+    ],
+    "pulse_optimizer_batch_wall": [
+      0.19208629988133907,
+      0.1660710999276489,
+      0.16850279993377626,
+      0.17146270000375807,
+      0.17272719996981323
+    ]
+  },
+  "results": {
+    "ma": [
+      "2c2ed1ad9931e4853b2e9d1239ab3067cda464e976f330288be6320e91a34f19",
+      "36e016e26bcc005910217a05b88f3c5b2d2227fe0ed11cf325d98cfa6dc334cf",
+      "711039e1af7300af8f1855badba1c1faf00b59ad9bff33e0b5420fd9372e357a",
+      "d89ac064bdd17a35a7218294fb31272dcb6c135f29ac886d560cbf7e3fd3cf37",
+      "5f414ad5fe768d926eab16eec8f936e6ebc611b6595a08eb0272c3f0f7d1e138",
+      "6bc8040fde8d6c981bf9864896faca8db23d977da4967386848832929d256733",
+      "e8d9027a3d10b51aead2ceefa8a4b6ebfc4a0d41f90e46aaeee5137a77682ed9",
+      "2751c44271a9383c82911b42be1759c78b2407200fd06a77414361657aac69ac"
+    ],
+    "pulse": [
+      "b8190f7ed3fa340ecd3dbdc0453bb6265e274d0c706a1b786074cee02dee48b9",
+      "09afbf2575bc88ca9529a128318ae899801cbe93e2082c13466588bf8bcbb40a",
+      "b5cb129ee67766e43067e03f343e9921a9efa6a44b1622630176cf5bc4037d33",
+      "80dc877cb2209c52bcd3f722e7a89b8d25606ea75834cba6a70bf0f0b835160f",
+      "903ed4c83c1a5057725176ecd3b48ea3370b669d1e33ed2fca184225f343f8b0",
+      "1bd9d6ee4fc7720be34625d40fc2f5dbce975c4b0b917b9063c7dd94915ff824",
+      "a3c7ffdf82e5608b681746af4100888ab07528b187011ea47c672e23e1d6c7d6",
+      "ca3565819e3becfaf8bf6ccc9354e6cfc92f2d01d035383321dadd33975e9e36"
+    ]
+  },
+  "memory": {
+    "ma_driver": {
+      "rss": 142798848,
+      "vms": 619372544,
+      "num_page_faults": 99255,
+      "peak_wset": 156442624,
+      "wset": 142798848,
+      "peak_paged_pool": 284880,
+      "paged_pool": 275208,
+      "peak_nonpaged_pool": 55336,
+      "nonpaged_pool": 39840,
+      "pagefile": 619372544,
+      "peak_pagefile": 659275776,
+      "private": 619372544
+    },
+    "ma_workers": {
+      "10652": {
+        "rss": 131952640,
+        "vms": 613265408,
+        "num_page_faults": 78390,
+        "peak_wset": 147611648,
+        "wset": 131952640,
+        "peak_paged_pool": 259864,
+        "paged_pool": 259768,
+        "peak_nonpaged_pool": 47744,
+        "nonpaged_pool": 36304,
+        "pagefile": 613265408,
+        "peak_pagefile": 655286272,
+        "private": 613265408
+      },
+      "18668": {
+        "rss": 131227648,
+        "vms": 612593664,
+        "num_page_faults": 78845,
+        "peak_wset": 146669568,
+        "wset": 131227648,
+        "peak_paged_pool": 259864,
+        "paged_pool": 259672,
+        "peak_nonpaged_pool": 47744,
+        "nonpaged_pool": 36304,
+        "pagefile": 612593664,
+        "peak_pagefile": 654221312,
+        "private": 612593664
+      }
+    },
+    "pulse_driver": {
+      "rss": 146583552,
+      "vms": 623169536,
+      "num_page_faults": 119957,
+      "peak_wset": 176328704,
+      "wset": 146583552,
+      "peak_paged_pool": 288360,
+      "paged_pool": 280736,
+      "peak_nonpaged_pool": 61936,
+      "nonpaged_pool": 41544,
+      "pagefile": 623169536,
+      "peak_pagefile": 662548480,
+      "private": 623169536
+    },
+    "pulse_workers": {
+      "21900": {
+        "rss": 118759424,
+        "vms": 599498752,
+        "num_page_faults": 78134,
+        "peak_wset": 146362368,
+        "wset": 118759424,
+        "peak_paged_pool": 259864,
+        "paged_pool": 259672,
+        "peak_nonpaged_pool": 61848,
+        "nonpaged_pool": 34536,
+        "pagefile": 599498752,
+        "peak_pagefile": 653279232,
+        "private": 599498752
+      },
+      "26392": {
+        "rss": 118898688,
+        "vms": 599842816,
+        "num_page_faults": 77300,
+        "peak_wset": 147013632,
+        "wset": 118898688,
+        "peak_paged_pool": 259864,
+        "paged_pool": 259768,
+        "peak_nonpaged_pool": 61848,
+        "nonpaged_pool": 34536,
+        "pagefile": 599842816,
+        "peak_pagefile": 654073856,
+        "private": 599842816
+      }
+    }
+  },
+  "atr_local_reference_ratio": 0.26889297446484206,
+  "atr_local_reference_limit": 0.8,
+  "medians": {
+    "atr_reference": 0.11036509997211397,
+    "atr_optimized": 0.02967640000861138,
+    "ma_cold_preparation": 1.1208523996174335,
+    "ma_cold_full": 1.8760730000212789,
+    "ma_warm_preparation": 0.022667200537398458,
+    "ma_warm_full": 0.8620879000518471,
+    "ma_optimizer_batch_wall": 0.41177879995666444,
+    "pulse_cold_preparation": 0.07128230039961636,
+    "pulse_cold_full": 0.49885770003311336,
+    "pulse_warm_preparation": 0.013317001052200794,
+    "pulse_warm_full": 0.4516961006447673,
+    "pulse_optimizer_batch_wall": 0.17146270000375807
+  }
+}
