@@ -13,8 +13,8 @@ Optional attributes may live beside the strategy callable::
     def is_valid_candidate(params): ...
     def canonicalize_candidate(params, baseline): ...
 
-CLI specifications use ``module:function``.  ``ma`` is kept as a built-in
-alias for the existing project strategy.
+CLI specifications use ``module:function``. Built-in names are ``ma``, ``pulse``
+and ``example``; ordinary plugins need no registry entry.
 """
 
 from __future__ import annotations
@@ -384,30 +384,21 @@ def _optional_callable(module: ModuleType, *names: str) -> Callable[..., Any] | 
 
 
 def resolve_strategy(specification: str | None = None) -> StrategyAdapter:
-    """Resolve ``ma`` or a ``module:function`` strategy specification."""
+    """Resolve a built-in name or an importable ``module:function`` plugin."""
     specification = (specification or "ma").strip()
     aliases = {
         "ma": "ma_strategy:ma_strategy",
         "ma_strategy": "ma_strategy:ma_strategy",
         "pulse": "pulse_strategy:pulse_strategy",
         "pulse_strategy": "pulse_strategy:pulse_strategy",
-        "rsi": "rsi_strategy:rsi_strategy",
-        "rsi_strategy": "rsi_strategy:rsi_strategy",
+        "example": "example_strategy:run",
     }
     resolved = aliases.get(specification, specification)
     if ":" in resolved:
         module_name, function_name = resolved.rsplit(":", 1)
     else:
         module_name = function_name = resolved
-    try:
-        module = importlib.import_module(module_name)
-    except ModuleNotFoundError as exc:
-        if specification in ("rsi", "rsi_strategy"):
-            raise ModuleNotFoundError(
-                "rsi_strategy.py is not present yet; add rsi_strategy(tune, start, end) "
-                "and its param_grid, then use --strategy rsi"
-            ) from exc
-        raise
+    module = importlib.import_module(module_name)
     function = getattr(module, function_name, None)
     if getattr(module, 'STRATEGY_READY', True) is False:
         raise ValueError(f'{getattr(module, "DISPLAY_NAME", module_name)} is not implemented yet; trading rules are pending')

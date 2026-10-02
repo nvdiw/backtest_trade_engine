@@ -72,7 +72,7 @@ def main():
     parser.add_argument('--baseline-engine', type=Path, help='optional archived engine paired with --baseline-ma')
     parser.add_argument('--warm-profile', action='store_true', help='warm indicator caches before profiling')
     parser.add_argument('--pre-fix-parser', action='store_true', help='replay the exact pre-fix funding parser in memory')
-    parser.add_argument('--strategy', default='ma', choices=('ma','pulse','rsi'))
+    parser.add_argument('--strategy', default='ma', help='ma, pulse, example, or module:function')
     parser.add_argument('--workers', type=int, default=1)
     args = parser.parse_args()
     output = args.output.resolve()

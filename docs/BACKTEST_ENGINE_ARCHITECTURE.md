@@ -158,8 +158,8 @@ the existing CLI specification. A named CLI alias is optional and would require
 an adapter alias-table edit. `tests/test_backtest_runner.py` supplies a tiny
 non-MA plugin proving factory resolution and optimizer-compatible results.
 The production reference is now `example_strategy.py`, with config/domains in
-`example_strategy_config.py` and job preparation in `example_backtest.py`.
-It demonstrates HOLD and sequential long/short open/close decisions. See
+`example_strategy_config.py` and job preparation in `example_strategy.py`.
+It demonstrates HOLD and one long open/close rule. See
 [the Persian plugin guide](STRATEGY_PLUGIN_GUIDE_FA.md) and
 `tests/test_example_strategy.py` for independent financial expectations.
 
@@ -178,10 +178,4 @@ It demonstrates HOLD and sequential long/short open/close decisions. See
   their own domains and hooks without editing these paths.
 * The runner's legacy-liquidation policy is explicit execution compatibility,
   not an MA signal rule. Neither runner nor execution session imports MA.
-* Live execution, exchange integration, reconciliation and RSI/Pulse migration
-  are intentionally absent.
-
-The next migration should independently freeze RSI/Pulse event traces, map
-their position/risk intentions onto the contract, and preserve each strategy's
-ordering and report adapter. It should repeat parity and performance checks
-before retiring any legacy callable/finalizer paths.
+* Live execution, exchange integration and reconciliation are outside this project.

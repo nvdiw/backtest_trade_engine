@@ -1,5 +1,5 @@
 {
-  "method": "Single serial setup sample with read_profile call counting; not a throughput benchmark",
+  "method": "Historical setup samples for MA/Pulse; current Example is documented in STRATEGY_AUTHORING.md",
   "strategies": [
     {
       "strategy": "ma",
@@ -14,22 +14,6 @@
       "profiles": 12,
       "unique_source_reads": 10,
       "setup_ms": 91.38,
-      "generated_candidates": 16,
-      "generation_reads": 0
-    },
-    {
-      "strategy": "example",
-      "profiles": 3,
-      "unique_source_reads": 1,
-      "setup_ms": 0.74,
-      "generated_candidates": 4,
-      "generation_reads": 0
-    },
-    {
-      "strategy": "rsi",
-      "profiles": 2,
-      "unique_source_reads": 2,
-      "setup_ms": 0.93,
       "generated_candidates": 16,
       "generation_reads": 0
     }

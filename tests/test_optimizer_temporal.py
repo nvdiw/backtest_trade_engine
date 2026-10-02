@@ -1,4 +1,4 @@
-﻿import contextlib
+import contextlib
 import copy
 from dataclasses import asdict, replace
 from datetime import datetime
@@ -133,7 +133,7 @@ class TemporalPolicyTests(unittest.TestCase):
         self.assertEqual(raw, row['stage_metrics'])
 
     def test_diverse_canonical_top_and_only_eligible_final_candidates(self):
-        adapter = optimize._adapter_from_spec('example_strategy:example_strategy')
+        adapter = optimize._adapter_from_spec('tests.fixtures.temporal_plugin:run')
         rows = [candidate(str(i), allocation=i/100, score=100-i) for i in range(20, 30)]
         rows += [candidate('other_region', .9, 70), candidate('duplicate', .2, 1000)]
         bad = candidate('bad', .5, 10000)
@@ -227,8 +227,8 @@ class TemporalPolicyTests(unittest.TestCase):
 
 class TemporalExecutionTests(unittest.TestCase):
     def setUp(self):
-        self.args = optimize.build_parser().parse_args(['--strategy','example_strategy:example_strategy','-w','1','--log-every','0'])
-        self.adapter = optimize._adapter_from_spec('example_strategy:example_strategy')
+        self.args = optimize.build_parser().parse_args(['--strategy','tests.fixtures.temporal_plugin:run','-w','1','--log-every','0'])
+        self.adapter = optimize._adapter_from_spec('tests.fixtures.temporal_plugin:run')
         self.grid = {'allocation':[.2,.5,.8]}
         self.state = dict(config=dict(strategy=self.adapter.identifier, parameter_grid=self.grid,
             ranges={'final':['2023-01-01','2026-01-01'], 'discovery':['2025-01-01','2026-01-01']},
@@ -327,7 +327,7 @@ class TemporalExecutionTests(unittest.TestCase):
 
     def test_auto_integration_uses_global_staged_cycle_and_research_manifest(self):
         args = optimize.build_parser().parse_args([
-            '--strategy','example_strategy:example_strategy','--auto','--auto-tests','2',
+            '--strategy','tests.fixtures.temporal_plugin:run','--auto','--auto-tests','2',
             '--auto-validation-top','2','--auto-stress-top','2','--auto-final-top','2',
             '--auto-cycles','1','--workers','1','--log-every','0','--excel-top','0',
             '--auto-stress-start','2023-01-01','--auto-stress-end','2024-01-01',

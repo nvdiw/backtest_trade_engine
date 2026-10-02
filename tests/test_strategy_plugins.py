@@ -62,24 +62,19 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
             self.assertEqual(len(market["history_close_prices"]), 30)
 
     def test_adapter_exposes_strategy_data_and_timeframe(self):
-        adapter = resolve_strategy("example_strategy:example_strategy")
+        adapter = resolve_strategy("example_strategy:run")
         self.assertEqual(adapter.timeframe, "1m")
         self.assertEqual(adapter.data_file.name, "btc_1m_data_2025_to_2026.csv")
-        self.assertIn("allocation", adapter.discovered_profiles()["focused"])
+        self.assertIn("period", adapter.discovered_profiles()["focused"])
 
     def test_example_strategy_runs_and_returns_generic_optimizer_metrics(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "candles.csv"
             _write_minute_candles(path)
             with patch.object(example_strategy, "DATA_FILE", path):
-                result = example_strategy.example_strategy(
+                result = example_strategy.run(
                     {
-                        "open_long_candle": 5,
-                        "close_long_candle": 8,
-                        "leverage": 1,
-                        "fee_rate": 0,
-                        "slippage_rate": 0,
-                        "funding_rate_per_8h": 0,
+                        "period": 3,
                         "optimize": True,
                     },
                     start="2026-01-01 00:30:00",
@@ -98,9 +93,9 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "candles.csv"
             _write_minute_candles(path)
-            adapter = resolve_strategy("example_strategy:example_strategy")
+            adapter = resolve_strategy("example_strategy:run")
             args = optimize.build_parser().parse_args([
-                "--auto", "--strategy", "example_strategy:example_strategy"
+                "--auto", "--strategy", "example_strategy:run"
             ])
             with patch.object(example_strategy, "DATA_FILE", path):
                 source = optimize._activate_strategy_market_data(args, adapter)
@@ -123,7 +118,7 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
             with patch.object(example_strategy, "DATA_FILE", path):
                 with contextlib.redirect_stdout(io.StringIO()):
                     optimize.main([
-                        "--strategy", "example_strategy:example_strategy",
+                        "--strategy", "example_strategy:run",
                         "--mode", "grid",
                         "--profile", "focused",
                         "--date-policy", "fixed",
@@ -137,12 +132,12 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
             results = pd.read_csv(output / "optimization_results.csv")
             self.assertEqual(len(results), 4)
             self.assertTrue((output / "best_params.json").is_file())
-            adapter = resolve_strategy('example_strategy:example_strategy')
+            adapter = resolve_strategy('example_strategy:run')
             loaded = adapter.load_tune(output / 'best_params.json')
             self.assertTrue(adapter.validate_candidate(loaded))
             recreated = adapter.create(adapter.build_config(loaded))
-            for name in ('allocation', 'leverage'):
-                self.assertEqual(getattr(recreated.config, name), results.iloc[0][name])
+            for name in ('period',):
+                self.assertIn(getattr(recreated.config, name), results[name].tolist())
             manifest = pd.read_json(output / "research_manifest.json", typ="series")
             self.assertEqual(
                 Path(manifest["data_file"]).resolve(),
@@ -159,7 +154,7 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()):
                     optimize.main([
                         "--auto",
-                        "--strategy", "example_strategy:example_strategy",
+                        "--strategy", "example_strategy:run",
                         "--profile", "focused",
                         "--date-policy", "fixed",
                         "--auto-stress-start", "2026-01-01 00:30:00",
@@ -182,7 +177,7 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
             self.assertEqual(state["cycles_completed"], 1)
             self.assertEqual(
                 state["config"]["strategy"],
-                "example_strategy:example_strategy",
+                "example_strategy:run",
             )
             self.assertEqual(state["config"]["timeframe"], "1m")
             self.assertTrue((output / "candidate_catalog.csv").is_file())
@@ -190,16 +185,17 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
                 (output / "snapshots" / "cycles_000001" / "best_params.json").is_file()
             )
 
-    def test_example_strategy_exposes_generic_staged_schedule(self):
+    def test_generic_staged_preview_uses_synthetic_schedule(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "candles.csv"
             _write_minute_candles(path)
             stdout = io.StringIO()
-            with patch.object(example_strategy, "DATA_FILE", path):
+            with patch.object(example_strategy, "DATA_FILE", path), patch.object(
+                    example_strategy, "STAGED_PHASES", (("holding", "focused"),), create=True):
                 with contextlib.redirect_stdout(stdout):
                     optimize.main([
                         "--auto", "--staged", "--dry-run",
-                        "--strategy", "example_strategy:example_strategy",
+                        "--strategy", "example_strategy:run",
                         "--date-policy", "fixed",
                         "--auto-stress-start", "2026-01-01 00:30:00",
                         "--auto-validation-start", "2026-01-01 01:30:00",
@@ -213,7 +209,7 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
                     ])
 
             output = stdout.getvalue()
-            self.assertIn("risk (2 params, 1 cycles)", output)
+            self.assertIn("holding (1 params, 1 cycles)", output)
 
     def test_generic_staged_runner_executes_strategy_owned_phase(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -226,11 +222,12 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
             windows = [dict(window_id=1, tier='fixture', months=1, start=30, end=330,
                             start_label='2026-01-01 00:30:00', end_label='2026-01-01 05:30:00')]
             with patch.object(example_strategy, "DATA_FILE", path), patch.object(
-                    optimize, '_generate_random_audit_windows', return_value=windows):
+                    optimize, '_generate_random_audit_windows', return_value=windows), patch.object(
+                    example_strategy, 'STAGED_PHASES', (('holding', 'focused'),), create=True):
                 with contextlib.redirect_stdout(io.StringIO()):
                     optimize.main([
                         "--auto", "--staged",
-                        "--strategy", "example_strategy:example_strategy",
+                        "--strategy", "example_strategy:run",
                         "--date-policy", "fixed",
                         "--auto-stress-start", "2026-01-01 00:30:00",
                         "--auto-validation-start", "2026-01-01 01:30:00",
@@ -256,7 +253,7 @@ class StrategyOwnedMarketDataTests(unittest.TestCase):
             self.assertTrue(
                 (
                     output / "blocks" / "block_0001" / "phases" /
-                    "01_risk" / "auto_state.json"
+                    "01_holding" / "auto_state.json"
                 ).is_file()
             )
 

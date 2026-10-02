@@ -277,45 +277,40 @@ class FinancialAccountingTests(unittest.TestCase):
 
 
 class StrategyLedgerAuditTests(unittest.TestCase):
-    def test_rsi_rejects_nonfinite_financial_configuration(self):
-        from rsi_strategy import build_strategy_config
-        for name in ('balance', 'leverage', 'fee_rate', 'slippage_rate', 'funding_rate_per_8h',
-                     'maintenance_margin_rate', 'liquidation_fee_rate'):
-            for value in (float('nan'), float('inf')):
-                with self.subTest(name=name, value=value), self.assertRaises(ValueError):
-                    build_strategy_config({name: value})
+    def test_shared_insolvency_preserves_debt_and_reconciles_cash(self):
+        engine = TradeEngine(first_balance=1000., fee_rate=.001,
+            liquidation_fee_rate=.002, optimize=True, verbose=False)
+        account = AccountState(1000.)
+        opened = engine.open_long(0, [100.], [OPEN], account,
+                                 trade_amount_percent=1., leverage=10.)
+        position = Position.from_open_result(opened, trade_id='debt', side='long',
+            entry_index=0, high_price=100., low_price=100., reason='fixture')
+        event = engine.resolve_intrabar_exit(position=position, open_price=80.,
+                                            high_price=100., low_price=80.)
+        result = engine.execute_protective_exit(event, position, account, CLOSE)
+        self.assertEqual(result['pnl'], -1000.)
+        self.assertEqual(result['total_fee'], 30.)
+        self.assertEqual(account.balance, -30.)
+        self.assertEqual(account.balance_without_fee, 0.)
+        self.assertEqual(account.balance - 1000., result['profit'])
 
-    def rsi_run(self, opens, lows, rsi, fee=.001, **overrides):
-        import rsi_strategy as strategy
-        strategy._RSI_CACHE.clear()
-        opens = np.asarray(opens, dtype=float)
-        times = pd.date_range('2026-01-01', periods=len(opens), freq='1h')
-        market = dict(open_prices=opens, close_prices=opens, low_prices=np.asarray(lows),
-                      high_prices=opens+1, open_times=times.astype(str).tolist(),
-                      history_close_prices=opens, warmup_offset=0)
-        with patch.object(strategy.TradeEngine, 'load_market_data', return_value=market), patch.object(
-                strategy.Indicator, 'get_RSI', return_value=rsi):
-            return strategy.rsi_strategy(tune=dict(optimize=True, fee_rate=fee, slippage_rate=0.,
-                funding_rate_per_8h=0., trade_amount_percent=1., leverage=10.,
-                maintenance_margin_rate=0., liquidation_fee_rate=.002,
-                stop_loss_pct=.5, take_profit_pct=.5, cooldown_candles=0, **overrides), research=True)
-
-    def test_rsi_insolvency_does_not_create_money_by_clamping_cash(self):
-        result = self.rsi_run([100]*5, [99, 99, 99, 80, 99], [None, 25., 35., 40., 40.])
-        self.assertEqual(result['liquidations'], 1)
-        self.assertEqual(result['final_balance'], -28.)
-        self.assertEqual(result['realized_profit'], -1028.)
-        self.assertEqual(result['total_fees'], 28.)
-        self.assertEqual(result['final_balance_without_fee'], 0.)
-        self.assertEqual(result['total_profit'], result['realized_profit'])
-
-    def test_rsi_shadow_replays_percentage_sizing_independently(self):
-        prices = [100.]*8 + [110.]
-        rsi = [None, 25., 35., 60., 50., 25., 35., 60., 50.]
-        actual = self.rsi_run(prices, [99.]*8+[109.], rsi, fee=.01)
-        zero_fee = self.rsi_run(prices, [99.]*8+[109.], rsi, fee=0.)
-        self.assertEqual(actual['closed_trades'], 2)
-        self.assertAlmostEqual(actual['final_balance_without_fee'], zero_fee['final_balance'])
+    def test_shared_shadow_sizing_replays_without_fee_cash_cap(self):
+        def replay(fee):
+            engine = TradeEngine(first_balance=1000., fee_rate=fee,
+                                optimize=True, verbose=False)
+            account = AccountState(1000.)
+            for i in range(2):
+                opened = engine.open_long(0, [100.], [OPEN], account,
+                                         trade_amount_percent=1., leverage=1.)
+                position = Position.from_open_result(opened, trade_id=str(i), side='long',
+                    entry_index=0, high_price=100., low_price=100., reason='fixture')
+                engine.close_at_reference(position, account, 110., CLOSE, reason='fixture')
+            return account
+        charged, free = replay(.01), replay(0.)
+        self.assertLess(charged.balance, free.balance)
+        self.assertAlmostEqual(charged.balance_without_fee, free.balance)
+        # Shared execution caps each allocation at the initial tactical capital.
+        self.assertAlmostEqual(free.balance, 1200.)
 
     def test_ma_savings_and_monthly_equity_reconcile_at_zero_cost(self):
         import ma_strategy as ma

@@ -15,6 +15,43 @@ SPEC = 'tests.fixtures.author_strategy:run'
 
 
 class StrategyAuthoringTests(unittest.TestCase):
+    def test_copy_example_runs_without_generic_production_edits(self):
+        import importlib
+        import sys
+        from tests.test_example_strategy import write_fixture
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
+            target = Path(temp)
+            (target / 'param_grids').mkdir()
+            strategy = (root / 'example_strategy.py').read_text(encoding='utf-8')
+            config = (root / 'example_strategy_config.py').read_text(encoding='utf-8')
+            (target / 'copied_strategy.py').write_text(
+                strategy.replace('example_strategy_config', 'copied_strategy_config'), encoding='utf-8')
+            (target / 'copied_strategy_config.py').write_text(
+                config.replace('example_focused.json', 'copied_focused.json'), encoding='utf-8')
+            (target / 'param_grids/copied_focused.json').write_bytes(
+                (root / 'param_grids/example_focused.json').read_bytes())
+            data = target / 'candles.csv'
+            write_fixture(data)
+            sys.path.insert(0, str(target))
+            try:
+                importlib.invalidate_caches()
+                adapter = resolve_strategy('copied_strategy:run')
+                self.assertEqual(adapter.identifier, 'copied_strategy:run')
+                optimize.main(['--strategy', adapter.identifier, '--mode', 'grid',
+                    '--profile', 'focused', '--data-file', str(data), '--timeframe', '1m',
+                    '--date-policy', 'fixed', '--start', '0', '--end', '20',
+                    '--workers', '1', '--excel-top', '0', '--output-dir', str(target / 'grid')])
+                params = adapter.load_tune(target / 'grid/best_params.json')
+                self.assertIn(params['period'], adapter.parameter_domains['period'])
+                result = adapter.module.run(params, 0, 20, data_file=data, timeframe='1m',
+                    optimize=True)
+                self.assertEqual(result['closed_trades'], 1)
+            finally:
+                sys.path.remove(str(target))
+                sys.modules.pop('copied_strategy', None)
+                sys.modules.pop('copied_strategy_config', None)
+
     def test_missing_required_entrypoint_and_requested_capability_fail_actionably(self):
         with self.assertRaisesRegex(ValueError, 'strategy callable not found:.*missing'):
             resolve_strategy('tests.fixtures.author_strategy:missing')

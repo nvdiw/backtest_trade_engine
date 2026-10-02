@@ -22,11 +22,11 @@ profiles; loading a saved runtime tune does not force it into a current research
 preset. A strategy can implement `validate_parameter_grid` for explicit range
 validation, but that does not turn JSON arrays into continuous search intervals.
 
-MA, Pulse, Example and RSI use the same adapter path. MA retains its focused,
+MA, Pulse and Example use the same adapter path. MA retains its focused,
 focused_legacy, full, staged and directional profiles. It does not currently
 declare a quality profile. Pulse declares focused, full, quality and its existing
 specialized/staged profiles. Names have no global optimizer meaning. Example's
-focused/full/risk aliases share one file, as do identical full/directional Pulse
+focused/full names share one file, as do identical full/directional Pulse
 profiles. There are no Python copies of search ranges.
 
 ## Profile files and resolution

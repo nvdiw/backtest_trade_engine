@@ -1,3 +1,5 @@
+> Historical architecture audit. Current strategy surface and authoring: [MA, Pulse, Example](STRATEGY_AUTHORING.md).
+
 # Optimizer boundary audit
 
 This report covers Phase 3 only. Earlier storage/sample-policy work and existing
@@ -38,7 +40,7 @@ surrogate algorithm was changed by this phase.
 - `campaign_search_space.py`, `campaign_transfer.py`, `directional_focus.py`, `directional_focus_campaign.py`
 - `strategy_adapter.py`, new `optimizer_compat.py`, new `strategy_search_space.py`
 - `ma_strategy.py`, `ma_strategy_config.py`, `pulse_strategy.py`, `pulse_strategy_config.py`
-- `rsi_strategy.py`, `rsi_strategy_config.py`, `example_strategy.py`, `example_strategy_config.py`
+- `example_strategy.py`, `example_strategy_config.py`
 - `tests/test_optimizer_boundary.py`, `tests/test_campaign_search_space.py`, `tests/test_campaign_transfer.py`
 - `tools/check_optimizer_boundary.py`, this report
 

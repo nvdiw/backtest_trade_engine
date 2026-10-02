@@ -365,7 +365,7 @@ class BaseStrategyConfig(
     ScoreWeightConfig,
     PositionsMonthlyFilter,
 ):
-    """Shared settings used by MA and RSI strategies."""
+    """Settings shared by MA's signal features and directional configuration."""
 
 
 # Portfolio capital, monthly stops, costs and loss-streak controls remain shared.
@@ -419,32 +419,6 @@ def directional_config(config, side):
     return BaseStrategyConfig(**values)
 
 
-@dataclass
-class RSIStrategyConfig(BaseStrategyConfig):
-    leverage: float = 1
-    trade_amount_percent: float = 0.10
-    monthly_profit_close_filter: bool = False
-    monthly_loss_close_filter: bool = False
-    adx_filter: bool = False
-    volume_filter: bool = False
-    atr_filter: bool = False
-    max_open_trades: int = 5
-    safe_leverage_low: float = 1
-    safe_leverage_med: float = 1
-    safe_leverage_high: float = 1
-    period_rsi: int = 10
-
-    # RSI strategy controls
-    symbol_change_pct: float = 0.0
-    more_symbol_change_pct: float = 0.05
-    rsi_symbol_change_pct: float = 0.02
-    max_trade_change_pct: float = 0.0
-    static_dynamic_money_pct: float = 0.90
-    rsi_open_value: int = 35
-    rsi_close_value: float = 90
-    add_remove_maxtrades_power: bool = True
-
-
 def build_ma_strategy_config(tune=None):
     return _apply_common_tune(MAStrategyConfig(), tune)
 
@@ -456,10 +430,6 @@ def build_validated_ma_strategy_config(tune=None):
         if unknown:
             raise ValueError('unknown strategy parameter(s): ' + ', '.join(sorted(unknown)))
     return build_ma_strategy_config(tune)
-
-
-def build_rsi_strategy_config(tune=None):
-    return _apply_common_tune(RSIStrategyConfig(), tune)
 
 
 _TUNE_ALIASES = {

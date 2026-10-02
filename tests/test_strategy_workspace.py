@@ -67,7 +67,7 @@ class StrategyWorkspaceTests(unittest.TestCase):
                 os.chdir(root)
                 for strategy, key, values in (
                     ('ma', 'long_ema_16_period', [14]),
-                    ('example_strategy:example_strategy', 'allocation', [0.1]),
+                    ('example_strategy:run', 'period', [3]),
                 ):
                     grid = root / 'grid.json'
                     grid.write_text(json.dumps({key: values}))
@@ -78,11 +78,11 @@ class StrategyWorkspaceTests(unittest.TestCase):
                     with patch.object(sys, 'argv', argv), contextlib.redirect_stdout(io.StringIO()):
                         optimize.main()
                 ma = root / output_path('ma_strategy:ma_strategy', 'optimize')
-                example = root / output_path('example_strategy:example_strategy', 'optimize')
+                example = root / output_path('example_strategy:run', 'optimize')
                 self.assertTrue((ma / 'best_params.json').exists())
                 self.assertTrue((example / 'best_params.json').exists())
                 with self.assertRaises(ValueError):
-                    resolve_strategy('example_strategy:example_strategy').load_tune(ma / 'best_params.json')
+                    resolve_strategy('example_strategy:run').load_tune(ma / 'best_params.json')
             finally:
                 os.chdir(previous)
 
@@ -91,7 +91,7 @@ class StrategyWorkspaceTests(unittest.TestCase):
 import sys
 sys.modules['ma_strategy'] = None
 import optimize
-assert optimize._adapter_from_spec('example_strategy:example_strategy').identifier.startswith('example_strategy:')
+assert optimize._adapter_from_spec('example_strategy:run').identifier.startswith('example_strategy:')
 '''
         result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

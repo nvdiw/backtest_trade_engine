@@ -53,7 +53,7 @@ def build_parser():
     search.add_argument(
         "--strategy", default="ma", metavar="NAME|MODULE:FUNCTION",
         help=(
-            "strategy callable (ma, pulse, rsi, or module:function; the callable "
+            "strategy callable (ma, pulse, example, or module:function; the callable "
             "must accept tune/start/end and return result metrics)"
         ),
     )

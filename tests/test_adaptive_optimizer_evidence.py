@@ -136,7 +136,7 @@ class AdaptiveEvidenceTests(unittest.TestCase):
         self.assertFalse(temporal_learning_evidence(sparse)['observed'])
 
     def test_success_and_failure_bounded_feedback_compatible_only(self):
-        adapter=optimize._adapter_from_spec('example_strategy:example_strategy')
+        adapter=optimize._adapter_from_spec('tests.fixtures.temporal_plugin:run')
         params={'allocation':.2}
         effective=adapter.canonicalize_candidate(adapter.default_values(params),adapter.default_values({}))
         history=[dict(candidate_id='x',params=params,learning_score=.7)]
@@ -178,7 +178,7 @@ class AdaptiveEvidenceTests(unittest.TestCase):
         self.assertEqual(len(canonical_groups(rows,Adapter(),{})),2)
 
     def test_unknown_parameter_prevents_reuse(self):
-        adapter=optimize._adapter_from_spec('example_strategy:example_strategy')
+        adapter=optimize._adapter_from_spec('tests.fixtures.temporal_plugin:run')
         rows=[dict(candidate_id=str(i),params={'unknown_parameter':i}) for i in range(3)]
         self.assertEqual(len(canonical_groups(rows,adapter,{})),3)
 
@@ -204,7 +204,7 @@ class AdaptiveEvidenceTests(unittest.TestCase):
         self.assertAlmostEqual(report['accepted_per_1000'],1000/13)
 
     def test_duplicate_executor_evaluates_once_and_preserves_ids(self):
-        adapter=optimize._adapter_from_spec('example_strategy:example_strategy')
+        adapter=optimize._adapter_from_spec('tests.fixtures.temporal_plugin:run')
         candidates=[dict(candidate_id=k,params={'allocation':.2}) for k in ('a','b')]
         state=dict(config={'strategy':adapter.identifier,'parameter_grid':{'allocation':[.2]},'indicator_warmup':False},
                    temporal_policy=asdict(self.policy),temporal_fingerprints=dict(code_sha256='a',data_sha256='b',strategy_code_sha256='c'))

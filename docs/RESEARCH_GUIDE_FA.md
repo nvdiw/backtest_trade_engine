@@ -111,7 +111,7 @@ python optimize.py --sealed-holdout --strategy ma `
   --output-dir outputs/optimize/ma_campaign_recent
 ```
 
-برای MA و RSI سه سناریوی هزینه اجرا می‌شود:
+برای استراتژی‌های پشتیبانی‌شده سه سناریوی هزینه اجرا می‌شود:
 
 - `base`: تنظیمات منجمدشده
 - `adverse`: کارمزد، slippage، funding و margin محافظه‌کارانه‌تر
@@ -122,33 +122,6 @@ python optimize.py --sealed-holdout --strategy ma `
 `holdout_ledger.json` fingerprint بازه و داده را ذخیره می‌کند. اجرای دوباره‌ی همان بازه مسدود می‌شود. `--allow-holdout-repeat` فقط برای عیب‌یابی است و خروجی را صریحاً `contaminated_repeat` علامت می‌زند؛ چنین نتیجه‌ای دیگر unseen نیست.
 
 هر سه سناریو باید حداقل معامله، drawdown، سود مثبت، صفر liquidation و lower bound مثبتِ moving-block bootstrap را پاس کنند. تکرار آلوده حتی با نتایج خوب همیشه `accepted=false` باقی می‌ماند.
-
-## تعویض MA با RSI
-
-استراتژی مستقل نمونه در `rsi_strategy.py` وجود دارد. برای استفاده از grid داخل همان فایل:
-
-```powershell
-python optimize.py --auto --strategy rsi --profile full `
-  --auto-cycles 50 --snapshot-cycles 50 --snapshot-top 100 `
-  -w 8 --output-dir outputs/optimize/rsi_campaign
-```
-
-برای استفاده از grid کوچک و قابل‌ویرایش JSON:
-
-```powershell
-python optimize.py --research --strategy rsi `
-  --param-grid param_grids/rsi_quick.json --profile full `
-  --research-seeds outputs/optimize/rsi_campaign/snapshots/cycles_000050/top_100.json `
-  --research-tests 300 -w 8 `
-  --output-dir outputs/optimize/rsi_campaign
-```
-
-بنابراین برای استراتژی موجود لازم نیست `optimize.py` را تغییر دهید؛ فقط این دو ورودی عوض می‌شوند:
-
-```text
---strategy module:function
---param-grid path/to/grid.json
-```
 
 ## قرارداد افزودن استراتژی جدید
 
@@ -212,10 +185,10 @@ hookهای اختیاری قابل شناسایی:
 ## بررسی plan بدون اجرای backtest
 
 ```powershell
-python optimize.py --research --strategy rsi --dry-run
-python optimize.py --sealed-holdout --strategy rsi `
+python optimize.py --research --strategy example --dry-run
+python optimize.py --sealed-holdout --strategy example `
   --holdout-params frozen.json --dry-run
-python optimize.py --strategy rsi --list-profiles
+python optimize.py --strategy example --list-profiles
 ```
 
 ابتدا این سه فرمان را اجرا کنید تا strategy، grid، foldها، بازه‌ی holdout و سناریوهای هزینه قبل از مصرف CPU یا داده‌ی sealed مشخص باشند.

@@ -1,9 +1,8 @@
 # Code map
 
-For a minimal end-to-end plugin, start with `ema_cross_strategy.py` (decisions),
-`ema_cross_strategy_config.py` (validation), `ema_cross_backtest.py` (features and
-engine wiring), and `param_grids/ema_cross_focused.json` (search values).
-The [tutorial](EMA_CROSS_TUTORIAL_FA.md) follows this path through backtest and optimization.
+Start with `example_strategy.py`, `example_strategy_config.py`, and
+`param_grids/example_focused.json`. The [authoring guide](STRATEGY_AUTHORING.md)
+explains the native execution contract.
 
 Start with the module owning the behavior below. Use `rg -n '^def |^class '`
 to locate functions before reading a large file. `optimize.py` re-exports its

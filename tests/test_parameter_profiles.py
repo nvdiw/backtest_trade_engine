@@ -19,13 +19,13 @@ from strategy_adapter import resolve_strategy, load_grid_source
 
 class ProfileContractTests(unittest.TestCase):
     def test_builtins_never_fall_back_to_legacy_aliases(self):
-        for strategy in ('ma', 'pulse', 'example_strategy', 'rsi'):
+        for strategy in ('ma', 'pulse', 'example'):
             adapter = resolve_strategy(strategy)
             with self.subTest(strategy=strategy):
                 expected = adapter.discovered_profiles()
-                with patch.object(adapter.module, 'PARAMETER_PROFILES', {'focused': {'leverage': [999]}}):
+                with patch.object(adapter.module, 'PARAMETER_PROFILES', {'focused': {'leverage': [999]}}, create=True):
                     self.assertEqual(adapter.discovered_profiles(), expected)
-                    for sources in (None, {}):
+                    for sources in (None, {}) if strategy != 'example' else ():
                         with patch.object(adapter.module, 'OPTIMIZER_PROFILE_SOURCES', sources):
                             with self.assertRaisesRegex(ValueError, 'OPTIMIZER_PROFILE_SOURCES'):
                                 adapter.discovered_profiles()
@@ -40,7 +40,7 @@ original = parameter_profiles.read_profile
 def blocked(*a, **k):
     raise AssertionError('profile read during import')
 parameter_profiles.read_profile = blocked
-import ma_strategy, pulse_strategy, example_strategy, rsi_strategy
+import ma_strategy, pulse_strategy, example_strategy
 parameter_profiles.read_profile = original
 from strategy_adapter import resolve_strategy
 assert resolve_strategy('pulse').discovered_profiles()['focused']
@@ -50,7 +50,7 @@ assert resolve_strategy('pulse').discovered_profiles()['focused']
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_best_params_roundtrip_and_conditional_representative(self):
-        for name in ('ma', 'pulse', 'example_strategy', 'rsi'):
+        for name in ('ma', 'pulse', 'example'):
             adapter = resolve_strategy(name)
             generator = SmartCandidateGenerator(adapter.discovered_profiles()['focused'], strategy_adapter=adapter)
             candidate = generator.generate(1)[0]
@@ -83,7 +83,7 @@ assert resolve_strategy('pulse').discovered_profiles()['focused']
         self.assertTrue(str(adapter.profile_source('quality', '1m')).endswith('pulse_quality_1m.json'))
         self.assertTrue(str(adapter.profile_source('quality', '15m')).endswith('pulse_quality_15m.json'))
         self.assertNotEqual(adapter.discovered_profiles('1m')['quality'], adapter.discovered_profiles('15m')['quality'])
-        for strategy in ('ma', 'pulse', 'example_strategy', 'rsi'):
+        for strategy in ('ma', 'pulse', 'example'):
             adapter = resolve_strategy(strategy)
             for name, grid in adapter.discovered_profiles().items():
                 with self.subTest(strategy=strategy, name=name), tempfile.TemporaryDirectory() as temp:

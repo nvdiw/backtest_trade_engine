@@ -1,4 +1,4 @@
-> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [EMA/SMA tutorial](EMA_CROSS_TUTORIAL_FA.md). Commands and defaults below reflect the work recorded here.
+> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [strategy authoring guide](STRATEGY_AUTHORING.md). Commands and defaults below reflect the work recorded here.
 
 # Configuration architecture refactor report
 
@@ -15,7 +15,7 @@ work. This refactor preserves those changes and all existing profile-file edits.
 | 6 | Adapter flow | Strategy manifest → timeframe source → unique-source JSON read → schema/domain validation → command cache → constrained candidate generation and strategy-owned canonicalization. |
 | 7 | MA migration | All 27 names preserved, using 25 sources; focused file untouched; full/staged/directional profiles exported; shared candidate invariants/canonicalization moved out of optimizer into MA config. No nonexistent quality profile was invented. |
 | 8 | Pulse migration | All 12 names preserved, using 10 sources per timeframe; existing JSON unchanged; full/staged/sizing search definitions exported; identical signal/focused and directional/full aliases share sources. |
-| 9 | Example migration | Focused/full/risk share one JSON file. Config now demonstrates explicit domains plus manifest. RSI was also migrated, extracting its config into `rsi_strategy_config.py` without changing signal/execution code. |
+| 9 | Example migration | Focused/full/risk share one JSON file. Config now demonstrates explicit domains plus manifest. |
 | 10 | Timeframe resolution | Pulse quality uses existing 1m JSON and a distinct exported 15m JSON; no strategy branches in the profile loader. Other profiles remain timeframe-independent. |
 | 11 | Custom grid | Explicit source replaces registered source. `--profile` selects a collection member or labels a single grid; names/values/schema still validate. File paths are resolved for persistence. |
 | 12 | Resume | New source fingerprints are checked before saved-grid substitution. Same profile succeeds; modified profile fails with seed/evolve guidance. Automatic sibling-campaign expansion on resume was removed. |
@@ -40,8 +40,7 @@ work. This refactor preserves those changes and all existing profile-file edits.
 - New common loader: `parameter_profiles.py`.
 - Config/strategy wiring: `strategy_adapter.py`, `ma_strategy_config.py`,
   `ma_strategy.py`, `pulse_strategy_config.py`, `pulse_strategy.py`,
-  `example_strategy_config.py`, `example_strategy.py`, `rsi_strategy.py`,
-  new `rsi_strategy_config.py`.
+  `example_strategy_config.py`, `example_strategy.py`.
 - Campaign boundaries and CLI: `optimize.py`, `optimize_resume.py`,
   `optimizer_cli.py`, `optimizer_candidates.py`, `optimizer_blocks.py`,
   `campaign_transfer.py`, `campaign_search_space.py`, `directional_focus.py`,

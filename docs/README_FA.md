@@ -2,15 +2,15 @@
 
 این پروژه استراتژی شما را روی کندل‌های گذشته اجرا می‌کند و با Optimize پارامترهای همان استراتژی را جست‌وجو می‌کند. قوانین سیگنال از اجرای سفارش و حسابداری جدا هستند؛ برای استراتژی جدید نیازی به نوشتن دوبارهٔ موتور مالی نیست.
 
-**شروع پیشنهادی: [دفترچهٔ کامل EMA 14 / SMA 50](EMA_CROSS_TUTORIAL_FA.md).** نصب، دادهٔ 1m و 15m، کد اجرایی، گزارش، grid، validation و ساخت استراتژی جدید در یک مسیر آموزش داده شده‌اند.
+**شروع پیشنهادی: [راهنمای ساخت استراتژی Example](STRATEGY_AUTHORING.md).** نصب، دادهٔ 1m و 15m، کد اجرایی، گزارش، grid، validation و ساخت استراتژی جدید در یک مسیر آموزش داده شده‌اند.
 
 ## نقشهٔ یادگیری
 
 | مرحله | هدف | راهنما |
 |---|---|---|
-| ۱ | نصب و اولین بک‌تست | [آموزش EMA/SMA](EMA_CROSS_TUTORIAL_FA.md) |
+| ۱ | نصب و اولین بک‌تست | [آموزش Example](STRATEGY_AUTHORING.md) |
 | ۲ | هزینه و تفسیر نتیجه | [خروجی‌ها](UNIFIED_OUTPUTS_FA.md)، [دقت گزارش](REPORTING_ACCURACY_FA.md) |
-| ۳ | Optimize و بازپخش پارامتر | [آموزش عملی](EMA_CROSS_TUTORIAL_FA.md#optimize-همان-استراتژی) |
+| ۳ | Optimize و بازپخش پارامتر | [آموزش عملی](STRATEGY_AUTHORING.md) |
 | ۴ | ساخت پلاگین شخصی | [قرارداد](STRATEGY_PLUGIN_GUIDE_FA.md)، [معماری](BACKTEST_ENGINE_ARCHITECTURE.md) |
 | ۵ | پژوهش و کمپین طولانی | [Research](RESEARCH_GUIDE_FA.md)، [کمپین‌ها](EVOLVING_OPTIMIZER_FA.md) |
 
@@ -30,12 +30,10 @@ python -m pip install -r requirements.txt
 
 | انتخاب | کاربرد | مرجع |
 |---|---|---|
-| EMA Cross | نمونهٔ سادهٔ Long برای ساخت ربات شخصی | [دفترچه](EMA_CROSS_TUTORIAL_FA.md) |
 | Example | آزمون قرارداد با تصمیم در شمارهٔ کندل ثابت؛ بدون اندیکاتور | [قرارداد پلاگین](STRATEGY_PLUGIN_GUIDE_FA.md) |
 | MA | استراتژی موجود با فیلترها و تنظیم مستقل دو جهت | [تنظیمات جهت‌ها](DIRECTIONAL_MA_FA.md) |
 | Pulse | استراتژی با قرارداد ورود و پژوهش اختصاصی | [راهنمای Pulse](PULSE_GUIDE_FA.md) |
 
-`example_strategy.py` فعلی پارامتر `fast_period` ندارد؛ نمونهٔ crossover در `ema_cross_strategy.py` است.
 
 ## اجرای MA و Pulse
 
@@ -47,7 +45,7 @@ python pulse_strategy.py --help
 python pulse_strategy.py --start 2025-01-01 --end 2025-02-01 --no-chart --output-dir outputs/pulse/manual
 ```
 
-تاریخ باید داخل پوشش دادهٔ هر استراتژی باشد. گزینه‌های همهٔ پلاگین‌ها یکسان نیستند؛ نمونهٔ EMA رابط نمودار تعاملی MA را ندارد. help همان اسکریپت مرجع گزینه‌هاست. config پیش‌فرض، JSON تنظیمات یک اجرا و grid فضای جست‌وجو نقش‌های جدا دارند: [پارامتر ثابت](FIXED_PARAMS_GUIDE_FA.md)، [پروفایل‌ها](parameter_profiles.md).
+تاریخ باید داخل پوشش دادهٔ هر استراتژی باشد. گزینه‌های همهٔ پلاگین‌ها یکسان نیستند؛ نمونهٔ Example رابط نمودار تعاملی MA را ندارد. help همان اسکریپت مرجع گزینه‌هاست. config پیش‌فرض، JSON تنظیمات یک اجرا و grid فضای جست‌وجو نقش‌های جدا دارند: [پارامتر ثابت](FIXED_PARAMS_GUIDE_FA.md)، [پروفایل‌ها](parameter_profiles.md).
 
 ## انتخاب مسیر Optimize
 
@@ -61,7 +59,7 @@ python pulse_strategy.py --start 2025-01-01 --end 2025-02-01 --no-chart --output
 | بازسازی گزارش | `python optimize.py report CAMPAIGN_FOLDER` |
 | ادامهٔ کمپین | `python optimize.py resume CAMPAIGN_FOLDER --cycles 20` |
 
-فرم کوتاه `ma` و `pulse` مسیر کمپین است. برای نمونهٔ نه‌تایی، [فرمان grid آموزش](EMA_CROSS_TUTORIAL_FA.md#optimize-همان-استراتژی) را اجرا کنید. در resume کمپین، `--cycles` سقف کل سیکل‌هاست، نه تعداد اضافه. [فرمان‌های Optimize](OPTIMIZE_COMMANDS_FA.md)، [شروع سریع](OPTIMIZE_QUICKSTART_FA.md)، [Pulse Optimize](PULSE_OPTIMIZE_FA.md).
+فرم کوتاه `ma` و `pulse` مسیر کمپین است. برای نمونهٔ چهار مقداری، [فرمان grid آموزش](STRATEGY_AUTHORING.md) را اجرا کنید. در resume کمپین، `--cycles` سقف کل سیکل‌هاست، نه تعداد اضافه. [فرمان‌های Optimize](OPTIMIZE_COMMANDS_FA.md)، [شروع سریع](OPTIMIZE_QUICKSTART_FA.md)، [Pulse Optimize](PULSE_OPTIMIZE_FA.md).
 
 پروفایل‌های جاری و پیش‌فرض‌ها را از کد اجراشده ببینید:
 
@@ -85,7 +83,7 @@ python optimize.py --strategy pulse --list-profiles
 داده در `data_candle/`، grid در `param_grids/` و نتیجه در `outputs/` است. برای هر آزمایش پوشهٔ جدا بدهید؛ مسیر پیش‌فرض رایج `outputs/<strategy>/...` است. [مالکیت و قفل workspace](STRATEGY_WORKSPACES_FA.md)، [خروجی مشترک](UNIFIED_OUTPUTS_FA.md)، [گزارش ماهانه](MONTHLY_REPORTS_FA.md) و [قرارداد خروجی](STRATEGY_OUTPUTS.md).
 
 ```powershell
-python -m unittest tests.test_ema_cross_strategy tests.test_example_strategy tests.test_strategy_plugins -v
+python -m unittest tests.test_example_strategy tests.test_strategy_plugins -v
 python -m unittest discover -s tests -t . -v
 ```
 

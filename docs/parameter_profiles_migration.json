@@ -271,26 +271,5 @@
     "source": "param_grids\\pulse_sizing_low.json",
     "fingerprint": "56db04623ecc7b799ed4690ea545a209e06e08d2ce1d1abf404d3fb6e0b8383f",
     "preserved": true
-  },
-  {
-    "strategy": "example",
-    "profile": "focused",
-    "source": "param_grids\\example_focused.json",
-    "fingerprint": "1a686829d101889d71b2e680992fd208cab98aa36b856af0822582da9e83fdc2",
-    "preserved": true
-  },
-  {
-    "strategy": "example",
-    "profile": "full",
-    "source": "param_grids\\example_focused.json",
-    "fingerprint": "1a686829d101889d71b2e680992fd208cab98aa36b856af0822582da9e83fdc2",
-    "preserved": true
-  },
-  {
-    "strategy": "example",
-    "profile": "risk",
-    "source": "param_grids\\example_focused.json",
-    "fingerprint": "1a686829d101889d71b2e680992fd208cab98aa36b856af0822582da9e83fdc2",
-    "preserved": true
   }
 ]

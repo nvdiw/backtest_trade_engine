@@ -17,11 +17,14 @@ class StrategyAdapterTests(unittest.TestCase):
         self.assertGreater(adapter.warmup_candles(), 0)
 
     def test_optimizer_uses_one_maximum_warmup_for_the_whole_grid(self):
-        rsi = resolve_strategy("rsi")
-        self.assertEqual(
-            rsi.maximum_optimizer_warmup({"period_rsi": [7, 14, 21]}, {}),
-            22,
-        )
+        module = types.ModuleType('warmup_fixture')
+        module.run = lambda **kwargs: {}
+        module.build_strategy_config = lambda tune=None: {'period': 7, **(tune or {})}
+        module.required_indicator_warmup = lambda config: config['period'] + 1
+        sys.modules[module.__name__] = module
+        self.addCleanup(sys.modules.pop, module.__name__)
+        adapter = resolve_strategy('warmup_fixture:run')
+        self.assertEqual(adapter.maximum_optimizer_warmup({'period': [7, 14, 21]}, {}), 22)
 
     def test_generic_strategy_and_discovered_grid(self):
         module = types.ModuleType("temporary_demo_strategy")

@@ -1,4 +1,4 @@
-> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [EMA/SMA tutorial](EMA_CROSS_TUTORIAL_FA.md). Commands and defaults below reflect the work recorded here.
+> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [strategy authoring guide](STRATEGY_AUTHORING.md). Commands and defaults below reflect the work recorded here.
 
 # Pre-refactor configuration audit
 
@@ -22,7 +22,6 @@ those are the migration baseline, not Git HEAD. Existing JSON files are preserve
 | param_grids/pulse_quality_1m.json | Search | Pulse | Base of generated 15m view, not identical | None | quality | Preserve contents | JSON; export actual 15m result separately |
 | param_grids/pulse_entries,intraday,mtf_breakout.json | Search | Pulse | Loaded, not duplicated literals | None | Named profiles | Preserve | JSON |
 | example_strategy_config.py FULL_PARAM_GRID/PARAMETER_PROFILES | Domain/search mixed | Example | Three aliases of same grid | None | focused/full/risk | Example/plugin tests | Config domain + one JSON with manifest aliases |
-| rsi_strategy.py FULL/FOCUSED/PARAMETER_PROFILES | Legacy domain/search mixed | RSI | Derived focused/full | Config lives in same module | Adapter fallback | Existing RSI tests | Config domains + JSON manifest |
 | strategy_adapter.py discovered_profiles/load_grid_source | Discovery/loading | Generic | Separate module vs external-source branches | Tune/config bridge | Profiles and domain validation | Legacy module:attribute plugins | One registered JSON loader; explicit legacy fallback |
 | optimize.py _profiles_from_args | Resolution | Generic | Pulse hook vs adapter discovery | None | Cached per args | Existing CLI | Adapter owns resolution |
 | optimizer_cli.py | Source/profile selection | Generic | No values | None | Explicit grid overrides discovery | Preserve flags | CLI |

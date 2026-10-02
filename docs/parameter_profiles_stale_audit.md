@@ -1,4 +1,4 @@
-> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [EMA/SMA tutorial](EMA_CROSS_TUTORIAL_FA.md). Commands and defaults below reflect the work recorded here.
+> Historical audit / migration record. For current usage, see the [project manual](README_FA.md) and [strategy authoring guide](STRATEGY_AUTHORING.md). Commands and defaults below reflect the work recorded here.
 
 # Post-refactor stale-definition audit
 
@@ -31,8 +31,6 @@ optimizer modules. No unexplained stale duplicate was found.
 | `pulse_strategy.py` | 229 | Derived compatibility forwarding only |
 | `pulse_strategy_config.py` | 261, 263, 271, 275, 277, 279 | Authoritative profile-source manifest + derived compatibility views |
 | `README.md` | 293, 521 | Documentation or historical audit reference; no executable definition |
-| `rsi_strategy.py` | 35, 484 | Derived compatibility forwarding only |
-| `rsi_strategy_config.py` | 40, 44, 46 | Authoritative profile-source manifest + derived compatibility views |
 | `strategy_adapter.py` | 313, 316, 337 | Legacy external-plugin discovery fallback only |
 | `tests/test_auto_intelligence.py` | 25, 26 | Test fixture / compatibility assertion |
 | `tests/test_campaign_search_space.py` | 11, 18, 19 | Test fixture / compatibility assertion |

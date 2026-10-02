@@ -14,8 +14,7 @@ LOCK_FILE = '.run.lock'
 
 def strategy_slug(identifier):
     known = {'ma_strategy:ma_strategy': 'ma', 'pulse_strategy:pulse_strategy': 'pulse',
-             'rsi_strategy:rsi_strategy': 'rsi',
-             'example_strategy:example_strategy': 'example'}
+             'example_strategy:run': 'example'}
     return known.get(identifier, re.sub(r'[^a-zA-Z0-9_.-]', '_', identifier))
 
 

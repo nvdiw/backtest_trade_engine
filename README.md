@@ -2,13 +2,13 @@
 
 Candle-by-candle backtesting and parameter optimization in Python. Strategies emit trading decisions; the shared engine handles execution, position sizing, fees, margin, liquidation and reporting.
 
-**[دفترچهٔ فارسی پروژه](docs/README_FA.md) · [آموزش EMA 14 / SMA 50 و Optimize](docs/EMA_CROSS_TUTORIAL_FA.md) · [Documentation index](docs/README.md)**
+**[دفترچهٔ فارسی پروژه](docs/README_FA.md) · [راهنمای ساخت Example](docs/STRATEGY_AUTHORING.md) · [Documentation index](docs/README.md)**
 
 ## Start here
 
 | Goal | Entry point |
 |---|---|
-| Write your first strategy on 1m or 15m candles | [Executable EMA/SMA tutorial](docs/EMA_CROSS_TUTORIAL_FA.md) |
+| Write your first strategy on 1m or 15m candles | [Example authoring guide](docs/STRATEGY_AUTHORING.md) |
 | Understand the strategy contract | [Plugin guide](docs/STRATEGY_PLUGIN_GUIDE_FA.md) |
 | Find implementation modules | [Code map](docs/CODE_MAP.md) |
 | Use the existing MA or Pulse strategies | [Project manual](docs/README_FA.md) |
@@ -28,12 +28,11 @@ python -m pip install -r requirements.txt
 Supply your own OHLCV CSV. Required columns: `Open time`, `Close time`, `Open`, `High`, `Low`, `Close`, `Volume`. Large market files may not be included in a fresh clone. Use consistent UTC timestamps; close time convention is the next candle boundary minus one millisecond. See [data/timeframe rules](docs/TIMEFRAME_ACCURACY_FA.md).
 
 ```sh
-python ema_cross_strategy.py --data-file data_candle/btc_15m_data_2018_to_2026.csv --timeframe 15m --start 2025-01-01 --end 2025-04-01 --output-dir outputs/ema_cross/demo
-python optimize.py --strategy ema_cross_strategy:ema_cross_strategy --list-profiles
-python optimize.py --strategy ema_cross_strategy:ema_cross_strategy --mode grid --profile focused --data-file data_candle/btc_15m_data_2018_to_2026.csv --timeframe 15m --date-policy fixed --start 2025-01-01 --end 2025-04-01 --workers 1 --output-dir outputs/ema_cross/grid
+python optimize.py --strategy example --list-profiles
+python optimize.py --strategy example --mode grid --profile focused --data-file data_candle/btc_15m_data_2018_to_2026.csv --timeframe 15m --date-policy fixed --start 2025-01-01 --end 2025-04-01 --workers 1 --output-dir outputs/example/grid
 ```
 
-Choose dates covered by your CSV. For 1m, supply a 1m CSV and `--timeframe 1m`; this flag validates spacing, it does not resample data. The tutorial grid evaluates nine period combinations. The EMA example is long-only, with no scale-ins or signal stop-loss; it is an educational starting point, not a profitability claim.
+Choose dates covered by your CSV. For 1m, supply a 1m CSV and `--timeframe 1m`; this flag validates spacing, it does not resample data. Example searches four holding periods and emits one long open/close pair.
 
 ## Execution contract
 
@@ -57,18 +56,16 @@ flowchart LR
 
 | Strategy | Purpose | Optimizer identifier |
 |---|---|---|
-| `ema_cross_strategy.py` | Small EMA 14 / SMA 50 learning example | `ema_cross_strategy:ema_cross_strategy` |
-| `example_strategy.py` | Deterministic candle-index contract fixture | `example_strategy:example_strategy` |
+| `example_strategy.py` | Minimal copyable teaching strategy | `example` |
 | `ma_strategy.py` | Configurable MA research strategy | `ma` |
 | `pulse_strategy.py` | Pulse strategy and dedicated research workflow | `pulse` |
-| `rsi_strategy.py` | RSI plugin | See its public API and [plugin guide](docs/STRATEGY_PLUGIN_GUIDE_FA.md) |
 
-Backtests use shared trade CSV, summary, monthly and Excel reporting. The EMA CLI also saves `result.json`; it does not open an interactive price chart. Optimization writes candidate results, selection metadata and parameter JSON. Inspect winner status before replaying parameters. See [outputs](docs/UNIFIED_OUTPUTS_FA.md) and [tutorial output reference](docs/EMA_CROSS_TUTORIAL_FA.md#خواندن-خروجی).
+Backtests use shared trade CSV, summary, monthly and Excel reporting. Optimization writes candidate results, selection metadata and parameter JSON. Inspect winner status before replaying parameters. See [outputs](docs/UNIFIED_OUTPUTS_FA.md) and [tutorial output reference](docs/STRATEGY_AUTHORING.md).
 
 ## Development
 
 ```sh
-python -m unittest tests.test_ema_cross_strategy tests.test_example_strategy tests.test_strategy_plugins -v
+python -m unittest tests.test_example_strategy tests.test_strategy_plugins -v
 python -m unittest discover -s tests -t . -v
 ```
 
