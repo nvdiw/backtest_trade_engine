@@ -241,6 +241,7 @@ class TradeEngine:
         market=None,
         strategy_name=None,
         symbol=None,
+        tactical_balance_auto_growth_filter=True,
     ):
         self.market_metadata = market_metadata(market, strategy_name or 'Strategy', os.environ.get('BTE_SYMBOL') or symbol) if market else {}
         self.write_trades = bool(write_trades) and not bool(optimize)
@@ -255,6 +256,7 @@ class TradeEngine:
         self.tactical_balance = first_balance if tactical_balance is None else tactical_balance
         self.monthly_profit_close_filter = monthly_profit_close_filter
         self.monthly_loss_close_filter = monthly_loss_close_filter
+        self.tactical_balance_auto_growth_filter = tactical_balance_auto_growth_filter
         self.monthly_compound = monthly_compound
         self.leverage = leverage
         self.safe_leverage_low = safe_leverage_low

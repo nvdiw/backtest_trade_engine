@@ -294,6 +294,7 @@ def prepare_ma_backtest(
         tactical_balance=tactical_balance,
         monthly_profit_close_filter=monthly_profit_close_filter,
         monthly_loss_close_filter=monthly_loss_close_filter,
+        tactical_balance_auto_growth_filter=cfg.tactical_balance_auto_growth_filter,
         monthly_compound=monthly_compound,
         leverage=leverage,
         safe_leverage_low=safe_leverage_low,

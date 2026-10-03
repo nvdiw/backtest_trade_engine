@@ -367,7 +367,9 @@ class BacktestExecution(TradeEngine):
             if account.profit_percent_per_month <= -self.monthly_loss_percent_stop_trade:
                 account.cooldown_until_index = i
                 account.trade_power = False
-        if self.monthly_profit_close_filter == False and self.monthly_loss_close_filter == False:
+        if (self.tactical_balance_auto_growth_filter
+                and self.monthly_profit_close_filter == False
+                and self.monthly_loss_close_filter == False):
             if account.balance >= account.tactical_balance * 1.08:
                 account.tactical_balance = account.balance
         if account.trade_power and (not used_save_money_for_monthly_loss):
