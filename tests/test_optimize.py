@@ -1092,7 +1092,7 @@ class OptimizerSearchTests(unittest.TestCase):
 
         def fake_strategy(tune, start, end):
             value = tune["x"]
-            return {"score": value, "total_profit": 100 - value}
+            return {"score": value, "closed_trades": 0, "total_profit": 100 - value}
 
         with tempfile.TemporaryDirectory() as temp_dir:
             args.output_dir = temp_dir
@@ -1242,7 +1242,7 @@ class ParameterSourceTests(unittest.TestCase):
 
             def fake_strategy(tune, start, end):
                 self.assertEqual(tune["leverage"], 7)
-                return {"score": tune["ema_16_period"]}
+                return {"score": tune["ema_16_period"], "closed_trades": 0}
 
             with patch("optimize._init_worker"), patch("optimize.ma_strategy", fake_strategy):
                 best = run_optimization(args, grid={"ema_16_period": [10]})
@@ -1261,7 +1261,7 @@ class ParameterSourceTests(unittest.TestCase):
             args.output_dir = temp_dir
 
             def fake_strategy(tune, start, end):
-                return {"score": tune["ema_16_period"]}
+                return {"score": tune["ema_16_period"], "closed_trades": 0}
 
             with patch("optimize._init_worker"), patch("optimize.ma_strategy", fake_strategy):
                 run_optimization(args, grid={"ema_16_period": [10, 12]})

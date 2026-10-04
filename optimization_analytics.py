@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import subprocess
 import uuid
+import time
 
 import numpy as np
 import pandas as pd
@@ -25,7 +26,8 @@ RANK_COLUMNS = ['cohort_id', 'evaluation_id', 'candidate_id', 'configuration_id'
 
 
 def numeric(frame, column):
-    return pd.to_numeric(frame.get(column, pd.Series(index=frame.index, dtype=float)), errors='coerce').replace([np.inf, -np.inf], np.nan)
+    source = frame[column] if column in frame else pd.Series(index=frame.index, dtype=float)
+    return pd.to_numeric(source, errors='coerce').replace([np.inf, -np.inf], np.nan)
 
 
 def summary(frame):
@@ -102,23 +104,89 @@ def pareto_frontier(frame):
     return frame.loc[output].copy()
 
 
-def parameter_analysis(frame, keys, config):
+def parameter_analysis(frame, keys, config, progress=None):
     importance, regions = [], []
+    processed = 0
+    progress_total = frame.cohort_id.nunique() * len(keys)
     for cohort, original in frame.groupby('cohort_id'):
         # Repeated search visits are not independent evidence of robustness.
         group = original.drop_duplicates('configuration_id', keep='last').copy()
         params = group.parameters_json.map(json.loads)
+        targets = ['total_profit_percent', 'maximum_drawdown', 'closed_trades',
+                   'profit_factor', 'research_robust_score', 'eligible']
+        target_values = {target: numeric(group, target) for target in targets}
+        target_values['maximum_drawdown'] = target_values['maximum_drawdown'].abs()
+        reuse_columns = {target for target in targets[:4] if target not in group or group[target].dtype != object
+                         or group[target].map(lambda value: isinstance(value, float) or value is None
+                             or isinstance(value, int) and value == 0
+                             or isinstance(value, str) and value.lower() in ('', 'inf', '-inf', '+inf', 'nan', 'infinity', '-infinity')).all()}
+        # Many inherited/directional parameters induce identical partitions.
+        # Reuse statistics only within this immutable cohort, never across runs.
+        bin_summaries = {}
+        parameter_cache = {}
+        observed_rows = ~group.error.fillna('').astype(bool) if 'error' in group else pd.Series(True, index=group.index)
+        arrays = {target: target_values[target].to_numpy() for target in targets[:4]}
+        observed_array = observed_rows.to_numpy()
+        eligible_array = group.eligible.to_numpy()
+        configuration_present = group.configuration_id.notna().to_numpy()
+        def bin_summary(mask):
+            identity = tuple(np.flatnonzero(mask.to_numpy()))
+            if identity not in bin_summaries:
+                evidence = mask & observed_rows
+                if all(target in reuse_columns for target in targets[:4]):
+                    indices = np.asarray(identity, dtype=int)
+                    observed_indices = indices[observed_array[indices]]
+                    returns = arrays['total_profit_percent'][observed_indices]
+                    present = ~pd.isna(returns)
+                    finite_count = int(present.sum())
+                    def median(target):
+                        values = arrays[target][observed_indices]
+                        return np.nanmedian(values) if (~pd.isna(values)).any() else np.nan
+                    # pandas nanmean sums a zero-filled array in original order.
+                    # Preserve integer accumulation through its existing reducer.
+                    mean = (np.where(present, returns, 0).sum() / finite_count
+                            if finite_count and returns.dtype.kind == 'f' else
+                            target_values['total_profit_percent'][evidence].mean())
+                    bin_summaries[identity] = dict(
+                        evaluation_count=len(indices), configuration_count=int(configuration_present[indices].sum()),
+                        median_return=median('total_profit_percent'), mean_return=mean,
+                        median_drawdown=median('maximum_drawdown'), median_profit_factor=median('profit_factor'),
+                        median_trade_count=median('closed_trades'),
+                        positive_rate=float((returns[present] > 0).mean()) if finite_count else None,
+                        eligible_rate=float(eligible_array[indices].mean()), finite_return_count=finite_count)
+                    return bin_summaries[identity]
+                def metric(target):
+                    # Retain subset-specific inference for legacy mixed columns.
+                    if target not in reuse_columns:
+                        return numeric(group.loc[evidence, [target]], target)
+                    return target_values[target][evidence]
+                returns = metric('total_profit_percent')
+                bin_summaries[identity] = dict(
+                    evaluation_count=int(mask.sum()), configuration_count=group.configuration_id[mask].nunique(),
+                    median_return=returns.median(), mean_return=returns.mean(),
+                    median_drawdown=metric('maximum_drawdown').abs().median(),
+                    median_profit_factor=metric('profit_factor').median(),
+                    median_trade_count=metric('closed_trades').median(),
+                    positive_rate=float((returns.dropna() > 0).mean()) if returns.notna().any() else None,
+                    eligible_rate=float(group.eligible[mask].mean()), finite_return_count=int(returns.notna().sum()))
+            return bin_summaries[identity]
         for key in keys:
+            processed += 1
+            if progress:
+                progress.progress('Parameter analysis', processed-1, progress_total)
             values = params.map(lambda p: p.get(key))
+            identity = tuple(json.dumps(p.get(key), sort_keys=True) for p in params)
+            if identity in parameter_cache:
+                cached_importance, cached_regions = parameter_cache[identity]
+                importance.extend(dict(row, parameter=key) for row in cached_importance)
+                regions.extend(dict(row, parameter=key) for row in cached_regions)
+                continue
+            importance_start, regions_start = len(importance), len(regions)
             observed = values.dropna()
             is_numeric = bool(len(observed)) and observed.map(
                 lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)).all()
-            targets = ['total_profit_percent', 'maximum_drawdown', 'closed_trades',
-                       'profit_factor', 'research_robust_score', 'eligible']
             for target in targets:
-                y = numeric(group, target)
-                if target == 'maximum_drawdown':
-                    y = y.abs()
+                y = target_values[target]
                 valid = values.notna() & y.notna()
                 count = int(valid.sum())
                 if count < config.minimum_region_samples or values[valid].nunique() < 2:
@@ -136,14 +204,28 @@ def parameter_analysis(frame, keys, config):
                     correlation, method = None, 'grouped_variance_descriptive'
                 importance.append(dict(cohort_id=cohort, parameter=key, target_metric=target,
                                        importance=effect, correlation=correlation, sample_count=count, method=method))
-            if not is_numeric or observed.nunique() < 2:
+            if not is_numeric:
+                # Categorical/boolean domains have values, not numeric bins.
+                # Reuse the same cohort evidence aggregation; never coerce
+                # labels to numbers or fabricate a numeric stability interval.
+                labels = values.map(lambda value: json.dumps(value, sort_keys=True))
+                for label in labels[values.notna()].unique():
+                    mask = labels == label
+                    metrics = bin_summary(mask)
+                    regions.append(dict(cohort_id=cohort, parameter=key,
+                        parameter_value=label, sample_count=int(mask.sum()),
+                        stability_score=None, stable=None,
+                        evidence_scope='categorical_descriptive_not_joint_or_oos', **metrics))
+                parameter_cache[identity] = (importance[importance_start:], regions[regions_start:])
+                continue
+            if observed.nunique() < 2:
+                parameter_cache[identity] = (importance[importance_start:], [])
                 continue
             numbers = pd.to_numeric(values, errors='coerce')
             labels = pd.cut(numbers, bins=min(config.bins, observed.nunique()), duplicates='drop')
             for label in labels.dropna().unique():
                 mask = labels == label
-                subset = group[mask]
-                metrics = summary(subset)
+                metrics = bin_summary(mask)
                 support = min(1.0, metrics['finite_return_count'] / config.minimum_region_samples)
                 stability = metrics['positive_rate'] * support if metrics['positive_rate'] is not None else None
                 stable = (metrics['finite_return_count'] >= config.minimum_region_samples
@@ -155,13 +237,17 @@ def parameter_analysis(frame, keys, config):
                           and metrics['median_trade_count'] >= config.minimum_trades)
                 regions.append(dict(cohort_id=cohort, parameter=key,
                                     stable_min=numbers[mask].min(), stable_max=numbers[mask].max(),
-                                    sample_count=len(subset), stability_score=stability,
+                                    sample_count=int(mask.sum()), stability_score=stability,
                                     stable=stable, evidence_scope='marginal_exploratory_not_joint_or_oos', **metrics))
+            parameter_cache[identity] = (importance[importance_start:], regions[regions_start:])
+    if progress:
+        progress.progress('Parameter analysis', processed, progress_total, force=True)
     return (pd.DataFrame(importance, columns=['cohort_id', 'parameter', 'target_metric', 'importance', 'correlation', 'sample_count', 'method']),
             pd.DataFrame(regions, columns=['cohort_id', 'parameter', 'stable_min', 'stable_max', 'sample_count', 'stability_score',
                                          'stable', 'evidence_scope', 'evaluation_count', 'configuration_count', 'median_return',
                                          'mean_return', 'median_drawdown', 'median_profit_factor', 'median_trade_count',
-                                         'positive_rate', 'eligible_rate', 'finite_return_count']))
+                                         'positive_rate', 'eligible_rate', 'finite_return_count'] +
+                         (['parameter_value'] if any('parameter_value' in row for row in regions) else [])))
 
 
 def direction_leaders(frame, config):
@@ -226,9 +312,30 @@ def recommendations(frame, leaders):
     return output
 
 
-def build_report(directory, config=AnalysisConfig(), excel=True):
+def build_report(directory, config=AnalysisConfig(), excel=True, runtime_summary=None, progress=None):
+    """Library calls remain quiet; CLI callers opt into parent-only live UX."""
+    if progress is None:
+        return _build_report(directory, config, excel, runtime_summary, None)
+    with progress.watch():
+        try:
+            return _build_report(directory, config, excel, runtime_summary, progress)
+        except KeyboardInterrupt:
+            progress.emit('INTERRUPTED', 'Analytics interrupted. Optimizer state was not changed; partial report artifacts may remain.')
+            raise
+
+
+def _build_report(directory, config, excel, runtime_summary, progress):
+    began = time.perf_counter()
+    timings = {}
+    debug = bool(runtime_summary and runtime_summary.get('report_debug'))
+    if debug:
+        print('Building analytics model...', flush=True)
     directory = Path(directory)
-    frame, metadata, keys = load_candidates(directory, config)
+    if progress:
+        progress.phase('Scanning and loading results')
+    frame, metadata, keys = (load_candidates(directory, config, progress=progress)
+                             if progress else load_candidates(directory, config))
+    timings['raw_result_loading_seconds'] = time.perf_counter() - began
     if frame.empty:
         raise ValueError('No completed evaluation rows found in this campaign')
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ') + '_' + uuid.uuid4().hex[:6]
@@ -241,6 +348,8 @@ def build_report(directory, config=AnalysisConfig(), excel=True):
     metadata.update(generated_at=datetime.now(timezone.utc).isoformat(), analysis_config=asdict(config),
                     evaluation_count=len(frame), configuration_count=frame.configuration_id.nunique(),
                     score_version='research_robust_v1', eligibility_scope='stage gate; not approved finalist')
+    if progress:
+        progress.phase('Exporting lossless candidate dataset')
     metadata['dataset_export'] = export_candidates(frame, output)
     try:
         metadata['report_code_git_commit'] = subprocess.check_output(
@@ -256,10 +365,17 @@ def build_report(directory, config=AnalysisConfig(), excel=True):
         clear_market_data_cache()
         metadata['current_data_coverage'] = MarketDataSource(Path(data_file), metadata['optimizer_config'].get('timeframe')).coverage()
         metadata['current_data_file_stat'] = dict(bytes=Path(data_file).stat().st_size, modified_ns=Path(data_file).stat().st_mtime_ns)
+    if progress:
+        progress.phase('Aggregating candidate and rejection evidence')
     valid = frame[~frame.error.astype(bool)].copy()
     funnel = rejection_funnel(frame)
     leaders = direction_leaders(valid, config)
-    importance, stability = parameter_analysis(valid, keys, config)
+    if progress:
+        progress.phase('Parameter analysis')
+    importance, stability = (parameter_analysis(valid, keys, config, progress=progress)
+                             if progress else parameter_analysis(valid, keys, config))
+    if progress:
+        progress.phase('Pareto, cohort and window aggregation')
     pareto = pareto_frontier(valid)
     cohort_rows, cycle_rows, direction_rows = [], [], []
     for cohort, group in frame.groupby('cohort_id'):
@@ -318,12 +434,43 @@ def build_report(directory, config=AnalysisConfig(), excel=True):
         'Historical missing metrics/timestamps cannot be reconstructed; raw source rows are retained.',
         'Current dataset coverage is observed now, not proof of the original dataset contents.',
         'Nested walk-forward/holdout results remain in their original reports; they do not feed research rankings.',
-        'Excel shows at most 5000 rows per sheet; complete research tables are in analysis CSVs.',
+        'Legacy summary sheets show at most 5000 rows; All Results and lossless export retain full observations.',
+        'Large All Results tables pack secondary scalar metrics into typed JSON; primary metrics remain sortable columns.',
+        'Nested trade payloads and original source fields remain in the lossless dataset export.',
         'All-reason rejection percentages can sum above 100%; primary reasons form the exclusive funnel.',
         'Gross profit/loss and expectancy retain the engine closed-trade accounting; net profit includes open PnL.',
     ]
     write_json(output / 'run_metadata.json', clean(metadata))
+    from analytics_dashboard import build_snapshot, write_dashboard, chart_tables
+    if progress:
+        progress.phase('Building AnalyticsSnapshot')
+    snapshot = build_snapshot(frame, metadata, tables, original_hall, directory)
+    if runtime_summary is not None:
+        snapshot.runtime = runtime_summary
+    sources = chart_tables(snapshot)
+    for name, table in sources.items():
+        if len(table.columns):
+            table.to_csv(analysis / (name+'.csv'), index=False)
+    inventory = []
+    for name, table in {**tables, **sources}.items():
+        if not len(table.columns):
+            continue
+        inventory.append(dict(filename=name+'.csv', rows=len(table), columns=list(table),
+            purpose=name.replace('_',' '), consumer='XLSX and external analysis',
+            usefulness='Chart source' if name in sources else 'Full analytical evidence',
+            duplicate_of='parameter_stability.csv subset' if name == 'stable_regions' else None))
+    write_json(output/'csv_inventory.json', inventory)
+    timings['analytics_build_seconds'] = time.perf_counter() - began
+    json_started = time.perf_counter()
+    write_json(output / 'analytics_summary.json', clean(dict(
+        schema_version=1, run_summary={key: metadata.get(key) for key in
+            ('run_id', 'evaluation_count', 'configuration_count', 'qualified_finalists', 'generated_at')},
+        top_candidates=snapshot.top_candidates.to_dict('records'),
+        cycle_progress=snapshot.progress.to_dict('records'), stage_summary=snapshot.stages.to_dict('records'),
+        runtime_summary=snapshot.runtime, diagnostics=snapshot.diagnostics.to_dict('records'))))
+    timings['json_report_seconds'] = time.perf_counter() - json_started
     if excel:
+        xlsx_started = time.perf_counter()
         report = output / 'report'
         report.mkdir()
         campaign_summary = pd.DataFrame([
@@ -354,9 +501,19 @@ def build_report(directory, config=AnalysisConfig(), excel=True):
                   ('Pareto Frontier', tables['pareto_frontier']), ('Stable Regions', tables['stable_regions']),
                   ('Parameter Importance', importance),
                   ('Limitations', pd.DataFrame({'Note': metadata['limitations']}))]
-        with pd.ExcelWriter(report / 'optimization_report.xlsx', engine='openpyxl') as writer:
+        from analytics_export import atomic_export_path
+        with atomic_export_path(report / 'optimization_report.xlsx') as workbook_path, \
+                pd.ExcelWriter(workbook_path, engine='openpyxl') as writer:
+            if debug:
+                print('Preparing Dashboard and detailed analysis sheets...', flush=True)
+            if progress:
+                progress.phase('Building Dashboard and detailed sheets')
+            write_dashboard(writer.book, snapshot, progress=progress)
             cohort_labels = {item['cohort_id']: 'C' + str(index).zfill(2) for index, item in enumerate(cohort_rows, 1)}
             for name, table in sheets:
+                sheet_started = time.perf_counter()
+                if progress:
+                    progress.phase('Writing sheet: '+name)
                 # Excel is a bounded summary; complete rows stay in CSV/Parquet.
                 display = table.drop(columns=['raw_result_json', 'parameters_json'], errors='ignore').head(5000)
                 if 'cohort_id' in display:
@@ -366,17 +523,42 @@ def build_report(directory, config=AnalysisConfig(), excel=True):
                     display = display[['cohort', *[key for key in display if key != 'cohort']]]
                 if display.empty:
                     display = pd.DataFrame({'Status': ['No qualifying observations for this view.']})
+                prepared = time.perf_counter()-sheet_started
+                write_started = time.perf_counter()
                 display.to_excel(writer, sheet_name=name, index=False)
+                cell_seconds = time.perf_counter()-write_started
                 sheet = writer.sheets[name]
                 sheet.freeze_panes = 'A2'
                 sheet.auto_filter.ref = sheet.dimensions
-                for column in sheet.columns:
+                width_started = time.perf_counter()
+                for column in sheet.iter_cols(max_row=min(sheet.max_row, 101)):
                     width = max(len(str(cell.value or '')) for cell in column[:101]) + 2
                     sheet.column_dimensions[column[0].column_letter].width = min(65, max(14, width))
+                writer.book._export_timings.append(dict(sheet=name, rows=len(display), columns=len(display.columns),
+                    prepare_seconds=prepared, write_and_number_format_seconds=cell_seconds,
+                    width_seconds=time.perf_counter()-width_started, table_seconds=0.,
+                    conditional_formatting_seconds=0., total_seconds=time.perf_counter()-sheet_started))
+            if 'Parameter Charts' in writer.book.sheetnames:
+                temporary = writer.book['Parameter Charts']
+                for plot in temporary._charts:
+                    writer.book['Parameter Importance'].add_chart(plot, 'I2')
+                for item in writer.book._chart_manifest:
+                    if item['sheet'] == 'Parameter Charts':
+                        item.update(sheet='Parameter Importance', anchor='I2')
+                writer.book.remove(temporary)
+            write_json(output/'chart_manifest.json', getattr(writer.book,'_chart_manifest',[]))
             from report_style import style_report
-            style_report(writer.book)
+            if progress:
+                progress.phase('Formatting workbook and charts')
+            style_started = time.perf_counter()
+            style_report(writer.book, excluded_sheets=('Dashboard',),
+                         preformatted_sheets=tuple(name for name in writer.book.sheetnames if name not in {name for name, _ in sheets}))
+            header_style_seconds = time.perf_counter()-style_started
+            formatting_started = time.perf_counter()
             from openpyxl.styles import Alignment
             for sheet in writer.book.worksheets:
+                if sheet.title not in {name for name, _ in sheets}:
+                    continue
                 for column in sheet.columns:
                     name = str(column[0].value or '')
                     width = sheet.column_dimensions[column[0].column_letter].width
@@ -406,8 +588,60 @@ def build_report(directory, config=AnalysisConfig(), excel=True):
                         for cell in sheet['B'][1:]:
                             if isinstance(cell.value, (int, float)):
                                 cell.number_format = '#,##0'
+            legacy_format_seconds = time.perf_counter()-formatting_started
+            timings['xlsx_build_seconds'] = time.perf_counter() - xlsx_started
+            order = ['Dashboard', 'Top Candidates', 'Optimization Progress', 'Stage Funnel',
+                     'Parameter Analysis', 'Parameter Importance', 'Monthly Performance', 'Long vs Short',
+                     'Runtime Performance', 'Diagnostics']
+            for index, name in enumerate(order):
+                if name in writer.book.sheetnames:
+                    writer.book.move_sheet(name, offset=index-writer.book.sheetnames.index(name))
+            save_started = time.perf_counter()
+            if progress:
+                progress.phase('Saving workbook (ZIP serialization)')
+            if debug:
+                print('Saving analytics workbook...', flush=True)
+        timings['xlsx_save_seconds'] = time.perf_counter() - save_started
+    if excel:
+        write_json(output / 'xlsx_performance.json', dict(schema_version=1,
+            sheet_timings=getattr(writer.book, '_export_timings', []),
+            xlsx_total_seconds=timings['xlsx_build_seconds']+timings['xlsx_save_seconds'],
+            xlsx_prepare_seconds=sum(row['prepare_seconds'] for row in writer.book._export_timings),
+            xlsx_write_seconds=sum(row['write_and_number_format_seconds'] for row in writer.book._export_timings),
+            xlsx_style_seconds=header_style_seconds+legacy_format_seconds,
+            xlsx_chart_seconds=sum(row['seconds'] for row in getattr(writer.book, '_export_chart_timings', [])),
+            xlsx_width_seconds=sum(row['width_seconds'] for row in writer.book._export_timings),
+            xlsx_rows=len(frame),
+            xlsx_columns=max(row['columns'] for row in writer.book._export_timings),
+            xlsx_cells_estimated=68*12+sum((row['rows']+1)*row['columns'] for row in writer.book._export_timings),
+            timing_scope='Cell write includes number formats; style is subsequent header/legacy formatting. Dashboard assembly is residual build time.',
+            header_style_and_conditional_formatting_seconds=header_style_seconds,
+            legacy_number_format_and_wrap_seconds=legacy_format_seconds,
+            chart_timings=getattr(writer.book, '_export_chart_timings', []),
+            width_policy='header_and_first_50_dashboard_or_100_legacy_rows',
+            scatter_policy='existing_one_comparable_cohort_max_2000_points',
+            xlsx_build_seconds=timings['xlsx_build_seconds'],
+            xlsx_save_seconds=timings['xlsx_save_seconds'],
+            xlsx_file_size_bytes=(report / 'optimization_report.xlsx').stat().st_size,
+            xlsx_sheets=len(writer.book.worksheets),
+            xlsx_charts=sum(len(sheet._charts) for sheet in writer.book.worksheets),
+            xlsx_tables=sum(len(sheet.tables) for sheet in writer.book.worksheets)))
+    timings['total_reporting_seconds'] = time.perf_counter() - began
+    write_json(output / 'report_performance.json', timings)
     # Publish pointer only after every artifact succeeds.
     write_json(directory / 'analytics_latest.json', dict(path=str(output.resolve()), generated_at=metadata['generated_at']))
+    if progress:
+        from live_progress import duration
+        book_metrics = (f' | {len(writer.book.worksheets)} sheets | '
+                        f'{sum(len(sheet._charts) for sheet in writer.book.worksheets)} charts') if excel else ''
+        progress.label = None
+        progress.emit('RUN_COMPLETED', f'\nANALYTICS COMPLETE | {len(frame):,} observations{book_metrics}\n'
+                      f'Total {duration(timings["total_reporting_seconds"])} | '
+                      f'Load {duration(timings["raw_result_loading_seconds"])} | '
+                      f'XLSX build {duration(timings.get("xlsx_build_seconds"))} | '
+                      f'Save {duration(timings.get("xlsx_save_seconds"))}\n'
+                      f'Output: {output}' + (f'\nXLSX: {report / "optimization_report.xlsx"}' if excel else ''),
+                      timings=timings)
     return output
 
 
@@ -416,9 +650,19 @@ def main():
     parser.add_argument('campaign', type=Path)
     parser.add_argument('--config', type=Path, help='JSON overrides for AnalysisConfig')
     parser.add_argument('--no-excel', action='store_true')
+    parser.add_argument('--quiet', action='store_true', help='disable live reporting status')
+    parser.add_argument('--runtime-events', type=Path, help='optional reporting-only JSONL events')
     args = parser.parse_args()
     config = AnalysisConfig(**(read_json(args.config, {}) if args.config else {}))
-    print(build_report(args.campaign, config, excel=not args.no_excel))
+    from live_progress import LiveProgress
+    progress = LiveProgress(enabled=not args.quiet, events_path=args.runtime_events)
+    progress.emit('RUN_STARTED', f'MAGNAL ANALYTICS\nLoading optimization: {args.campaign}')
+    try:
+        output = build_report(args.campaign, config, excel=not args.no_excel, progress=progress)
+        if args.quiet:
+            print(output)
+    except KeyboardInterrupt:
+        raise SystemExit(130)
 
 
 if __name__ == '__main__':

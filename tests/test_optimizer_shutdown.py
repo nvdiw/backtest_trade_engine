@@ -36,7 +36,11 @@ class OptimizerShutdownTests(unittest.TestCase):
             with patch('optimization_analytics.build_report', return_value='report') as report, \
                  contextlib.redirect_stdout(io.StringIO()):
                 optimize._export_completed_auto_analytics(args)
-            report.assert_called_once_with(root, excel=False)
+            report.assert_called_once()
+            self.assertEqual(report.call_args.args, (root,))
+            self.assertFalse(report.call_args.kwargs['excel'])
+            from live_progress import LiveProgress
+            self.assertIsInstance(report.call_args.kwargs['progress'], LiveProgress)
 
     def test_ctrl_c_during_analytics_exits_without_traceback(self):
         with tempfile.TemporaryDirectory() as temp:

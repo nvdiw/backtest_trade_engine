@@ -28,6 +28,9 @@ BASE = dict(optimize=True, atr_filter=False, volume_filter=False,
             # Freeze the capture-time switches independently of local defaults.
             scale_enabled=False, rsi_enabled=False,
             monthly_profit_close_filter=False, monthly_loss_close_filter=False,
+            # The archived oracle was captured with growth enabled. Keep its
+            # input fixed even when the user's current defaults are disabled.
+            tactical_balance_auto_growth_filter=True,
             rsi_trade_monthly_filter_on=False, entry_score_threshold=4,
             exit_score_threshold=3, leverage=1, safe_leverage_low=1,
             safe_leverage_med=1, safe_leverage_high=1,

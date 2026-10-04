@@ -15,6 +15,25 @@ from strategy_output import atomic_csv, dumps, export_evaluations, result_from_r
 
 
 class StrategyOutputTests(unittest.TestCase):
+    def test_nonfinite_complete_checkpoint_portable_contract_plain_and_gzip(self):
+        payload = dict(score=1., closed_trades=2, positive=float('inf'),
+                       negative=float('-inf'), missing=float('nan'), optional=None,
+                       finite=1.25, literal='inf', nested=[np.float64('inf'), float('nan')])
+        expected = json.loads(dumps(payload))
+        self.assertEqual(expected, dict(score=1., closed_trades=2, positive='inf',
+            negative='-inf', missing='nan', optional=None, finite=1.25,
+            literal='inf', nested=['inf', 'nan']))
+        for suffix in ('.csv', '.csv.gz'):
+            with self.subTest(suffix=suffix), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder)/('discovery_results'+suffix)
+                row = optimize._auto_result_row((), 'c1', 1, 'discovery', 0, 10,
+                    {}, payload, .1, 1., None, range_candles=10)
+                atomic_csv(path, optimize._auto_stage_fieldnames(()), [row])
+                restored = optimize._read_auto_stage_records(path, [{'candidate_id':'c1','params':{}}])[0]
+                self.assertEqual(restored['result'], expected)
+                self.assertEqual(optimize._finite_number(restored['result']['positive']),
+                                 optimize._finite_number(payload['positive']))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)

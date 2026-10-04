@@ -1,0 +1,338 @@
+{
+  "schema_version": 1,
+  "pid": 29756,
+  "strategy": "ma_strategy:ma_strategy",
+  "profile": "full",
+  "workers": 1,
+  "candidate_count": 32,
+  "seed": 42,
+  "fingerprints": {
+    "data_sha256": "da0e7823496d089625ba9c159dd6ede659b7795024ba0b73976244970b66fa62",
+    "code_sha256": "b891025f8f1c934d095c85d208c9396ef1519ac004455f5d0069f7c58ee291f2",
+    "config_sha256": "c00167687ca9af2a6690b6c5c33a837340093f47eed1766b030431a8bf9684bc",
+    "combined_sha256": "334ae9664574b31fe672bc3d3ad93f0cd5705617a464ab10b883cb6c6fe8bd3e",
+    "strategy_code_sha256": "c09d02f644daddeda3a5c8a02daa0dd341ac78d626ae2b924476f80ce5064eae"
+  },
+  "experiment_id": "3b914e286d3238f57046dcb7b405e4e37ca6c1b1215373eb4529c525e87480b8",
+  "total_wall_seconds": 77.09891039994545,
+  "parent_cpu_seconds": 75.890625,
+  "timer_semantics": "inclusive parent elapsed; components overlap; worker service is not CPU",
+  "components": {
+    "profile_loading": {
+      "wall_seconds": 0.023617800092324615,
+      "call_count": 2
+    },
+    "market_coverage": {
+      "wall_seconds": 0.38646389986388385,
+      "call_count": 1
+    },
+    "json_persistence": {
+      "wall_seconds": 1.5661188981030136,
+      "call_count": 119
+    },
+    "data_audit_and_fingerprints": {
+      "wall_seconds": 8.918557399883866,
+      "call_count": 1
+    },
+    "surrogate_selection": {
+      "wall_seconds": 3.7800054997205734e-05,
+      "call_count": 1
+    },
+    "auto_stages": {
+      "wall_seconds": 46.96568699995987,
+      "call_count": 4
+    },
+    "funnel_aggregation": {
+      "wall_seconds": 0.017330999951809645,
+      "call_count": 4
+    },
+    "auto_reporting": {
+      "wall_seconds": 4.867399299982935,
+      "call_count": 2
+    },
+    "raw_result_loading_seconds": {
+      "wall_seconds": 0.21816410007886589,
+      "call_count": 1
+    },
+    "analytics_build_seconds": {
+      "wall_seconds": 10.154327800031751,
+      "call_count": 1
+    },
+    "json_report_seconds": {
+      "wall_seconds": 0.024343700148165226,
+      "call_count": 1
+    },
+    "xlsx_build_seconds": {
+      "wall_seconds": 1.6454268000088632,
+      "call_count": 1
+    },
+    "xlsx_save_seconds": {
+      "wall_seconds": 2.426555600017309,
+      "call_count": 1
+    },
+    "total_reporting_seconds": {
+      "wall_seconds": 14.251181100029498,
+      "call_count": 1
+    },
+    "analytics_export": {
+      "wall_seconds": 14.27088090009056,
+      "call_count": 1
+    }
+  },
+  "stages": [
+    {
+      "cycle": 1,
+      "stage": "discovery",
+      "candidates": 33,
+      "completed": 33,
+      "new_evaluations": 32,
+      "reused_candidates": 1,
+      "wall_seconds": 33.81505209999159,
+      "historical_and_new_service_seconds": 31.799125699559227,
+      "new_service_seconds": null,
+      "evaluations_per_second": 0.9463241371143106,
+      "workers": 1,
+      "errors": 0,
+      "interrupted": false,
+      "best_score": -13.244460323658378
+    },
+    {
+      "cycle": 1,
+      "stage": "validation",
+      "candidates": 8,
+      "completed": 8,
+      "new_evaluations": 8,
+      "reused_candidates": 0,
+      "wall_seconds": 4.084632999962196,
+      "historical_and_new_service_seconds": 3.5716956993564963,
+      "new_service_seconds": 3.5716956993564963,
+      "evaluations_per_second": 1.9585602917260967,
+      "workers": 1,
+      "errors": 0,
+      "interrupted": false,
+      "best_score": 102.67655250898243
+    },
+    {
+      "cycle": 1,
+      "stage": "stress",
+      "candidates": 4,
+      "completed": 4,
+      "new_evaluations": 4,
+      "reused_candidates": 0,
+      "wall_seconds": 2.388532100012526,
+      "historical_and_new_service_seconds": 2.015565700363368,
+      "new_service_seconds": 2.015565700363368,
+      "evaluations_per_second": 1.6746687222579186,
+      "workers": 1,
+      "errors": 0,
+      "interrupted": false,
+      "best_score": 29.226969232017396
+    },
+    {
+      "cycle": 1,
+      "stage": "final",
+      "candidates": 3,
+      "completed": 3,
+      "new_evaluations": 3,
+      "reused_candidates": 0,
+      "wall_seconds": 6.674159500049427,
+      "historical_and_new_service_seconds": 6.147854800103232,
+      "new_service_seconds": 6.147854800103232,
+      "evaluations_per_second": 0.44949480155183325,
+      "workers": 1,
+      "errors": 0,
+      "interrupted": false,
+      "best_score": 98.91657278509724
+    }
+  ],
+  "candidate_funnel": {
+    "1:discovery": {
+      "cycle": 1,
+      "stage": "discovery",
+      "evaluations": 32,
+      "eligible": 29,
+      "rejected": 3,
+      "evaluation_seconds": 31.799125699559227,
+      "wall_seconds": 33.59382880013436,
+      "cpu_seconds": null,
+      "promoted": 8,
+      "cost_per_promoted_candidate": 3.9748907124449033
+    },
+    "1:validation": {
+      "cycle": 1,
+      "stage": "validation",
+      "evaluations": 8,
+      "eligible": 8,
+      "rejected": 0,
+      "evaluation_seconds": 3.5716956993564963,
+      "wall_seconds": 4.059851499972865,
+      "cpu_seconds": null,
+      "promoted": 4,
+      "cost_per_promoted_candidate": 0.8929239248391241
+    },
+    "1:stress": {
+      "cycle": 1,
+      "stage": "stress",
+      "evaluations": 4,
+      "eligible": 4,
+      "rejected": 0,
+      "evaluation_seconds": 2.015565700363368,
+      "wall_seconds": 2.358981599798426,
+      "cpu_seconds": null,
+      "promoted": 3,
+      "cost_per_promoted_candidate": 0.671855233454456
+    },
+    "1:final": {
+      "cycle": 1,
+      "stage": "final",
+      "evaluations": 3,
+      "eligible": 3,
+      "rejected": 0,
+      "evaluation_seconds": 6.147854800103232,
+      "wall_seconds": 6.644939899910241,
+      "cpu_seconds": null,
+      "promoted": null,
+      "cost_per_promoted_candidate": null
+    }
+  },
+  "stage_telemetry_available": true,
+  "new_evaluations": 47,
+  "evaluations_per_second": 0.6096065399133481,
+  "reused_candidates": 1,
+  "cache_hits": 1,
+  "cache_misses": 47,
+  "cache_semantics": "completed stage results/canonical aliases only; indicator cache counters not measured",
+  "errors": 0,
+  "retries": null,
+  "ipc_seconds_estimated": null,
+  "peak_memory_mb": null,
+  "unavailable_metrics": [
+    "worker CPU/active utilization",
+    "IPC separation",
+    "peak RSS",
+    "retries"
+  ],
+  "production_decisions_modified": false,
+  "parent_hot_functions": [
+    {
+      "function": "C:\\my_codes\\python_codes\\backtest_trade_engine\\ma_strategy.py:430:on_candle",
+      "calls": 1050211,
+      "self_seconds": 7.7418933,
+      "cumulative_seconds": 9.319911900000001
+    },
+    {
+      "function": "~:0:<built-in method psutil_windows.ppid_map>",
+      "calls": 572,
+      "self_seconds": 6.329917200000001,
+      "cumulative_seconds": 6.329917200000001
+    },
+    {
+      "function": "~:0:<method 'acquire' of '_thread.lock' objects>",
+      "calls": 2347,
+      "self_seconds": 4.005514600000001,
+      "cumulative_seconds": 1.5662146000000001
+    },
+    {
+      "function": "~:0:<built-in method builtins.sum>",
+      "calls": 1725672,
+      "self_seconds": 2.3742366,
+      "cumulative_seconds": 2.3927300000000002
+    },
+    {
+      "function": "~:0:<built-in method nt.stat>",
+      "calls": 94959,
+      "self_seconds": 2.1338253000000003,
+      "cumulative_seconds": 2.2555847
+    },
+    {
+      "function": "C:\\Users\\navid\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py:641:wait",
+      "calls": 583,
+      "self_seconds": 2.0552397,
+      "cumulative_seconds": 19.072828
+    },
+    {
+      "function": "~:0:<built-in method builtins.isinstance>",
+      "calls": 10454958,
+      "self_seconds": 1.7769038000000001,
+      "cumulative_seconds": 2.267941
+    },
+    {
+      "function": "C:\\Users\\navid\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py:327:wait",
+      "calls": 583,
+      "self_seconds": 1.7045085000000002,
+      "cumulative_seconds": 2.9503748
+    },
+    {
+      "function": "C:\\my_codes\\python_codes\\backtest_trade_engine\\trade_engine.py:473:_funding_cost",
+      "calls": 341823,
+      "self_seconds": 1.6790971000000001,
+      "cumulative_seconds": 2.4029814000000003
+    },
+    {
+      "function": "C:\\my_codes\\python_codes\\backtest_trade_engine\\ma_strategy.py:379:before_candle",
+      "calls": 1052064,
+      "self_seconds": 1.6208982,
+      "cumulative_seconds": 1.6797336
+    },
+    {
+      "function": "C:\\my_codes\\python_codes\\backtest_trade_engine\\backtest_execution.py:84:mark_account",
+      "calls": 1052064,
+      "self_seconds": 1.3072493,
+      "cumulative_seconds": 5.373458
+    },
+    {
+      "function": "C:\\my_codes\\python_codes\\backtest_trade_engine\\indicators.py:6:_round_2",
+      "calls": 834062,
+      "self_seconds": 1.3004784,
+      "cumulative_seconds": 1.3182710000000002
+    },
+    {
+      "function": "C:\\my_codes\\python_codes\\backtest_trade_engine\\indicators.py:155:get_ATR_MA",
+      "calls": 56,
+      "self_seconds": 1.118425,
+      "cumulative_seconds": 2.8056894000000003
+    },
+    {
+      "function": "~:0:<method 'append' of 'list' objects>",
+      "calls": 6238137,
+      "self_seconds": 1.0103795,
+      "cumulative_seconds": 1.0103795
+    },
+    {
+      "function": "C:\\my_codes\\python_codes\\backtest_trade_engine\\ma_strategy.py:181:_update_side_cross",
+      "calls": 51701,
+      "self_seconds": 0.9074237,
+      "cumulative_seconds": 1.955794
+    },
+    {
+      "function": "C:\\my_codes\\python_codes\\backtest_trade_engine\\strategy_contract.py:29:read_only",
+      "calls": 1422542,
+      "self_seconds": 0.8914348000000001,
+      "cumulative_seconds": 1.6456697
+    },
+    {
+      "function": "~:0:<method 'send' of 'generator' objects>",
+      "calls": 1051098,
+      "self_seconds": 0.8848317000000001,
+      "cumulative_seconds": 10.6661754
+    },
+    {
+      "function": "~:0:<built-in method nt.scandir>",
+      "calls": 17501,
+      "self_seconds": 0.7595489000000001,
+      "cumulative_seconds": 0.7830291
+    },
+    {
+      "function": "C:\\my_codes\\python_codes\\backtest_trade_engine\\trade_engine.py:488:_update_drawdown",
+      "calls": 1059570,
+      "self_seconds": 0.7192078000000001,
+      "cumulative_seconds": 0.8815359
+    },
+    {
+      "function": "~:0:<built-in method builtins.round>",
+      "calls": 1341931,
+      "self_seconds": 0.7075489,
+      "cumulative_seconds": 0.7075489
+    }
+  ]
+}

@@ -106,10 +106,18 @@ class RuntimeTests(unittest.TestCase):
         grid = optimize.FOCUSED_PARAM_GRID
         path = Path(__file__).resolve().parents[1] / 'param_grids/ma_focused.json'
         self.assertEqual(grid, json.loads(path.read_text(encoding='utf-8')))
+        from strategy_adapter import resolve_strategy
+        from ma_strategy_config import OPTIMIZER_PROFILE_SOURCES
+        adapter = resolve_strategy('ma')
         for side in ('long', 'short'):
-            for key, values in grid.items():
-                if key.startswith(side + '_'):
-                    self.assertEqual(optimize.PARAMETER_PROFILES[side + '_focused'][key], values)
+            name = side + '_focused'
+            expected = json.loads(Path(OPTIMIZER_PROFILE_SOURCES[name]).read_text(encoding='utf-8'))
+            self.assertEqual(optimize.PARAMETER_PROFILES[name], expected)
+        expanded, base = adapter.materialize_search_space(
+            {'entry_score_threshold': [8, 9], 'long_entry_score_threshold': [10]}, {})
+        self.assertEqual(expanded['long_entry_score_threshold'], [10])
+        self.assertEqual(expanded['short_entry_score_threshold'], [8, 9])
+        self.assertIsNotNone(base['long_entry_score_threshold'])
 
 
 if __name__ == '__main__':

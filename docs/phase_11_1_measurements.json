@@ -1,0 +1,3359 @@
+{
+  "console": {
+    "before": {
+      "lines": 2022,
+      "internal_bests": 2000,
+      "displayed_bests": 2000,
+      "samples": 0,
+      "history_sha256": "d861edc1a93e7a692042217ab73cac4baf93337a27e68cc5c45d40639485d2e1",
+      "stage_fixture": {
+        "lines": 1834,
+        "internal_bests": 1800,
+        "displayed_bests": 1800,
+        "samples": 0,
+        "history_sha256": "37661d53809106a1783c6fa03d963e92843b4217d45284f71a259b341d61f5a5"
+      },
+      "overhead_seconds": [
+        0.01689769999939017,
+        0.01474189999862574,
+        0.015584799999487586,
+        0.014690700001665391,
+        0.014701699998113327
+      ],
+      "median_seconds": 0.01474189999862574
+    },
+    "after": {
+      "lines": 65,
+      "internal_bests": 2000,
+      "displayed_bests": 40,
+      "samples": 3,
+      "history_sha256": "d861edc1a93e7a692042217ab73cac4baf93337a27e68cc5c45d40639485d2e1",
+      "stage_fixture": {
+        "lines": 91,
+        "internal_bests": 1800,
+        "displayed_bests": 36,
+        "samples": 21,
+        "history_sha256": "37661d53809106a1783c6fa03d963e92843b4217d45284f71a259b341d61f5a5"
+      },
+      "overhead_seconds": [
+        0.016789799999969546,
+        0.016608099998848047,
+        0.016833300000143936,
+        0.016591899999184534,
+        0.016572500000620494
+      ],
+      "median_seconds": 0.016608099998848047
+    },
+    "tty": {
+      "lines": 1026,
+      "internal_bests": 2000,
+      "displayed_bests": 40,
+      "samples": 3,
+      "persistent_event_lines": 45
+    }
+  },
+  "reports": {
+    "ma": {
+      "before": {
+        "seconds": 13.611647399999129,
+        "output": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\ma\\analytics_runs\\20261004T224419_292693Z_83ea66",
+        "source_unchanged": true,
+        "timings": {
+          "raw_result_loading_seconds": 0.3800190999991173,
+          "analytics_build_seconds": 9.930157699998745,
+          "json_report_seconds": 0.004971000000296044,
+          "xlsx_build_seconds": 1.485034799999994,
+          "xlsx_save_seconds": 2.181217600000309,
+          "total_reporting_seconds": 13.602693499999077
+        },
+        "xlsx": {
+          "schema_version": 1,
+          "sheet_timings": [
+            {
+              "sheet": "Top Candidates",
+              "rows": 8,
+              "columns": 25,
+              "prepare_seconds": 0.00031350000062957406,
+              "write_and_number_format_seconds": 0.0019433999987086281,
+              "table_seconds": 9.799999861570541e-05,
+              "width_seconds": 0.00023040000087348744,
+              "conditional_formatting_seconds": 0.00029129999893484637,
+              "total_seconds": 0.00304370000048948
+            },
+            {
+              "sheet": "Optimization Progress",
+              "rows": 1,
+              "columns": 13,
+              "prepare_seconds": 0.00022320000061881728,
+              "write_and_number_format_seconds": 0.0010645000002114102,
+              "table_seconds": 6.83999987813877e-05,
+              "width_seconds": 0.00010520000068936497,
+              "conditional_formatting_seconds": 2.200000380980782e-06,
+              "total_seconds": 0.0015674999995098915
+            },
+            {
+              "sheet": "Stage Funnel",
+              "rows": 9,
+              "columns": 11,
+              "prepare_seconds": 0.0002789999998640269,
+              "write_and_number_format_seconds": 0.0006644999994023237,
+              "table_seconds": 3.400000059627928e-05,
+              "width_seconds": 7.000000005064066e-05,
+              "conditional_formatting_seconds": 1.0999992809956893e-06,
+              "total_seconds": 0.0011023000006389339
+            },
+            {
+              "sheet": "Parameter Analysis",
+              "rows": 6774,
+              "columns": 19,
+              "prepare_seconds": 0.0002573000001575565,
+              "write_and_number_format_seconds": 0.5874100000000908,
+              "table_seconds": 6.209999992279336e-05,
+              "width_seconds": 0.00018280000040249433,
+              "conditional_formatting_seconds": 2.9000002541579306e-06,
+              "total_seconds": 0.5880285999992338
+            },
+            {
+              "sheet": "Monthly Performance",
+              "rows": 96,
+              "columns": 4,
+              "prepare_seconds": 0.00029489999906218145,
+              "write_and_number_format_seconds": 0.0018903000000136672,
+              "table_seconds": 6.41999995423248e-05,
+              "width_seconds": 6.639999992330559e-05,
+              "conditional_formatting_seconds": 1.5999994502635673e-06,
+              "total_seconds": 0.0024009999997360865
+            },
+            {
+              "sheet": "Long vs Short",
+              "rows": 8,
+              "columns": 7,
+              "prepare_seconds": 0.0002311000007466646,
+              "write_and_number_format_seconds": 0.000497900000482332,
+              "table_seconds": 3.710000055434648e-05,
+              "width_seconds": 6.0999998822808266e-05,
+              "conditional_formatting_seconds": 1.2999989849049598e-06,
+              "total_seconds": 0.0008835000007820781
+            },
+            {
+              "sheet": "Runtime Performance",
+              "rows": 2,
+              "columns": 2,
+              "prepare_seconds": 0.0002972999991470715,
+              "write_and_number_format_seconds": 0.00034140000025217887,
+              "table_seconds": 5.7699999160831794e-05,
+              "width_seconds": 3.65999985660892e-05,
+              "conditional_formatting_seconds": 9.999985195463523e-07,
+              "total_seconds": 0.0007888000000093598
+            },
+            {
+              "sheet": "Diagnostics",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.00029580000045825727,
+              "write_and_number_format_seconds": 0.00023499999952036887,
+              "table_seconds": 4.369999987829942e-05,
+              "width_seconds": 2.89999989036005e-05,
+              "conditional_formatting_seconds": 9.999985195463523e-07,
+              "total_seconds": 0.0006461000011768192
+            },
+            {
+              "sheet": "All Results",
+              "rows": 274,
+              "columns": 250,
+              "prepare_seconds": 0.0005626000001939246,
+              "write_and_number_format_seconds": 0.2960345999999845,
+              "table_seconds": 5.549999877985101e-05,
+              "width_seconds": 0.0021194000000832602,
+              "conditional_formatting_seconds": 0.0008350999996764585,
+              "total_seconds": 0.30036870000003546
+            },
+            {
+              "sheet": "Chart Data",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.00018219999947177712,
+              "write_and_number_format_seconds": 0.00014850000115984585,
+              "table_seconds": 5.909999890718609e-05,
+              "width_seconds": 2.7200001568417065e-05,
+              "conditional_formatting_seconds": 0.00014799999917158857,
+              "total_seconds": 0.0005989000001136446
+            },
+            {
+              "sheet": "Runtime Stages",
+              "rows": 9,
+              "columns": 11,
+              "prepare_seconds": 0.00015630000052624382,
+              "write_and_number_format_seconds": 0.0007243000000016764,
+              "table_seconds": 4.620000072463881e-05,
+              "width_seconds": 8.990000060293823e-05,
+              "conditional_formatting_seconds": 1.4000015653437003e-06,
+              "total_seconds": 0.0010712000002968125
+            },
+            {
+              "sheet": "Importance Chart Data",
+              "rows": 15,
+              "columns": 7,
+              "prepare_seconds": 0.0003192999993189005,
+              "write_and_number_format_seconds": 0.0005368000001908513,
+              "table_seconds": 5.9699999837903306e-05,
+              "width_seconds": 6.279999979597051e-05,
+              "conditional_formatting_seconds": 1.2000000424450263e-06,
+              "total_seconds": 0.0010473999991518212
+            },
+            {
+              "sheet": "Monthly Chart Data",
+              "rows": 12,
+              "columns": 4,
+              "prepare_seconds": 0.00015530000018770806,
+              "write_and_number_format_seconds": 0.0005995999999868218,
+              "table_seconds": 3.310000101919286e-05,
+              "width_seconds": 2.750000021478627e-05,
+              "conditional_formatting_seconds": 6.000009307172149e-07,
+              "total_seconds": 0.0008505000005243346
+            },
+            {
+              "sheet": "Executive Summary",
+              "rows": 13,
+              "columns": 2,
+              "prepare_seconds": 0.00046350000047823414,
+              "write_and_number_format_seconds": 0.005343400000128895,
+              "width_seconds": 5.9699999837903306e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0059387999990576645
+            },
+            {
+              "sheet": "Stage Summary",
+              "rows": 9,
+              "columns": 20,
+              "prepare_seconds": 0.0017227000007551396,
+              "write_and_number_format_seconds": 0.002200200000515906,
+              "width_seconds": 0.00023440000040864106,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004236799999489449
+            },
+            {
+              "sheet": "Research Selections",
+              "rows": 90,
+              "columns": 8,
+              "prepare_seconds": 0.0010803000004671048,
+              "write_and_number_format_seconds": 0.003503800000544288,
+              "width_seconds": 0.0004046000012749573,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.005099899999549962
+            },
+            {
+              "sheet": "Top Robust Candidates",
+              "rows": 17,
+              "columns": 16,
+              "prepare_seconds": 0.0010853000003407942,
+              "write_and_number_format_seconds": 0.0025003000009746756,
+              "width_seconds": 0.0002687999985937495,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.00394620000042778
+            },
+            {
+              "sheet": "Direction Leaders",
+              "rows": 24,
+              "columns": 23,
+              "prepare_seconds": 0.0011488999989524018,
+              "write_and_number_format_seconds": 0.004442500001459848,
+              "width_seconds": 0.0004647999994631391,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.006191700000272249
+            },
+            {
+              "sheet": "Direction Analysis",
+              "rows": 9,
+              "columns": 12,
+              "prepare_seconds": 0.0011986999998043757,
+              "write_and_number_format_seconds": 0.0016630000009172363,
+              "width_seconds": 0.00015630000052624382,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.00311140000121668
+            },
+            {
+              "sheet": "Rejection Funnel",
+              "rows": 6,
+              "columns": 10,
+              "prepare_seconds": 0.001020200001221383,
+              "write_and_number_format_seconds": 0.0011905999999726191,
+              "width_seconds": 0.0001460999992559664,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.002449200001137797
+            },
+            {
+              "sheet": "Cycle Analysis",
+              "rows": 9,
+              "columns": 12,
+              "prepare_seconds": 0.001156099999207072,
+              "write_and_number_format_seconds": 0.0017337000008410541,
+              "width_seconds": 0.00018090000048687216,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0031767999989824602
+            },
+            {
+              "sheet": "Pareto Frontier",
+              "rows": 12,
+              "columns": 16,
+              "prepare_seconds": 0.001173900000139838,
+              "write_and_number_format_seconds": 0.001976999999897089,
+              "width_seconds": 0.00022259999968810007,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.00348659999872325
+            },
+            {
+              "sheet": "Stable Regions",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0011558000005607028,
+              "write_and_number_format_seconds": 0.0004902999990008539,
+              "width_seconds": 1.8500000805943273e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0017662000009295298
+            },
+            {
+              "sheet": "Parameter Importance",
+              "rows": 4368,
+              "columns": 7,
+              "prepare_seconds": 0.0015132000007724855,
+              "write_and_number_format_seconds": 0.10525480000069365,
+              "width_seconds": 0.002063499998257612,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.11062110000057146
+            },
+            {
+              "sheet": "Limitations",
+              "rows": 13,
+              "columns": 1,
+              "prepare_seconds": 0.0005025999998906627,
+              "write_and_number_format_seconds": 0.0006063000000722241,
+              "width_seconds": 2.3699998564552516e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0012528999995993217
+            }
+          ],
+          "xlsx_total_seconds": 3.666252400000303,
+          "xlsx_prepare_seconds": 0.016789000002972898,
+          "xlsx_write_seconds": 1.0229967000050237,
+          "xlsx_style_seconds": 0.11330309999902966,
+          "xlsx_chart_seconds": 0.00188950000119803,
+          "xlsx_width_seconds": 0.007352099997660844,
+          "xlsx_rows": 274,
+          "xlsx_columns": 250,
+          "xlsx_cells_estimated": 232355,
+          "timing_scope": "Cell write includes number formats; style is subsequent header/legacy formatting. Dashboard assembly is residual build time.",
+          "header_style_and_conditional_formatting_seconds": 0.0572980999986612,
+          "legacy_number_format_and_wrap_seconds": 0.056005000000368454,
+          "chart_timings": [
+            {
+              "title": "Retained HOF best score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0003586000002542278
+            },
+            {
+              "title": "Top optimizer candidates by rank",
+              "source_sheet": "Top Candidates",
+              "source_rows": 8,
+              "source_columns": 2,
+              "seconds": 0.0002024000004894333
+            },
+            {
+              "title": "Candidate funnel (includes reuse)",
+              "source_sheet": "Stage Funnel",
+              "source_rows": 9,
+              "source_columns": 2,
+              "seconds": 0.00017130000014731195
+            },
+            {
+              "title": "Profit vs drawdown: one comparable window",
+              "source_sheet": "Chart Data",
+              "source_rows": 8,
+              "source_columns": 2,
+              "seconds": 0.00026109999998880085
+            },
+            {
+              "title": "Stage wall time (seconds)",
+              "source_sheet": "Runtime Stages",
+              "source_rows": 9,
+              "source_columns": 2,
+              "seconds": 0.0002893999990192242
+            },
+            {
+              "title": "discovery_rung_01: research-score importance",
+              "source_sheet": "Importance Chart Data",
+              "source_rows": 15,
+              "source_columns": 2,
+              "seconds": 0.00037510000038309954
+            },
+            {
+              "title": "Best optimizer candidate: Final monthly returns",
+              "source_sheet": "Monthly Chart Data",
+              "source_rows": 12,
+              "source_columns": 2,
+              "seconds": 0.00023160000091593247
+            }
+          ],
+          "width_policy": "header_and_first_50_dashboard_or_100_legacy_rows",
+          "scatter_policy": "existing_one_comparable_cohort_max_2000_points",
+          "xlsx_build_seconds": 1.485034799999994,
+          "xlsx_save_seconds": 2.181217600000309,
+          "xlsx_file_size_bytes": 1455684,
+          "xlsx_sheets": 26,
+          "xlsx_charts": 7,
+          "xlsx_tables": 13
+        }
+      },
+      "after": {
+        "seconds": 13.949304000001575,
+        "output": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\ma\\analytics_runs\\20261004T225210_976624Z_8e6395",
+        "source_unchanged": true,
+        "timings": {
+          "raw_result_loading_seconds": 0.2990374000000884,
+          "analytics_build_seconds": 9.67677090000143,
+          "json_report_seconds": 0.005817499997647246,
+          "xlsx_build_seconds": 1.5299091000015324,
+          "xlsx_save_seconds": 2.7179241000012553,
+          "total_reporting_seconds": 13.93219599999793
+        },
+        "xlsx": {
+          "schema_version": 1,
+          "sheet_timings": [
+            {
+              "sheet": "Top Candidates",
+              "rows": 8,
+              "columns": 25,
+              "prepare_seconds": 0.0002647000001161359,
+              "write_and_number_format_seconds": 0.0013080999997328036,
+              "table_seconds": 4.44999968749471e-05,
+              "width_seconds": 0.0001706000002741348,
+              "conditional_formatting_seconds": 0.0001914000022225082,
+              "total_seconds": 0.002075100001093233
+            },
+            {
+              "sheet": "Optimization Progress",
+              "rows": 1,
+              "columns": 13,
+              "prepare_seconds": 0.00018590000036056153,
+              "write_and_number_format_seconds": 0.0003974999999627471,
+              "table_seconds": 3.170000127283856e-05,
+              "width_seconds": 8.539999907952733e-05,
+              "conditional_formatting_seconds": 1.7999991541728377e-06,
+              "total_seconds": 0.0009148999997705687
+            },
+            {
+              "sheet": "Stage Funnel",
+              "rows": 9,
+              "columns": 11,
+              "prepare_seconds": 0.00014659999942523427,
+              "write_and_number_format_seconds": 0.0005615999980363995,
+              "table_seconds": 2.4600001779617742e-05,
+              "width_seconds": 7.079999704728834e-05,
+              "conditional_formatting_seconds": 1.1000010999850929e-06,
+              "total_seconds": 0.0008406999986618757
+            },
+            {
+              "sheet": "Parameter Analysis",
+              "rows": 6774,
+              "columns": 19,
+              "prepare_seconds": 0.00016909999976633117,
+              "write_and_number_format_seconds": 0.5219680000009248,
+              "table_seconds": 4.73000000056345e-05,
+              "width_seconds": 0.0001370999998471234,
+              "conditional_formatting_seconds": 2.1000014385208488e-06,
+              "total_seconds": 0.5224135999997088
+            },
+            {
+              "sheet": "Monthly Performance",
+              "rows": 96,
+              "columns": 4,
+              "prepare_seconds": 0.00022679999892716296,
+              "write_and_number_format_seconds": 0.0013655000002472661,
+              "table_seconds": 3.840000135824084e-05,
+              "width_seconds": 4.410000110510737e-05,
+              "conditional_formatting_seconds": 1.2000018614344299e-06,
+              "total_seconds": 0.001723699999274686
+            },
+            {
+              "sheet": "Long vs Short",
+              "rows": 8,
+              "columns": 7,
+              "prepare_seconds": 0.00023639999926672317,
+              "write_and_number_format_seconds": 0.00044630000047618523,
+              "table_seconds": 3.149999974993989e-05,
+              "width_seconds": 5.32000012753997e-05,
+              "conditional_formatting_seconds": 1.2000018614344299e-06,
+              "total_seconds": 0.000809000001027016
+            },
+            {
+              "sheet": "Runtime Performance",
+              "rows": 2,
+              "columns": 2,
+              "prepare_seconds": 0.00018429999909130856,
+              "write_and_number_format_seconds": 0.00014490000103251077,
+              "table_seconds": 3.1600000511389226e-05,
+              "width_seconds": 2.1100000594742596e-05,
+              "conditional_formatting_seconds": 8.00002453615889e-07,
+              "total_seconds": 0.0004206000012345612
+            },
+            {
+              "sheet": "Diagnostics",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.00015699999858043157,
+              "write_and_number_format_seconds": 0.000170899998920504,
+              "table_seconds": 2.9000002541579306e-05,
+              "width_seconds": 1.9800001609837636e-05,
+              "conditional_formatting_seconds": 6.999980541877449e-07,
+              "total_seconds": 0.00040159999844036065
+            },
+            {
+              "sheet": "All Results",
+              "rows": 274,
+              "columns": 250,
+              "prepare_seconds": 0.00037929999962216243,
+              "write_and_number_format_seconds": 0.31865879999895697,
+              "table_seconds": 5.4799998906673864e-05,
+              "width_seconds": 0.0016255999980785418,
+              "conditional_formatting_seconds": 0.000978299998678267,
+              "total_seconds": 0.3221737999992911
+            },
+            {
+              "sheet": "Chart Data",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.00021580000247922726,
+              "write_and_number_format_seconds": 0.000185500000952743,
+              "table_seconds": 4.1300001612398773e-05,
+              "width_seconds": 2.1699997887481004e-05,
+              "conditional_formatting_seconds": 8.579999848734587e-05,
+              "total_seconds": 0.0005889000021852553
+            },
+            {
+              "sheet": "Runtime Stages",
+              "rows": 9,
+              "columns": 11,
+              "prepare_seconds": 0.000176199999259552,
+              "write_and_number_format_seconds": 0.0005947999998170417,
+              "table_seconds": 3.099999958067201e-05,
+              "width_seconds": 0.00011979999908362515,
+              "conditional_formatting_seconds": 1.8999999156221747e-06,
+              "total_seconds": 0.0009700999980850611
+            },
+            {
+              "sheet": "Runtime Chart Data",
+              "rows": 9,
+              "columns": 6,
+              "prepare_seconds": 0.00018590000036056153,
+              "write_and_number_format_seconds": 0.0005287999993015546,
+              "table_seconds": 5.379999856813811e-05,
+              "width_seconds": 7.230000119307078e-05,
+              "conditional_formatting_seconds": 1.3999997463542968e-06,
+              "total_seconds": 0.0008914999998523854
+            },
+            {
+              "sheet": "Throughput Chart Data",
+              "rows": 1,
+              "columns": 6,
+              "prepare_seconds": 0.0003206000001227949,
+              "write_and_number_format_seconds": 0.00029600000198115595,
+              "table_seconds": 4.260000059730373e-05,
+              "width_seconds": 6.13999982306268e-05,
+              "conditional_formatting_seconds": 1.1999982234556228e-06,
+              "total_seconds": 0.0007685999989917036
+            },
+            {
+              "sheet": "Importance Chart Data",
+              "rows": 15,
+              "columns": 7,
+              "prepare_seconds": 0.00020059999951627105,
+              "write_and_number_format_seconds": 0.000535300001502037,
+              "table_seconds": 3.809999907389283e-05,
+              "width_seconds": 5.4299998737405986e-05,
+              "conditional_formatting_seconds": 8.999995770864189e-07,
+              "total_seconds": 0.000872299999173265
+            },
+            {
+              "sheet": "Monthly Chart Data",
+              "rows": 12,
+              "columns": 4,
+              "prepare_seconds": 0.000149500003317371,
+              "write_and_number_format_seconds": 0.0002713999965635594,
+              "table_seconds": 3.070000093430281e-05,
+              "width_seconds": 3.119999746559188e-05,
+              "conditional_formatting_seconds": 7.999988156370819e-07,
+              "total_seconds": 0.0005126000032760203
+            },
+            {
+              "sheet": "Direction Chart Data",
+              "rows": 2,
+              "columns": 2,
+              "prepare_seconds": 0.00014879999798722565,
+              "write_and_number_format_seconds": 0.00011919999815290794,
+              "table_seconds": 3.060000017285347e-05,
+              "width_seconds": 1.8999999156221747e-05,
+              "conditional_formatting_seconds": 6.999980541877449e-07,
+              "total_seconds": 0.0003442999986873474
+            },
+            {
+              "sheet": "Executive Summary",
+              "rows": 13,
+              "columns": 2,
+              "prepare_seconds": 0.0003400999994482845,
+              "write_and_number_format_seconds": 0.005051499996625353,
+              "width_seconds": 7.610000102431513e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.005606700000498677
+            },
+            {
+              "sheet": "Stage Summary",
+              "rows": 9,
+              "columns": 20,
+              "prepare_seconds": 0.001731700001982972,
+              "write_and_number_format_seconds": 0.00573919999806094,
+              "width_seconds": 0.0004054000019095838,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.008048700001381803
+            },
+            {
+              "sheet": "Research Selections",
+              "rows": 90,
+              "columns": 8,
+              "prepare_seconds": 0.001535799998237053,
+              "write_and_number_format_seconds": 0.005545199997868622,
+              "width_seconds": 0.0007005999977991451,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.008004200000868877
+            },
+            {
+              "sheet": "Top Robust Candidates",
+              "rows": 17,
+              "columns": 16,
+              "prepare_seconds": 0.0015759999987494666,
+              "write_and_number_format_seconds": 0.0038477000016428065,
+              "width_seconds": 0.0004685000021709129,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.006091199997172225
+            },
+            {
+              "sheet": "Direction Leaders",
+              "rows": 24,
+              "columns": 23,
+              "prepare_seconds": 0.0021010999989812262,
+              "write_and_number_format_seconds": 0.007681399998546112,
+              "width_seconds": 0.0009324999991804361,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.010971800002153032
+            },
+            {
+              "sheet": "Direction Analysis",
+              "rows": 9,
+              "columns": 12,
+              "prepare_seconds": 0.0016314000022248365,
+              "write_and_number_format_seconds": 0.001690600001893472,
+              "width_seconds": 0.0003112999984296039,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.003773399999772664
+            },
+            {
+              "sheet": "Rejection Funnel",
+              "rows": 6,
+              "columns": 10,
+              "prepare_seconds": 0.0015109999985725153,
+              "write_and_number_format_seconds": 0.0020989999975427054,
+              "width_seconds": 0.00026480000087758526,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004085100001248065
+            },
+            {
+              "sheet": "Cycle Analysis",
+              "rows": 9,
+              "columns": 12,
+              "prepare_seconds": 0.0013380999989749398,
+              "write_and_number_format_seconds": 0.0025596000014047604,
+              "width_seconds": 0.0002554000020609237,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004381200000352692
+            },
+            {
+              "sheet": "Pareto Frontier",
+              "rows": 12,
+              "columns": 16,
+              "prepare_seconds": 0.0015127000006032176,
+              "write_and_number_format_seconds": 0.0033418000020901673,
+              "width_seconds": 0.0003715999991982244,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.005458100000396371
+            },
+            {
+              "sheet": "Stable Regions",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0016993000026559457,
+              "write_and_number_format_seconds": 0.001467199999751756,
+              "width_seconds": 2.519999907235615e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.00336290000268491
+            },
+            {
+              "sheet": "Parameter Importance",
+              "rows": 4368,
+              "columns": 7,
+              "prepare_seconds": 0.0019412000001466367,
+              "write_and_number_format_seconds": 0.12072269999771379,
+              "width_seconds": 0.002434400001220638,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.12725829999908456
+            },
+            {
+              "sheet": "Limitations",
+              "rows": 13,
+              "columns": 1,
+              "prepare_seconds": 0.000509299999976065,
+              "write_and_number_format_seconds": 0.0007392000006802846,
+              "width_seconds": 3.7099998735357076e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0014637999993283302
+            }
+          ],
+          "xlsx_total_seconds": 4.247833200002788,
+          "xlsx_prepare_seconds": 0.020775199998752214,
+          "xlsx_write_seconds": 1.008037699990382,
+          "xlsx_style_seconds": 0.13959310000063851,
+          "xlsx_chart_seconds": 0.005442300007416634,
+          "xlsx_width_seconds": 0.008890299992344808,
+          "xlsx_rows": 274,
+          "xlsx_columns": 250,
+          "xlsx_cells_estimated": 232433,
+          "timing_scope": "Cell write includes number formats; style is subsequent header/legacy formatting. Dashboard assembly is residual build time.",
+          "header_style_and_conditional_formatting_seconds": 0.07597270000042045,
+          "legacy_number_format_and_wrap_seconds": 0.06362040000021807,
+          "chart_timings": [
+            {
+              "title": "Retained HOF best score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0005462000008265022
+            },
+            {
+              "title": "Top optimizer candidates by rank",
+              "source_sheet": "Top Candidates",
+              "source_rows": 8,
+              "source_columns": 2,
+              "seconds": 0.00045849999878555536
+            },
+            {
+              "title": "Candidate funnel (includes reuse)",
+              "source_sheet": "Stage Funnel",
+              "source_rows": 9,
+              "source_columns": 2,
+              "seconds": 0.0005324999983713496
+            },
+            {
+              "title": "Profit vs drawdown: one comparable window (%)",
+              "source_sheet": "Chart Data",
+              "source_rows": 8,
+              "source_columns": 2,
+              "seconds": 0.000427700000727782
+            },
+            {
+              "title": "Recorded runtime by stage (seconds)",
+              "source_sheet": "Runtime Chart Data",
+              "source_rows": 9,
+              "source_columns": 2,
+              "seconds": 0.0007958999995025806
+            },
+            {
+              "title": "Recorded evaluations per second by cycle",
+              "source_sheet": "Throughput Chart Data",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0007156000028771814
+            },
+            {
+              "title": "discovery_rung_01: research-score importance",
+              "source_sheet": "Importance Chart Data",
+              "source_rows": 15,
+              "source_columns": 2,
+              "seconds": 0.00043990000267513096
+            },
+            {
+              "title": "Best optimizer candidate: Final monthly returns (fraction)",
+              "source_sheet": "Monthly Chart Data",
+              "source_rows": 12,
+              "source_columns": 2,
+              "seconds": 0.00044010000056005083
+            },
+            {
+              "title": "Best stage objective score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.00036499999987427145
+            },
+            {
+              "title": "Best observed profit by cycle (%)",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0003572000023268629
+            },
+            {
+              "title": "Selected candidate directional profit (cash)",
+              "source_sheet": "Direction Chart Data",
+              "source_rows": 2,
+              "source_columns": 2,
+              "seconds": 0.0003637000008893665
+            }
+          ],
+          "width_policy": "header_and_first_50_dashboard_or_100_legacy_rows",
+          "scatter_policy": "existing_one_comparable_cohort_max_2000_points",
+          "xlsx_build_seconds": 1.5299091000015324,
+          "xlsx_save_seconds": 2.7179241000012553,
+          "xlsx_file_size_bytes": 1466925,
+          "xlsx_sheets": 29,
+          "xlsx_charts": 11,
+          "xlsx_tables": 16
+        }
+      },
+      "existing_csv_exact": {
+        "candidate_rankings.csv": true,
+        "cohort_summary.csv": true,
+        "cycle_analysis.csv": true,
+        "direction_analysis.csv": true,
+        "direction_leaders.csv": true,
+        "parameter_importance.csv": true,
+        "parameter_stability.csv": true,
+        "pareto_frontier.csv": true,
+        "rejection_analysis.csv": true,
+        "stable_regions.csv": true,
+        "window_analysis.csv": true
+      },
+      "manifest_count": 11,
+      "chart_xml_count": 11,
+      "zip_integrity": true
+    },
+    "pulse": {
+      "before": {
+        "seconds": 5.355932899999971,
+        "output": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\pulse\\analytics_runs\\20261004T224447_066188Z_e720e0",
+        "source_unchanged": true,
+        "timings": {
+          "raw_result_loading_seconds": 0.4721466999999393,
+          "analytics_build_seconds": 3.805342200001178,
+          "json_report_seconds": 0.004851800000324147,
+          "xlsx_build_seconds": 0.713074699997378,
+          "xlsx_save_seconds": 0.8154076000027999,
+          "total_reporting_seconds": 5.340008099999977
+        },
+        "xlsx": {
+          "schema_version": 1,
+          "sheet_timings": [
+            {
+              "sheet": "Top Candidates",
+              "rows": 1,
+              "columns": 25,
+              "prepare_seconds": 0.00023809999765944667,
+              "write_and_number_format_seconds": 0.0006102999977883883,
+              "table_seconds": 4.070000068168156e-05,
+              "width_seconds": 0.00013169999874662608,
+              "conditional_formatting_seconds": 0.00016939999841270037,
+              "total_seconds": 0.001293099998292746
+            },
+            {
+              "sheet": "Optimization Progress",
+              "rows": 1,
+              "columns": 13,
+              "prepare_seconds": 0.00016360000154236332,
+              "write_and_number_format_seconds": 0.0003112999984296039,
+              "table_seconds": 2.6699999580159783e-05,
+              "width_seconds": 6.750000102329068e-05,
+              "conditional_formatting_seconds": 1.6000012692529708e-06,
+              "total_seconds": 0.0006142999991425313
+            },
+            {
+              "sheet": "Stage Funnel",
+              "rows": 7,
+              "columns": 11,
+              "prepare_seconds": 0.00012449999849195592,
+              "write_and_number_format_seconds": 0.00041229999987990595,
+              "table_seconds": 2.2700001863995567e-05,
+              "width_seconds": 6.030000076862052e-05,
+              "conditional_formatting_seconds": 1.0000003385357559e-06,
+              "total_seconds": 0.0006547999983013142
+            },
+            {
+              "sheet": "Parameter Analysis",
+              "rows": 1053,
+              "columns": 19,
+              "prepare_seconds": 0.0001903000011225231,
+              "write_and_number_format_seconds": 0.10646019999694545,
+              "table_seconds": 5.109999983687885e-05,
+              "width_seconds": 0.00010639999891282059,
+              "conditional_formatting_seconds": 1.7999991541728377e-06,
+              "total_seconds": 0.1068983000004664
+            },
+            {
+              "sheet": "Monthly Performance",
+              "rows": 12,
+              "columns": 4,
+              "prepare_seconds": 0.00018800000179908238,
+              "write_and_number_format_seconds": 0.00039480000123148784,
+              "table_seconds": 3.239999932702631e-05,
+              "width_seconds": 2.779999704216607e-05,
+              "conditional_formatting_seconds": 7.00001692166552e-07,
+              "total_seconds": 0.0006772000015189406
+            },
+            {
+              "sheet": "Long vs Short",
+              "rows": 1,
+              "columns": 7,
+              "prepare_seconds": 0.0001568000006955117,
+              "write_and_number_format_seconds": 0.00022729999909643084,
+              "table_seconds": 2.6500001695239916e-05,
+              "width_seconds": 4.149999949731864e-05,
+              "conditional_formatting_seconds": 7.999988156370819e-07,
+              "total_seconds": 0.0004817000008188188
+            },
+            {
+              "sheet": "Runtime Performance",
+              "rows": 2,
+              "columns": 2,
+              "prepare_seconds": 0.00012010000136797316,
+              "write_and_number_format_seconds": 8.349999916390516e-05,
+              "table_seconds": 2.0799998310394585e-05,
+              "width_seconds": 1.340000017080456e-05,
+              "conditional_formatting_seconds": 5.000001692678779e-07,
+              "total_seconds": 0.00025549999918439426
+            },
+            {
+              "sheet": "Diagnostics",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.00011479999739094637,
+              "write_and_number_format_seconds": 0.00011000000085914508,
+              "table_seconds": 2.1100000594742596e-05,
+              "width_seconds": 1.3299999409355223e-05,
+              "conditional_formatting_seconds": 3.9999940781854093e-07,
+              "total_seconds": 0.00027629999749478884
+            },
+            {
+              "sheet": "All Results",
+              "rows": 198,
+              "columns": 244,
+              "prepare_seconds": 0.000294400000711903,
+              "write_and_number_format_seconds": 0.16014020000147866,
+              "table_seconds": 6.479999865405262e-05,
+              "width_seconds": 0.001360899997962406,
+              "conditional_formatting_seconds": 0.00024339999799849465,
+              "total_seconds": 0.16259590000117896
+            },
+            {
+              "sheet": "Chart Data",
+              "rows": 1,
+              "columns": 2,
+              "prepare_seconds": 0.0002719999974942766,
+              "write_and_number_format_seconds": 0.00013860000035492703,
+              "table_seconds": 4.069999704370275e-05,
+              "width_seconds": 1.9499999325489625e-05,
+              "conditional_formatting_seconds": 0.00013110000145388767,
+              "total_seconds": 0.0006460999975388404
+            },
+            {
+              "sheet": "Runtime Stages",
+              "rows": 7,
+              "columns": 11,
+              "prepare_seconds": 0.00017840000145952217,
+              "write_and_number_format_seconds": 0.0004670999987865798,
+              "table_seconds": 3.9599999581696466e-05,
+              "width_seconds": 6.209999992279336e-05,
+              "conditional_formatting_seconds": 1.2999989849049598e-06,
+              "total_seconds": 0.0007933999986562412
+            },
+            {
+              "sheet": "Importance Chart Data",
+              "rows": 15,
+              "columns": 7,
+              "prepare_seconds": 0.0001947999990079552,
+              "write_and_number_format_seconds": 0.000832799996715039,
+              "table_seconds": 4.409999746712856e-05,
+              "width_seconds": 4.320000152802095e-05,
+              "conditional_formatting_seconds": 1.0000003385357559e-06,
+              "total_seconds": 0.0011731999984476715
+            },
+            {
+              "sheet": "Monthly Chart Data",
+              "rows": 12,
+              "columns": 4,
+              "prepare_seconds": 0.00014150000060908496,
+              "write_and_number_format_seconds": 0.00023800000053597614,
+              "table_seconds": 2.8300000849412754e-05,
+              "width_seconds": 2.5400000595254824e-05,
+              "conditional_formatting_seconds": 6.999980541877449e-07,
+              "total_seconds": 0.0004612000011547934
+            },
+            {
+              "sheet": "Executive Summary",
+              "rows": 13,
+              "columns": 2,
+              "prepare_seconds": 0.00036950000139768235,
+              "write_and_number_format_seconds": 0.0038485000004584435,
+              "width_seconds": 6.289999873843044e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004373200001282385
+            },
+            {
+              "sheet": "Stage Summary",
+              "rows": 7,
+              "columns": 20,
+              "prepare_seconds": 0.0016976000006252434,
+              "write_and_number_format_seconds": 0.0022041999982320704,
+              "width_seconds": 0.0002238000015495345,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004205400000500958
+            },
+            {
+              "sheet": "Research Selections",
+              "rows": 70,
+              "columns": 8,
+              "prepare_seconds": 0.001048600002832245,
+              "write_and_number_format_seconds": 0.004344299999502255,
+              "width_seconds": 0.00040669999725650996,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0060418000030040275
+            },
+            {
+              "sheet": "Top Robust Candidates",
+              "rows": 3,
+              "columns": 16,
+              "prepare_seconds": 0.0013641000005009118,
+              "write_and_number_format_seconds": 0.0018779000020003878,
+              "width_seconds": 0.00020370000129332766,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.003534299998136703
+            },
+            {
+              "sheet": "Direction Leaders",
+              "rows": 15,
+              "columns": 23,
+              "prepare_seconds": 0.0018577999981062021,
+              "write_and_number_format_seconds": 0.0036326999979792163,
+              "width_seconds": 0.0005027000006521121,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.006170299999212148
+            },
+            {
+              "sheet": "Direction Analysis",
+              "rows": 7,
+              "columns": 12,
+              "prepare_seconds": 0.001862299999629613,
+              "write_and_number_format_seconds": 0.002461200001562247,
+              "width_seconds": 0.00017559999832883477,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004645100001653191
+            },
+            {
+              "sheet": "Rejection Funnel",
+              "rows": 20,
+              "columns": 10,
+              "prepare_seconds": 0.0013094000023556873,
+              "write_and_number_format_seconds": 0.0017922000006365124,
+              "width_seconds": 0.0001979000007850118,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.003457200000411831
+            },
+            {
+              "sheet": "Cycle Analysis",
+              "rows": 7,
+              "columns": 12,
+              "prepare_seconds": 0.0015399000003526453,
+              "write_and_number_format_seconds": 0.0017471999999543186,
+              "width_seconds": 0.00015020000137155876,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0035488000030454714
+            },
+            {
+              "sheet": "Pareto Frontier",
+              "rows": 2,
+              "columns": 16,
+              "prepare_seconds": 0.0011802000008174218,
+              "write_and_number_format_seconds": 0.0014617999986512586,
+              "width_seconds": 0.00019469999824650586,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.002942900002381066
+            },
+            {
+              "sheet": "Stable Regions",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.001526299998658942,
+              "write_and_number_format_seconds": 0.0006466000013460871,
+              "width_seconds": 2.769999991869554e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.002308800001628697
+            },
+            {
+              "sheet": "Parameter Importance",
+              "rows": 672,
+              "columns": 7,
+              "prepare_seconds": 0.001469599999836646,
+              "write_and_number_format_seconds": 0.018134699999791337,
+              "width_seconds": 0.0009303999977419153,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.021800799997436116
+            },
+            {
+              "sheet": "Limitations",
+              "rows": 13,
+              "columns": 1,
+              "prepare_seconds": 0.000965299997915281,
+              "write_and_number_format_seconds": 0.0008502000018779654,
+              "width_seconds": 2.5400000595254824e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0019599000006564893
+            }
+          ],
+          "xlsx_total_seconds": 1.528482300000178,
+          "xlsx_prepare_seconds": 0.018567900002381066,
+          "xlsx_write_seconds": 0.3134278999932576,
+          "xlsx_style_seconds": 0.06550480000441894,
+          "xlsx_chart_seconds": 0.0020117999920330476,
+          "xlsx_width_seconds": 0.0050746999913826585,
+          "xlsx_rows": 198,
+          "xlsx_columns": 244,
+          "xlsx_cells_estimated": 76273,
+          "timing_scope": "Cell write includes number formats; style is subsequent header/legacy formatting. Dashboard assembly is residual build time.",
+          "header_style_and_conditional_formatting_seconds": 0.050350500001513865,
+          "legacy_number_format_and_wrap_seconds": 0.015154300002905075,
+          "chart_timings": [
+            {
+              "title": "Retained HOF best score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0004659000005631242
+            },
+            {
+              "title": "Top optimizer candidates by rank",
+              "source_sheet": "Top Candidates",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.00028789999851142056
+            },
+            {
+              "title": "Candidate funnel (includes reuse)",
+              "source_sheet": "Stage Funnel",
+              "source_rows": 7,
+              "source_columns": 2,
+              "seconds": 0.00026730000172392465
+            },
+            {
+              "title": "Profit vs drawdown: one comparable window",
+              "source_sheet": "Chart Data",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0002499999973224476
+            },
+            {
+              "title": "Stage wall time (seconds)",
+              "source_sheet": "Runtime Stages",
+              "source_rows": 7,
+              "source_columns": 2,
+              "seconds": 0.00023999999757506885
+            },
+            {
+              "title": "discovery: research-score importance",
+              "source_sheet": "Importance Chart Data",
+              "source_rows": 15,
+              "source_columns": 2,
+              "seconds": 0.00025859999732347205
+            },
+            {
+              "title": "Best optimizer candidate: Final monthly returns",
+              "source_sheet": "Monthly Chart Data",
+              "source_rows": 12,
+              "source_columns": 2,
+              "seconds": 0.0002420999990135897
+            }
+          ],
+          "width_policy": "header_and_first_50_dashboard_or_100_legacy_rows",
+          "scatter_policy": "existing_one_comparable_cohort_max_2000_points",
+          "xlsx_build_seconds": 0.713074699997378,
+          "xlsx_save_seconds": 0.8154076000027999,
+          "xlsx_file_size_bytes": 548361,
+          "xlsx_sheets": 26,
+          "xlsx_charts": 7,
+          "xlsx_tables": 13
+        }
+      },
+      "after": {
+        "seconds": 4.688385400000698,
+        "output": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\pulse\\analytics_runs\\20261004T225225_840457Z_398155",
+        "source_unchanged": true,
+        "timings": {
+          "raw_result_loading_seconds": 0.39250470000115456,
+          "analytics_build_seconds": 3.0009357999988424,
+          "json_report_seconds": 0.005031000000599306,
+          "xlsx_build_seconds": 0.748840399999608,
+          "xlsx_save_seconds": 0.9115562000006321,
+          "total_reporting_seconds": 4.667881000001216
+        },
+        "xlsx": {
+          "schema_version": 1,
+          "sheet_timings": [
+            {
+              "sheet": "Top Candidates",
+              "rows": 1,
+              "columns": 25,
+              "prepare_seconds": 0.0004077000012330245,
+              "write_and_number_format_seconds": 0.001148399998783134,
+              "table_seconds": 9.489999865763821e-05,
+              "width_seconds": 0.0003482000029180199,
+              "conditional_formatting_seconds": 0.00033660000190138817,
+              "total_seconds": 0.0025023999987752177
+            },
+            {
+              "sheet": "Optimization Progress",
+              "rows": 1,
+              "columns": 13,
+              "prepare_seconds": 0.0004139000011491589,
+              "write_and_number_format_seconds": 0.0005758000006608199,
+              "table_seconds": 6.589999975403771e-05,
+              "width_seconds": 0.00012579999747686088,
+              "conditional_formatting_seconds": 2.2999993234407157e-06,
+              "total_seconds": 0.001271400000405265
+            },
+            {
+              "sheet": "Stage Funnel",
+              "rows": 7,
+              "columns": 11,
+              "prepare_seconds": 0.0002600999978312757,
+              "write_and_number_format_seconds": 0.001493200001277728,
+              "table_seconds": 5.579999924520962e-05,
+              "width_seconds": 0.00010980000297422521,
+              "conditional_formatting_seconds": 1.8000027921516448e-06,
+              "total_seconds": 0.0019921999992220663
+            },
+            {
+              "sheet": "Parameter Analysis",
+              "rows": 1053,
+              "columns": 19,
+              "prepare_seconds": 0.0002544999988458585,
+              "write_and_number_format_seconds": 0.09201949999987846,
+              "table_seconds": 5.160000000614673e-05,
+              "width_seconds": 0.00014139999984763563,
+              "conditional_formatting_seconds": 2.2999993234407157e-06,
+              "total_seconds": 0.09257720000096015
+            },
+            {
+              "sheet": "Monthly Performance",
+              "rows": 12,
+              "columns": 4,
+              "prepare_seconds": 0.0002328000009583775,
+              "write_and_number_format_seconds": 0.00037149999843677506,
+              "table_seconds": 2.939999831141904e-05,
+              "width_seconds": 2.9999999242136255e-05,
+              "conditional_formatting_seconds": 7.999988156370819e-07,
+              "total_seconds": 0.0006993999995756894
+            },
+            {
+              "sheet": "Long vs Short",
+              "rows": 1,
+              "columns": 7,
+              "prepare_seconds": 0.000143599998409627,
+              "write_and_number_format_seconds": 0.00023300000248127617,
+              "table_seconds": 2.4599998141638935e-05,
+              "width_seconds": 4.659999831346795e-05,
+              "conditional_formatting_seconds": 7.999988156370819e-07,
+              "total_seconds": 0.00047849999828031287
+            },
+            {
+              "sheet": "Runtime Performance",
+              "rows": 2,
+              "columns": 2,
+              "prepare_seconds": 0.00012989999959245324,
+              "write_and_number_format_seconds": 8.669999806443229e-05,
+              "table_seconds": 2.3199998395284638e-05,
+              "width_seconds": 1.5699999494245276e-05,
+              "conditional_formatting_seconds": 6.000009307172149e-07,
+              "total_seconds": 0.0002750000021478627
+            },
+            {
+              "sheet": "Diagnostics",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.00012550000246847048,
+              "write_and_number_format_seconds": 0.00012169999899924733,
+              "table_seconds": 2.3499997041653842e-05,
+              "width_seconds": 1.5100002201506868e-05,
+              "conditional_formatting_seconds": 6.000009307172149e-07,
+              "total_seconds": 0.0003049000006285496
+            },
+            {
+              "sheet": "All Results",
+              "rows": 198,
+              "columns": 244,
+              "prepare_seconds": 0.0003543999991961755,
+              "write_and_number_format_seconds": 0.16872589999911725,
+              "table_seconds": 7.250000271596946e-05,
+              "width_seconds": 0.002442700002575293,
+              "conditional_formatting_seconds": 0.00038440000207629055,
+              "total_seconds": 0.1725101000010909
+            },
+            {
+              "sheet": "Chart Data",
+              "rows": 1,
+              "columns": 2,
+              "prepare_seconds": 0.00037880000309087336,
+              "write_and_number_format_seconds": 0.0001573999979882501,
+              "table_seconds": 5.339999916031957e-05,
+              "width_seconds": 2.8299997211433947e-05,
+              "conditional_formatting_seconds": 0.00010660000043571927,
+              "total_seconds": 0.0007709000019531231
+            },
+            {
+              "sheet": "Runtime Stages",
+              "rows": 7,
+              "columns": 11,
+              "prepare_seconds": 0.00028389999715727754,
+              "write_and_number_format_seconds": 0.0008132000002660789,
+              "table_seconds": 5.579999924520962e-05,
+              "width_seconds": 0.000112900001113303,
+              "conditional_formatting_seconds": 1.8999999156221747e-06,
+              "total_seconds": 0.0013583999971160665
+            },
+            {
+              "sheet": "Runtime Chart Data",
+              "rows": 7,
+              "columns": 6,
+              "prepare_seconds": 0.00022569999782717787,
+              "write_and_number_format_seconds": 0.0003634000022429973,
+              "table_seconds": 4.149999949731864e-05,
+              "width_seconds": 4.540000009001233e-05,
+              "conditional_formatting_seconds": 1.2999989849049598e-06,
+              "total_seconds": 0.0007245999986480456
+            },
+            {
+              "sheet": "Throughput Chart Data",
+              "rows": 1,
+              "columns": 6,
+              "prepare_seconds": 0.00016510000205016695,
+              "write_and_number_format_seconds": 0.00020009999934700318,
+              "table_seconds": 2.970000059576705e-05,
+              "width_seconds": 4.2499999835854396e-05,
+              "conditional_formatting_seconds": 1.0000003385357559e-06,
+              "total_seconds": 0.0004714999995485414
+            },
+            {
+              "sheet": "Importance Chart Data",
+              "rows": 15,
+              "columns": 7,
+              "prepare_seconds": 0.000238199998420896,
+              "write_and_number_format_seconds": 0.0008668000009492971,
+              "table_seconds": 5.0400001782691106e-05,
+              "width_seconds": 8.270000034826808e-05,
+              "conditional_formatting_seconds": 1.3999997463542968e-06,
+              "total_seconds": 0.001293099998292746
+            },
+            {
+              "sheet": "Monthly Chart Data",
+              "rows": 12,
+              "columns": 4,
+              "prepare_seconds": 0.00021109999943291768,
+              "write_and_number_format_seconds": 0.00038390000190702267,
+              "table_seconds": 4.1300001612398773e-05,
+              "width_seconds": 4.0899998566601425e-05,
+              "conditional_formatting_seconds": 1.0000003385357559e-06,
+              "total_seconds": 0.0007244000007631257
+            },
+            {
+              "sheet": "Direction Chart Data",
+              "rows": 2,
+              "columns": 2,
+              "prepare_seconds": 0.00032139999893843196,
+              "write_and_number_format_seconds": 0.00011830000221380033,
+              "table_seconds": 4.140000237384811e-05,
+              "width_seconds": 1.5699999494245276e-05,
+              "conditional_formatting_seconds": 5.000001692678779e-07,
+              "total_seconds": 0.0005258999990473967
+            },
+            {
+              "sheet": "Executive Summary",
+              "rows": 13,
+              "columns": 2,
+              "prepare_seconds": 0.00045849999878555536,
+              "write_and_number_format_seconds": 0.004580299999361159,
+              "width_seconds": 6.230000144569203e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.005213000000367174
+            },
+            {
+              "sheet": "Stage Summary",
+              "rows": 7,
+              "columns": 20,
+              "prepare_seconds": 0.0015443000011146069,
+              "write_and_number_format_seconds": 0.0024273999988508876,
+              "width_seconds": 0.00027570000020205043,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004368100002466235
+            },
+            {
+              "sheet": "Research Selections",
+              "rows": 70,
+              "columns": 8,
+              "prepare_seconds": 0.0012521999997261446,
+              "write_and_number_format_seconds": 0.003647000001365086,
+              "width_seconds": 0.00045699999827775173,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.005519700000149896
+            },
+            {
+              "sheet": "Top Robust Candidates",
+              "rows": 3,
+              "columns": 16,
+              "prepare_seconds": 0.0012876000000687782,
+              "write_and_number_format_seconds": 0.0017825000031734817,
+              "width_seconds": 0.00016759999925852753,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.003351200000906829
+            },
+            {
+              "sheet": "Direction Leaders",
+              "rows": 15,
+              "columns": 23,
+              "prepare_seconds": 0.001201500002935063,
+              "write_and_number_format_seconds": 0.0032347999986086506,
+              "width_seconds": 0.0004031999997096136,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004981000001862412
+            },
+            {
+              "sheet": "Direction Analysis",
+              "rows": 7,
+              "columns": 12,
+              "prepare_seconds": 0.001154499997937819,
+              "write_and_number_format_seconds": 0.0028849999980593566,
+              "width_seconds": 0.0001717000013741199,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004348700000264216
+            },
+            {
+              "sheet": "Rejection Funnel",
+              "rows": 20,
+              "columns": 10,
+              "prepare_seconds": 0.0012739000012516044,
+              "write_and_number_format_seconds": 0.0019140999975206796,
+              "width_seconds": 0.00020869999934802763,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.003547600001184037
+            },
+            {
+              "sheet": "Cycle Analysis",
+              "rows": 7,
+              "columns": 12,
+              "prepare_seconds": 0.0011124999982712325,
+              "write_and_number_format_seconds": 0.001608200000191573,
+              "width_seconds": 0.00016390000018873252,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.003031599997484591
+            },
+            {
+              "sheet": "Pareto Frontier",
+              "rows": 2,
+              "columns": 16,
+              "prepare_seconds": 0.0011415000008128118,
+              "write_and_number_format_seconds": 0.0017249000011361204,
+              "width_seconds": 0.0001540000012028031,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0031702000014774967
+            },
+            {
+              "sheet": "Stable Regions",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0011219000007258728,
+              "write_and_number_format_seconds": 0.00048800000149640255,
+              "width_seconds": 1.9499999325489625e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0017918000012286939
+            },
+            {
+              "sheet": "Parameter Importance",
+              "rows": 672,
+              "columns": 7,
+              "prepare_seconds": 0.0012668000017583836,
+              "write_and_number_format_seconds": 0.01726300000154879,
+              "width_seconds": 0.0007540000005974434,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.019776100001763552
+            },
+            {
+              "sheet": "Limitations",
+              "rows": 13,
+              "columns": 1,
+              "prepare_seconds": 0.0004638999998860527,
+              "write_and_number_format_seconds": 0.0006848999983048998,
+              "width_seconds": 4.4200001866556704e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0014432999996643048
+            }
+          ],
+          "xlsx_total_seconds": 1.6603966000002401,
+          "xlsx_prepare_seconds": 0.017425699999876088,
+          "xlsx_write_seconds": 0.30991890000223066,
+          "xlsx_style_seconds": 0.0627892000011343,
+          "xlsx_chart_seconds": 0.0055206999932124745,
+          "xlsx_width_seconds": 0.006525500004499918,
+          "xlsx_rows": 198,
+          "xlsx_columns": 244,
+          "xlsx_cells_estimated": 76339,
+          "timing_scope": "Cell write includes number formats; style is subsequent header/legacy formatting. Dashboard assembly is residual build time.",
+          "header_style_and_conditional_formatting_seconds": 0.0515501999980188,
+          "legacy_number_format_and_wrap_seconds": 0.011239000003115507,
+          "chart_timings": [
+            {
+              "title": "Retained HOF best score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0007192999983089976
+            },
+            {
+              "title": "Top optimizer candidates by rank",
+              "source_sheet": "Top Candidates",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0005324999983713496
+            },
+            {
+              "title": "Candidate funnel (includes reuse)",
+              "source_sheet": "Stage Funnel",
+              "source_rows": 7,
+              "source_columns": 2,
+              "seconds": 0.0005610000007436611
+            },
+            {
+              "title": "Profit vs drawdown: one comparable window (%)",
+              "source_sheet": "Chart Data",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0006006999974488281
+            },
+            {
+              "title": "Recorded runtime by stage (seconds)",
+              "source_sheet": "Runtime Chart Data",
+              "source_rows": 7,
+              "source_columns": 2,
+              "seconds": 0.00046830000064801425
+            },
+            {
+              "title": "Recorded evaluations per second by cycle",
+              "source_sheet": "Throughput Chart Data",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.00039789999937056564
+            },
+            {
+              "title": "discovery: research-score importance",
+              "source_sheet": "Importance Chart Data",
+              "source_rows": 15,
+              "source_columns": 2,
+              "seconds": 0.0005774999990535434
+            },
+            {
+              "title": "Best optimizer candidate: Final monthly returns (fraction)",
+              "source_sheet": "Monthly Chart Data",
+              "source_rows": 12,
+              "source_columns": 2,
+              "seconds": 0.0004544000003079418
+            },
+            {
+              "title": "Best stage objective score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0004886999995505903
+            },
+            {
+              "title": "Best observed profit by cycle (%)",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.00029939999876660295
+            },
+            {
+              "title": "Selected candidate directional profit (cash)",
+              "source_sheet": "Direction Chart Data",
+              "source_rows": 2,
+              "source_columns": 2,
+              "seconds": 0.00042100000064237975
+            }
+          ],
+          "width_policy": "header_and_first_50_dashboard_or_100_legacy_rows",
+          "scatter_policy": "existing_one_comparable_cohort_max_2000_points",
+          "xlsx_build_seconds": 0.748840399999608,
+          "xlsx_save_seconds": 0.9115562000006321,
+          "xlsx_file_size_bytes": 559487,
+          "xlsx_sheets": 29,
+          "xlsx_charts": 11,
+          "xlsx_tables": 16
+        }
+      },
+      "existing_csv_exact": {
+        "candidate_rankings.csv": true,
+        "cohort_summary.csv": true,
+        "cycle_analysis.csv": true,
+        "direction_analysis.csv": true,
+        "direction_leaders.csv": true,
+        "parameter_importance.csv": true,
+        "parameter_stability.csv": true,
+        "pareto_frontier.csv": true,
+        "rejection_analysis.csv": true,
+        "stable_regions.csv": true,
+        "window_analysis.csv": true
+      },
+      "manifest_count": 11,
+      "chart_xml_count": 11,
+      "zip_integrity": true
+    },
+    "generic": {
+      "before": {
+        "seconds": 0.797198500000377,
+        "output": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\probe_verified\\campaign\\analytics_runs\\20261004T223239_807144Z_45b50a",
+        "source_unchanged": true,
+        "timings": {
+          "raw_result_loading_seconds": 0.010241199999654782,
+          "analytics_build_seconds": 0.22287280000091414,
+          "json_report_seconds": 0.0037636999986716546,
+          "xlsx_build_seconds": 0.3226954999990994,
+          "xlsx_save_seconds": 0.24311839999973017,
+          "total_reporting_seconds": 0.7934082000010676
+        },
+        "xlsx": {
+          "schema_version": 1,
+          "sheet_timings": [
+            {
+              "sheet": "Top Candidates",
+              "rows": 1,
+              "columns": 24,
+              "prepare_seconds": 0.00018710000040300656,
+              "write_and_number_format_seconds": 0.0007251999995787628,
+              "table_seconds": 3.4500000765547156e-05,
+              "width_seconds": 0.00012179999976069666,
+              "conditional_formatting_seconds": 0.00015129999883356504,
+              "total_seconds": 0.0012888000001112232
+            },
+            {
+              "sheet": "Optimization Progress",
+              "rows": 1,
+              "columns": 13,
+              "prepare_seconds": 0.0001269999993382953,
+              "write_and_number_format_seconds": 0.00028139999994891696,
+              "table_seconds": 2.1300000298651867e-05,
+              "width_seconds": 6.270000085351057e-05,
+              "conditional_formatting_seconds": 1.3999997463542968e-06,
+              "total_seconds": 0.0005311000004439848
+            },
+            {
+              "sheet": "Stage Funnel",
+              "rows": 6,
+              "columns": 11,
+              "prepare_seconds": 0.00011249999988649506,
+              "write_and_number_format_seconds": 0.0003516999986459268,
+              "table_seconds": 1.8700000509852543e-05,
+              "width_seconds": 5.390000114857685e-05,
+              "conditional_formatting_seconds": 8.000006346264854e-07,
+              "total_seconds": 0.0005650000002788147
+            },
+            {
+              "sheet": "Parameter Analysis",
+              "rows": 18,
+              "columns": 19,
+              "prepare_seconds": 0.0001253000009455718,
+              "write_and_number_format_seconds": 0.0010841999992408091,
+              "table_seconds": 2.190000122936908e-05,
+              "width_seconds": 9.110000064538326e-05,
+              "conditional_formatting_seconds": 1.4999986888142303e-06,
+              "total_seconds": 0.0013653000005433569
+            },
+            {
+              "sheet": "Monthly Performance",
+              "rows": 1,
+              "columns": 4,
+              "prepare_seconds": 0.00010920000022451859,
+              "write_and_number_format_seconds": 0.00017110000044340268,
+              "table_seconds": 1.920000067912042e-05,
+              "width_seconds": 2.0500001483014785e-05,
+              "conditional_formatting_seconds": 6.000009307172149e-07,
+              "total_seconds": 0.0003402999991521938
+            },
+            {
+              "sheet": "Long vs Short",
+              "rows": 1,
+              "columns": 7,
+              "prepare_seconds": 0.00011020000056305435,
+              "write_and_number_format_seconds": 0.0001587999995535938,
+              "table_seconds": 1.880000127130188e-05,
+              "width_seconds": 3.590000051190145e-05,
+              "conditional_formatting_seconds": 6.999998731771484e-07,
+              "total_seconds": 0.00034640000012586825
+            },
+            {
+              "sheet": "Runtime Performance",
+              "rows": 17,
+              "columns": 2,
+              "prepare_seconds": 0.00010460000157763716,
+              "write_and_number_format_seconds": 0.00013579999904322904,
+              "table_seconds": 1.8900000213761814e-05,
+              "width_seconds": 1.1899999663000926e-05,
+              "conditional_formatting_seconds": 3.9999940781854093e-07,
+              "total_seconds": 0.0002871000015147729
+            },
+            {
+              "sheet": "Diagnostics",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.00010320000001229346,
+              "write_and_number_format_seconds": 0.00011280000035185367,
+              "table_seconds": 1.8300001102034003e-05,
+              "width_seconds": 1.1500000255182385e-05,
+              "conditional_formatting_seconds": 3.9999940781854093e-07,
+              "total_seconds": 0.00026029999935417436
+            },
+            {
+              "sheet": "All Results",
+              "rows": 12,
+              "columns": 240,
+              "prepare_seconds": 0.0002795999989757547,
+              "write_and_number_format_seconds": 0.01053940000019793,
+              "table_seconds": 4.019999869342428e-05,
+              "width_seconds": 0.0011696000001393259,
+              "conditional_formatting_seconds": 0.0002013000012084376,
+              "total_seconds": 0.012575599999763654
+            },
+            {
+              "sheet": "Chart Data",
+              "rows": 1,
+              "columns": 2,
+              "prepare_seconds": 0.0001705999984551454,
+              "write_and_number_format_seconds": 8.689999958733097e-05,
+              "table_seconds": 3.2699999792384915e-05,
+              "width_seconds": 1.6199999663513154e-05,
+              "conditional_formatting_seconds": 0.00010769999971671496,
+              "total_seconds": 0.00044100000013713725
+            },
+            {
+              "sheet": "Monthly Chart Data",
+              "rows": 1,
+              "columns": 4,
+              "prepare_seconds": 0.00012200000128359534,
+              "write_and_number_format_seconds": 0.00010719999954744708,
+              "table_seconds": 2.2700000045006163e-05,
+              "width_seconds": 2.2700000045006163e-05,
+              "conditional_formatting_seconds": 5.999991117278114e-07,
+              "total_seconds": 0.00029880000147386454
+            },
+            {
+              "sheet": "Executive Summary",
+              "rows": 13,
+              "columns": 2,
+              "prepare_seconds": 0.0002590000003692694,
+              "write_and_number_format_seconds": 0.0034955999999510823,
+              "width_seconds": 5.480000072566327e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.003864199999952689
+            },
+            {
+              "sheet": "Stage Summary",
+              "rows": 4,
+              "columns": 20,
+              "prepare_seconds": 0.0036501000013231533,
+              "write_and_number_format_seconds": 0.0017516999996587401,
+              "width_seconds": 0.00017249999837076757,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.005639400000291062
+            },
+            {
+              "sheet": "Research Selections",
+              "rows": 40,
+              "columns": 8,
+              "prepare_seconds": 0.0009446999993087957,
+              "write_and_number_format_seconds": 0.0017530000004626345,
+              "width_seconds": 0.00017979999938688707,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0029548999991675373
+            },
+            {
+              "sheet": "Top Robust Candidates",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0010498999999981606,
+              "write_and_number_format_seconds": 0.00036050000016984995,
+              "width_seconds": 1.8100001398124732e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0014919000004738336
+            },
+            {
+              "sheet": "Direction Leaders",
+              "rows": 4,
+              "columns": 23,
+              "prepare_seconds": 0.0009308999997301726,
+              "write_and_number_format_seconds": 0.0018674000002647517,
+              "width_seconds": 0.00030280000100901816,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0031691999993199715
+            },
+            {
+              "sheet": "Direction Analysis",
+              "rows": 4,
+              "columns": 12,
+              "prepare_seconds": 0.0010671000000002095,
+              "write_and_number_format_seconds": 0.0012483999998949002,
+              "width_seconds": 0.00010300000030838419,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0024883000005502254
+            },
+            {
+              "sheet": "Rejection Funnel",
+              "rows": 2,
+              "columns": 10,
+              "prepare_seconds": 0.0009011999991344055,
+              "write_and_number_format_seconds": 0.001011300000755,
+              "width_seconds": 8.589999924879521e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.002072799999950803
+            },
+            {
+              "sheet": "Cycle Analysis",
+              "rows": 4,
+              "columns": 12,
+              "prepare_seconds": 0.0009563000003254274,
+              "write_and_number_format_seconds": 0.0011527999995450955,
+              "width_seconds": 0.00014149999879009556,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0023295999999390915
+            },
+            {
+              "sheet": "Pareto Frontier",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0010843000000022585,
+              "write_and_number_format_seconds": 0.0004103999999642838,
+              "width_seconds": 1.779999911377672e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0015907999986666255
+            },
+            {
+              "sheet": "Stable Regions",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.000937000000703847,
+              "write_and_number_format_seconds": 0.0003566999985196162,
+              "width_seconds": 1.6200001482502557e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0013912000013078796
+            },
+            {
+              "sheet": "Parameter Importance",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0007850000001781154,
+              "write_and_number_format_seconds": 0.0003632000007200986,
+              "width_seconds": 1.5400000847876072e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0012492000005295267
+            },
+            {
+              "sheet": "Limitations",
+              "rows": 13,
+              "columns": 1,
+              "prepare_seconds": 0.0002040999988821568,
+              "write_and_number_format_seconds": 0.00039620000097784214,
+              "width_seconds": 2.010000025620684e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0007133999988582218
+            }
+          ],
+          "xlsx_total_seconds": 0.5658138999988296,
+          "xlsx_prepare_seconds": 0.01432090000162134,
+          "xlsx_write_seconds": 0.027921699997023097,
+          "xlsx_style_seconds": 0.030699900000399793,
+          "xlsx_chart_seconds": 0.0012672999982896727,
+          "xlsx_width_seconds": 0.00274570000510721,
+          "xlsx_rows": 12,
+          "xlsx_columns": 240,
+          "xlsx_cells_estimated": 5279,
+          "timing_scope": "Cell write includes number formats; style is subsequent header/legacy formatting. Dashboard assembly is residual build time.",
+          "header_style_and_conditional_formatting_seconds": 0.028996200000619865,
+          "legacy_number_format_and_wrap_seconds": 0.0017036999997799285,
+          "chart_timings": [
+            {
+              "title": "Retained HOF best score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0004891999997198582
+            },
+            {
+              "title": "Top optimizer candidates by rank",
+              "source_sheet": "Top Candidates",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.00020339999900897965
+            },
+            {
+              "title": "Candidate funnel (includes reuse)",
+              "source_sheet": "Stage Funnel",
+              "source_rows": 6,
+              "source_columns": 2,
+              "seconds": 0.00016999999934341758
+            },
+            {
+              "title": "Profit vs drawdown: one comparable window",
+              "source_sheet": "Chart Data",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.00021860000015294645
+            },
+            {
+              "title": "Best optimizer candidate: Final monthly returns",
+              "source_sheet": "Monthly Chart Data",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0001861000000644708
+            }
+          ],
+          "width_policy": "header_and_first_50_dashboard_or_100_legacy_rows",
+          "scatter_policy": "existing_one_comparable_cohort_max_2000_points",
+          "xlsx_build_seconds": 0.3226954999990994,
+          "xlsx_save_seconds": 0.24311839999973017,
+          "xlsx_file_size_bytes": 62971,
+          "xlsx_sheets": 24,
+          "xlsx_charts": 5,
+          "xlsx_tables": 11
+        }
+      },
+      "after": {
+        "seconds": 0.6951249000012467,
+        "output": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\probe_verified\\campaign\\analytics_runs\\20261004T225230_915189Z_af49d2",
+        "source_unchanged": true,
+        "timings": {
+          "raw_result_loading_seconds": 0.010013499999331543,
+          "analytics_build_seconds": 0.21515650000219466,
+          "json_report_seconds": 0.003669499998068204,
+          "xlsx_build_seconds": 0.3106988999970781,
+          "xlsx_save_seconds": 0.1594704000017373,
+          "total_reporting_seconds": 0.691005500000756
+        },
+        "xlsx": {
+          "schema_version": 1,
+          "sheet_timings": [
+            {
+              "sheet": "Top Candidates",
+              "rows": 1,
+              "columns": 24,
+              "prepare_seconds": 0.00020280000171624124,
+              "write_and_number_format_seconds": 0.0005743000001530163,
+              "table_seconds": 3.8899997889529914e-05,
+              "width_seconds": 0.00012319999950705096,
+              "conditional_formatting_seconds": 0.00016310000137309544,
+              "total_seconds": 0.0011789000018325169
+            },
+            {
+              "sheet": "Optimization Progress",
+              "rows": 1,
+              "columns": 13,
+              "prepare_seconds": 0.00015010000061010942,
+              "write_and_number_format_seconds": 0.00030759999935980886,
+              "table_seconds": 2.970000059576705e-05,
+              "width_seconds": 6.370000119204633e-05,
+              "conditional_formatting_seconds": 1.3000026228837669e-06,
+              "total_seconds": 0.0005951000021013897
+            },
+            {
+              "sheet": "Stage Funnel",
+              "rows": 6,
+              "columns": 11,
+              "prepare_seconds": 0.00030870000045979396,
+              "write_and_number_format_seconds": 0.00037819999852217734,
+              "table_seconds": 2.4100001610349864e-05,
+              "width_seconds": 5.739999687648378e-05,
+              "conditional_formatting_seconds": 8.999995770864189e-07,
+              "total_seconds": 0.0008021000030566938
+            },
+            {
+              "sheet": "Parameter Analysis",
+              "rows": 18,
+              "columns": 19,
+              "prepare_seconds": 0.00014399999781744555,
+              "write_and_number_format_seconds": 0.0011921000004804228,
+              "table_seconds": 2.59000007645227e-05,
+              "width_seconds": 8.859999798005447e-05,
+              "conditional_formatting_seconds": 1.3999997463542968e-06,
+              "total_seconds": 0.0015003999978944194
+            },
+            {
+              "sheet": "Monthly Performance",
+              "rows": 1,
+              "columns": 4,
+              "prepare_seconds": 0.00012419999984558672,
+              "write_and_number_format_seconds": 0.00011760000052163377,
+              "table_seconds": 2.179999864893034e-05,
+              "width_seconds": 2.170000152545981e-05,
+              "conditional_formatting_seconds": 5.999972927384079e-07,
+              "total_seconds": 0.0003071999999519903
+            },
+            {
+              "sheet": "Long vs Short",
+              "rows": 1,
+              "columns": 7,
+              "prepare_seconds": 0.0001111999990826007,
+              "write_and_number_format_seconds": 0.00015749999874969944,
+              "table_seconds": 1.8999999156221747e-05,
+              "width_seconds": 3.369999831193127e-05,
+              "conditional_formatting_seconds": 6.000009307172149e-07,
+              "total_seconds": 0.00034389999927952886
+            },
+            {
+              "sheet": "Runtime Performance",
+              "rows": 17,
+              "columns": 2,
+              "prepare_seconds": 0.0001007999999274034,
+              "write_and_number_format_seconds": 0.00014260000170907006,
+              "table_seconds": 1.889999839477241e-05,
+              "width_seconds": 1.1899999663000926e-05,
+              "conditional_formatting_seconds": 3.9999940781854093e-07,
+              "total_seconds": 0.0002902000014728401
+            },
+            {
+              "sheet": "Diagnostics",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.00010540000221226364,
+              "write_and_number_format_seconds": 9.529999806545675e-05,
+              "table_seconds": 1.7800000932766125e-05,
+              "width_seconds": 1.1199997970834374e-05,
+              "conditional_formatting_seconds": 4.00003045797348e-07,
+              "total_seconds": 0.0002447000006213784
+            },
+            {
+              "sheet": "All Results",
+              "rows": 12,
+              "columns": 240,
+              "prepare_seconds": 0.0003586000020732172,
+              "write_and_number_format_seconds": 0.014532299999700626,
+              "table_seconds": 4.3399999412940815e-05,
+              "width_seconds": 0.0011527999995450955,
+              "conditional_formatting_seconds": 0.0001812999980757013,
+              "total_seconds": 0.016615800002909964
+            },
+            {
+              "sheet": "Chart Data",
+              "rows": 1,
+              "columns": 2,
+              "prepare_seconds": 0.00018619999900693074,
+              "write_and_number_format_seconds": 9.810000119614415e-05,
+              "table_seconds": 3.710000237333588e-05,
+              "width_seconds": 1.8200000340584666e-05,
+              "conditional_formatting_seconds": 7.639999967068434e-05,
+              "total_seconds": 0.00044979999802308157
+            },
+            {
+              "sheet": "Monthly Chart Data",
+              "rows": 1,
+              "columns": 4,
+              "prepare_seconds": 0.00014899999951012433,
+              "write_and_number_format_seconds": 0.000121900000522146,
+              "table_seconds": 3.170000127283856e-05,
+              "width_seconds": 2.5800000003073364e-05,
+              "conditional_formatting_seconds": 7.999988156370819e-07,
+              "total_seconds": 0.0003585999984352384
+            },
+            {
+              "sheet": "Direction Chart Data",
+              "rows": 2,
+              "columns": 2,
+              "prepare_seconds": 0.0001559999982418958,
+              "write_and_number_format_seconds": 0.00011190000077476725,
+              "table_seconds": 3.060000017285347e-05,
+              "width_seconds": 1.590000101714395e-05,
+              "conditional_formatting_seconds": 5.000001692678779e-07,
+              "total_seconds": 0.0003442999986873474
+            },
+            {
+              "sheet": "Executive Summary",
+              "rows": 13,
+              "columns": 2,
+              "prepare_seconds": 0.00033880000046337955,
+              "write_and_number_format_seconds": 0.003944900003261864,
+              "width_seconds": 4.9199999921256676e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004401800000778167
+            },
+            {
+              "sheet": "Stage Summary",
+              "rows": 4,
+              "columns": 20,
+              "prepare_seconds": 0.001305100002355175,
+              "write_and_number_format_seconds": 0.0017518999993626494,
+              "width_seconds": 0.00017640000078245066,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0033031999992090277
+            },
+            {
+              "sheet": "Research Selections",
+              "rows": 40,
+              "columns": 8,
+              "prepare_seconds": 0.0009292000031564385,
+              "write_and_number_format_seconds": 0.001777800000127172,
+              "width_seconds": 0.00018110000019078143,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.002968900000269059
+            },
+            {
+              "sheet": "Top Robust Candidates",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.001051200000802055,
+              "write_and_number_format_seconds": 0.0005466000002343208,
+              "width_seconds": 2.0700001186924055e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0016838000010466203
+            },
+            {
+              "sheet": "Direction Leaders",
+              "rows": 4,
+              "columns": 23,
+              "prepare_seconds": 0.0009429999990970828,
+              "write_and_number_format_seconds": 0.001972300000488758,
+              "width_seconds": 0.00019359999714652076,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0031971999997040257
+            },
+            {
+              "sheet": "Direction Analysis",
+              "rows": 4,
+              "columns": 12,
+              "prepare_seconds": 0.0010179999990214128,
+              "write_and_number_format_seconds": 0.0012501000019256026,
+              "width_seconds": 0.00011520000043674372,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.002473100001225248
+            },
+            {
+              "sheet": "Rejection Funnel",
+              "rows": 2,
+              "columns": 10,
+              "prepare_seconds": 0.0009677999987616204,
+              "write_and_number_format_seconds": 0.001003199999104254,
+              "width_seconds": 8.490000254823826e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.002135499998985324
+            },
+            {
+              "sheet": "Cycle Analysis",
+              "rows": 4,
+              "columns": 12,
+              "prepare_seconds": 0.0008732000023883302,
+              "write_and_number_format_seconds": 0.0011943999998038635,
+              "width_seconds": 0.00010509999992791563,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.00225979999959236
+            },
+            {
+              "sheet": "Pareto Frontier",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.00098729999808711,
+              "write_and_number_format_seconds": 0.00040159999844036065,
+              "width_seconds": 1.7800000932766125e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.001493699997809017
+            },
+            {
+              "sheet": "Stable Regions",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0008784999990893994,
+              "write_and_number_format_seconds": 0.00039399999877787195,
+              "width_seconds": 1.7300000763498247e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.00137900000117952
+            },
+            {
+              "sheet": "Parameter Importance",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0008354999990842771,
+              "write_and_number_format_seconds": 0.0003862999983539339,
+              "width_seconds": 1.6100002540042624e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0013318999990588054
+            },
+            {
+              "sheet": "Limitations",
+              "rows": 13,
+              "columns": 1,
+              "prepare_seconds": 0.00018029999773716554,
+              "write_and_number_format_seconds": 0.00040699999954085797,
+              "width_seconds": 1.920000067912042e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.000707499999407446
+            }
+          ],
+          "xlsx_total_seconds": 0.4701692999988154,
+          "xlsx_prepare_seconds": 0.012404900000547059,
+          "xlsx_write_seconds": 0.03285949999917648,
+          "xlsx_style_seconds": 0.029594699997687712,
+          "xlsx_chart_seconds": 0.0026245000008202624,
+          "xlsx_width_seconds": 0.002620700000989018,
+          "xlsx_rows": 12,
+          "xlsx_columns": 240,
+          "xlsx_cells_estimated": 5285,
+          "timing_scope": "Cell write includes number formats; style is subsequent header/legacy formatting. Dashboard assembly is residual build time.",
+          "header_style_and_conditional_formatting_seconds": 0.02797939999800292,
+          "legacy_number_format_and_wrap_seconds": 0.0016152999996847939,
+          "chart_timings": [
+            {
+              "title": "Retained HOF best score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.000428699997428339
+            },
+            {
+              "title": "Top optimizer candidates by rank",
+              "source_sheet": "Top Candidates",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0003181000029144343
+            },
+            {
+              "title": "Candidate funnel (includes reuse)",
+              "source_sheet": "Stage Funnel",
+              "source_rows": 6,
+              "source_columns": 2,
+              "seconds": 0.00028560000282595865
+            },
+            {
+              "title": "Profit vs drawdown: one comparable window (%)",
+              "source_sheet": "Chart Data",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0003681999987747986
+            },
+            {
+              "title": "Best optimizer candidate: Final monthly returns (fraction)",
+              "source_sheet": "Monthly Chart Data",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.00033569999868632294
+            },
+            {
+              "title": "Best stage objective score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.00027709999994840473
+            },
+            {
+              "title": "Best observed profit by cycle (%)",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 1,
+              "source_columns": 2,
+              "seconds": 0.0002936000018962659
+            },
+            {
+              "title": "Selected candidate directional profit (cash)",
+              "source_sheet": "Direction Chart Data",
+              "source_rows": 2,
+              "source_columns": 2,
+              "seconds": 0.0003174999983457383
+            }
+          ],
+          "width_policy": "header_and_first_50_dashboard_or_100_legacy_rows",
+          "scatter_policy": "existing_one_comparable_cohort_max_2000_points",
+          "xlsx_build_seconds": 0.3106988999970781,
+          "xlsx_save_seconds": 0.1594704000017373,
+          "xlsx_file_size_bytes": 68090,
+          "xlsx_sheets": 25,
+          "xlsx_charts": 8,
+          "xlsx_tables": 12
+        }
+      },
+      "existing_csv_exact": {
+        "candidate_rankings.csv": true,
+        "cohort_summary.csv": true,
+        "cycle_analysis.csv": true,
+        "direction_analysis.csv": true,
+        "direction_leaders.csv": true,
+        "parameter_importance.csv": true,
+        "parameter_stability.csv": true,
+        "pareto_frontier.csv": true,
+        "rejection_analysis.csv": true,
+        "stable_regions.csv": true,
+        "window_analysis.csv": true
+      },
+      "manifest_count": 8,
+      "chart_xml_count": 8,
+      "zip_integrity": true
+    },
+    "archive": {
+      "before": {
+        "seconds": 110.3278470999976,
+        "output": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\archive\\analytics_runs\\20261004T224517_951162Z_fe5bee",
+        "source_unchanged": true,
+        "timings": {
+          "raw_result_loading_seconds": 19.676361599998927,
+          "analytics_build_seconds": 94.61380520000239,
+          "json_report_seconds": 0.02580619999935152,
+          "xlsx_build_seconds": 7.166120599998976,
+          "xlsx_save_seconds": 8.178375800001959,
+          "total_reporting_seconds": 109.98516250000102
+        },
+        "xlsx": {
+          "schema_version": 1,
+          "sheet_timings": [
+            {
+              "sheet": "Top Candidates",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.00028050000037183054,
+              "write_and_number_format_seconds": 0.00010150000161956996,
+              "table_seconds": 3.819999983534217e-05,
+              "width_seconds": 1.3800003216601908e-05,
+              "conditional_formatting_seconds": 6.000009307172149e-07,
+              "total_seconds": 0.0004723999991256278
+            },
+            {
+              "sheet": "Optimization Progress",
+              "rows": 3,
+              "columns": 13,
+              "prepare_seconds": 0.0001799000019673258,
+              "write_and_number_format_seconds": 0.0005873000009160023,
+              "table_seconds": 3.389999983482994e-05,
+              "width_seconds": 9.929999941959977e-05,
+              "conditional_formatting_seconds": 2.4000000848900527e-06,
+              "total_seconds": 0.0009647000006225426
+            },
+            {
+              "sheet": "Stage Funnel",
+              "rows": 8,
+              "columns": 11,
+              "prepare_seconds": 0.0001747999995131977,
+              "write_and_number_format_seconds": 0.0008028000011108816,
+              "table_seconds": 3.9100003050407395e-05,
+              "width_seconds": 0.00010170000314246863,
+              "conditional_formatting_seconds": 1.6000012692529708e-06,
+              "total_seconds": 0.0011795999998867046
+            },
+            {
+              "sheet": "Parameter Analysis",
+              "rows": 4478,
+              "columns": 19,
+              "prepare_seconds": 0.00019940000129281543,
+              "write_and_number_format_seconds": 0.5463994999990973,
+              "table_seconds": 7.610000102431513e-05,
+              "width_seconds": 0.00021259999994072132,
+              "conditional_formatting_seconds": 3.4000004234258085e-06,
+              "total_seconds": 0.5470119999990857
+            },
+            {
+              "sheet": "Monthly Performance",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0006059999977878761,
+              "write_and_number_format_seconds": 0.0002299999978276901,
+              "table_seconds": 7.090000144671649e-05,
+              "width_seconds": 2.6600002456689253e-05,
+              "conditional_formatting_seconds": 1.2000018614344299e-06,
+              "total_seconds": 0.0009957999973266851
+            },
+            {
+              "sheet": "Long vs Short",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.000515899999300018,
+              "write_and_number_format_seconds": 0.00012450000212993473,
+              "table_seconds": 3.9599999581696466e-05,
+              "width_seconds": 1.5300000086426735e-05,
+              "conditional_formatting_seconds": 6.999980541877449e-07,
+              "total_seconds": 0.0007322000019485131
+            },
+            {
+              "sheet": "Runtime Performance",
+              "rows": 2,
+              "columns": 2,
+              "prepare_seconds": 0.00018619999900693074,
+              "write_and_number_format_seconds": 0.00012419999984558672,
+              "table_seconds": 3.0300001526484266e-05,
+              "width_seconds": 2.1299998479662463e-05,
+              "conditional_formatting_seconds": 6.999980541877449e-07,
+              "total_seconds": 0.00038950000089243986
+            },
+            {
+              "sheet": "Diagnostics",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.0003265000013925601,
+              "write_and_number_format_seconds": 0.00018819999968400225,
+              "table_seconds": 2.9599999834317714e-05,
+              "width_seconds": 1.840000186348334e-05,
+              "conditional_formatting_seconds": 7.00001692166552e-07,
+              "total_seconds": 0.0005901000004087109
+            },
+            {
+              "sheet": "All Results",
+              "rows": 12900,
+              "columns": 53,
+              "prepare_seconds": 0.00023579999833600596,
+              "write_and_number_format_seconds": 5.435912599998119,
+              "table_seconds": 6.500000017695129e-05,
+              "width_seconds": 0.0004047999973408878,
+              "conditional_formatting_seconds": 0.00028190000011818483,
+              "total_seconds": 5.437083499997243
+            },
+            {
+              "sheet": "Chart Data",
+              "rows": 300,
+              "columns": 2,
+              "prepare_seconds": 0.0002959000012197066,
+              "write_and_number_format_seconds": 0.005220600000029663,
+              "table_seconds": 7.499999992433004e-05,
+              "width_seconds": 3.5700002626981586e-05,
+              "conditional_formatting_seconds": 0.00019270000120741315,
+              "total_seconds": 0.005898000003071502
+            },
+            {
+              "sheet": "Runtime Stages",
+              "rows": 1611,
+              "columns": 11,
+              "prepare_seconds": 0.0003376000022399239,
+              "write_and_number_format_seconds": 0.06879280000066501,
+              "table_seconds": 8.090000119409524e-05,
+              "width_seconds": 0.00012680000145337544,
+              "conditional_formatting_seconds": 2.4999972083605826e-06,
+              "total_seconds": 0.06945080000150483
+            },
+            {
+              "sheet": "Importance Chart Data",
+              "rows": 15,
+              "columns": 7,
+              "prepare_seconds": 0.0002730000014707912,
+              "write_and_number_format_seconds": 0.000665100000333041,
+              "table_seconds": 5.6000000768108293e-05,
+              "width_seconds": 6.519999806187116e-05,
+              "conditional_formatting_seconds": 1.2999989849049598e-06,
+              "total_seconds": 0.0011212999997951556
+            },
+            {
+              "sheet": "Executive Summary",
+              "rows": 13,
+              "columns": 2,
+              "prepare_seconds": 0.0004597999977704603,
+              "write_and_number_format_seconds": 0.005981700000120327,
+              "width_seconds": 6.409999696188606e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.006582699999853503
+            },
+            {
+              "sheet": "Stage Summary",
+              "rows": 9,
+              "columns": 20,
+              "prepare_seconds": 0.0016851999971549958,
+              "write_and_number_format_seconds": 0.0034057000011671335,
+              "width_seconds": 0.0003268000000389293,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.005549299999984214
+            },
+            {
+              "sheet": "Research Selections",
+              "rows": 90,
+              "columns": 8,
+              "prepare_seconds": 0.0015743000003567431,
+              "write_and_number_format_seconds": 0.004349499999079853,
+              "width_seconds": 0.0005488999995577615,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.00663410000197473
+            },
+            {
+              "sheet": "Top Robust Candidates",
+              "rows": 409,
+              "columns": 16,
+              "prepare_seconds": 0.0018187999994552229,
+              "write_and_number_format_seconds": 0.034127800001442665,
+              "width_seconds": 0.0018109999982698355,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.038410799999837764
+            },
+            {
+              "sheet": "Direction Leaders",
+              "rows": 27,
+              "columns": 23,
+              "prepare_seconds": 0.0017838999992818572,
+              "write_and_number_format_seconds": 0.005714200000511482,
+              "width_seconds": 0.0007898000003478955,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.008495699999912176
+            },
+            {
+              "sheet": "Direction Analysis",
+              "rows": 9,
+              "columns": 12,
+              "prepare_seconds": 0.0021559999986493494,
+              "write_and_number_format_seconds": 0.0023872999990999233,
+              "width_seconds": 0.00023809999765944667,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0049382999968656804
+            },
+            {
+              "sheet": "Rejection Funnel",
+              "rows": 6,
+              "columns": 10,
+              "prepare_seconds": 0.001805600000807317,
+              "write_and_number_format_seconds": 0.0021314000005077105,
+              "width_seconds": 0.00016060000052675605,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.004261999998561805
+            },
+            {
+              "sheet": "Cycle Analysis",
+              "rows": 27,
+              "columns": 12,
+              "prepare_seconds": 0.002147200000763405,
+              "write_and_number_format_seconds": 0.003560599998309044,
+              "width_seconds": 0.0004774000008183066,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.006395399999746587
+            },
+            {
+              "sheet": "Pareto Frontier",
+              "rows": 73,
+              "columns": 16,
+              "prepare_seconds": 0.001912399999127956,
+              "write_and_number_format_seconds": 0.00532050000037998,
+              "width_seconds": 0.0007663999967917334,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.008205699999962235
+            },
+            {
+              "sheet": "Stable Regions",
+              "rows": 210,
+              "columns": 19,
+              "prepare_seconds": 0.0016557999988435768,
+              "write_and_number_format_seconds": 0.01500559999840334,
+              "width_seconds": 0.001772199997503776,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.018868700000894023
+            },
+            {
+              "sheet": "Parameter Importance",
+              "rows": 5000,
+              "columns": 7,
+              "prepare_seconds": 0.003586599999835016,
+              "write_and_number_format_seconds": 0.1189048999985971,
+              "width_seconds": 0.0026376000023446977,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.12853809999796795
+            },
+            {
+              "sheet": "Limitations",
+              "rows": 13,
+              "columns": 1,
+              "prepare_seconds": 0.000680199998896569,
+              "write_and_number_format_seconds": 0.0006063000000722241,
+              "width_seconds": 2.7599999157246202e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.001434900001186179
+            }
+          ],
+          "xlsx_total_seconds": 15.344496400000935,
+          "xlsx_prepare_seconds": 0.02487729999484145,
+          "xlsx_write_seconds": 6.260644599999068,
+          "xlsx_style_seconds": 0.44345870000324794,
+          "xlsx_chart_seconds": 0.003417699997953605,
+          "xlsx_width_seconds": 0.01076199999806704,
+          "xlsx_rows": 12900,
+          "xlsx_columns": 53,
+          "xlsx_cells_estimated": 837197,
+          "timing_scope": "Cell write includes number formats; style is subsequent header/legacy formatting. Dashboard assembly is residual build time.",
+          "header_style_and_conditional_formatting_seconds": 0.09438040000168257,
+          "legacy_number_format_and_wrap_seconds": 0.34907830000156537,
+          "chart_timings": [
+            {
+              "title": "Best stage objective by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 3,
+              "source_columns": 2,
+              "seconds": 0.00048609999794280156
+            },
+            {
+              "title": "Candidate funnel (includes reuse)",
+              "source_sheet": "Stage Funnel",
+              "source_rows": 8,
+              "source_columns": 2,
+              "seconds": 0.0003493000003800262
+            },
+            {
+              "title": "Profit vs drawdown: one comparable window",
+              "source_sheet": "Chart Data",
+              "source_rows": 300,
+              "source_columns": 2,
+              "seconds": 0.000509299999976065
+            },
+            {
+              "title": "Stage wall time (seconds)",
+              "source_sheet": "Runtime Stages",
+              "source_rows": 1611,
+              "source_columns": 2,
+              "seconds": 0.001707799998257542
+            },
+            {
+              "title": "final: research-score importance",
+              "source_sheet": "Importance Chart Data",
+              "source_rows": 15,
+              "source_columns": 2,
+              "seconds": 0.0003652000013971701
+            }
+          ],
+          "width_policy": "header_and_first_50_dashboard_or_100_legacy_rows",
+          "scatter_policy": "existing_one_comparable_cohort_max_2000_points",
+          "xlsx_build_seconds": 7.166120599998976,
+          "xlsx_save_seconds": 8.178375800001959,
+          "xlsx_file_size_bytes": 16434881,
+          "xlsx_sheets": 25,
+          "xlsx_charts": 5,
+          "xlsx_tables": 12
+        }
+      },
+      "after": {
+        "seconds": 123.92082229999869,
+        "output": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\archive\\analytics_runs\\20261004T225711_429876Z_656d44",
+        "source_unchanged": true,
+        "timings": {
+          "raw_result_loading_seconds": 26.60024429999976,
+          "analytics_build_seconds": 102.09122639999987,
+          "json_report_seconds": 0.026750299999548588,
+          "xlsx_build_seconds": 7.641044500000135,
+          "xlsx_save_seconds": 13.778205300000991,
+          "total_reporting_seconds": 123.53905510000186
+        },
+        "xlsx": {
+          "schema_version": 1,
+          "sheet_timings": [
+            {
+              "sheet": "Top Candidates",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.00033119999716291204,
+              "write_and_number_format_seconds": 0.00016279999908874743,
+              "table_seconds": 5.779999992228113e-05,
+              "width_seconds": 2.130000211764127e-05,
+              "conditional_formatting_seconds": 1.0000003385357559e-06,
+              "total_seconds": 0.0006374999975378159
+            },
+            {
+              "sheet": "Optimization Progress",
+              "rows": 3,
+              "columns": 13,
+              "prepare_seconds": 0.00018880000061471947,
+              "write_and_number_format_seconds": 0.0009312000001955312,
+              "table_seconds": 5.360000068321824e-05,
+              "width_seconds": 0.000145500001963228,
+              "conditional_formatting_seconds": 3.1000017770566046e-06,
+              "total_seconds": 0.0014041000031284057
+            },
+            {
+              "sheet": "Stage Funnel",
+              "rows": 8,
+              "columns": 11,
+              "prepare_seconds": 0.00025329999698442407,
+              "write_and_number_format_seconds": 0.0009147000018856488,
+              "table_seconds": 3.990000186604448e-05,
+              "width_seconds": 0.00011630000153672881,
+              "conditional_formatting_seconds": 1.7000020307023078e-06,
+              "total_seconds": 0.0013866999979654793
+            },
+            {
+              "sheet": "Parameter Analysis",
+              "rows": 4478,
+              "columns": 19,
+              "prepare_seconds": 0.0001725999973132275,
+              "write_and_number_format_seconds": 0.5517869999966933,
+              "table_seconds": 5.4700001783203334e-05,
+              "width_seconds": 0.0001350999991700519,
+              "conditional_formatting_seconds": 2.0000006770715117e-06,
+              "total_seconds": 0.5522461999971711
+            },
+            {
+              "sheet": "Monthly Performance",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0005194999976083636,
+              "write_and_number_format_seconds": 0.00013699999908567406,
+              "table_seconds": 4.039999839733355e-05,
+              "width_seconds": 1.6699999832781032e-05,
+              "conditional_formatting_seconds": 8.00002453615889e-07,
+              "total_seconds": 0.0007469999982276931
+            },
+            {
+              "sheet": "Long vs Short",
+              "rows": 1,
+              "columns": 1,
+              "prepare_seconds": 0.0003667999990284443,
+              "write_and_number_format_seconds": 9.000000136438757e-05,
+              "table_seconds": 3.979999746661633e-05,
+              "width_seconds": 1.550000160932541e-05,
+              "conditional_formatting_seconds": 7.00001692166552e-07,
+              "total_seconds": 0.0005478999992192257
+            },
+            {
+              "sheet": "Runtime Performance",
+              "rows": 2,
+              "columns": 2,
+              "prepare_seconds": 0.00034220000088680536,
+              "write_and_number_format_seconds": 0.00014740000187885016,
+              "table_seconds": 3.8300000596791506e-05,
+              "width_seconds": 2.510000194888562e-05,
+              "conditional_formatting_seconds": 8.999995770864189e-07,
+              "total_seconds": 0.0005864999984623864
+            },
+            {
+              "sheet": "Diagnostics",
+              "rows": 8,
+              "columns": 2,
+              "prepare_seconds": 0.0002099999983329326,
+              "write_and_number_format_seconds": 0.0002565000031609088,
+              "table_seconds": 4.020000051241368e-05,
+              "width_seconds": 2.5099998310906813e-05,
+              "conditional_formatting_seconds": 1.0999974620062858e-06,
+              "total_seconds": 0.0005643999975291081
+            },
+            {
+              "sheet": "All Results",
+              "rows": 12900,
+              "columns": 53,
+              "prepare_seconds": 0.00029740000172751024,
+              "write_and_number_format_seconds": 5.479319100002613,
+              "table_seconds": 6.130000110715628e-05,
+              "width_seconds": 0.0003599999981815927,
+              "conditional_formatting_seconds": 0.0003054000007978175,
+              "total_seconds": 5.480580300001748
+            },
+            {
+              "sheet": "Chart Data",
+              "rows": 300,
+              "columns": 2,
+              "prepare_seconds": 0.00036130000080447644,
+              "write_and_number_format_seconds": 0.003875700000207871,
+              "table_seconds": 5.669999882229604e-05,
+              "width_seconds": 2.9299997549969703e-05,
+              "conditional_formatting_seconds": 9.940000018104911e-05,
+              "total_seconds": 0.0044866000025649555
+            },
+            {
+              "sheet": "Runtime Stages",
+              "rows": 1611,
+              "columns": 11,
+              "prepare_seconds": 0.0003555000002961606,
+              "write_and_number_format_seconds": 0.07346229999893694,
+              "table_seconds": 8.270000034826808e-05,
+              "width_seconds": 0.0001331999992544297,
+              "conditional_formatting_seconds": 2.5000008463393897e-06,
+              "total_seconds": 0.0741481000004569
+            },
+            {
+              "sheet": "Runtime Chart Data",
+              "rows": 9,
+              "columns": 6,
+              "prepare_seconds": 0.0002815999978338368,
+              "write_and_number_format_seconds": 0.0005644999982905574,
+              "table_seconds": 7.329999789362773e-05,
+              "width_seconds": 7.539999933214858e-05,
+              "conditional_formatting_seconds": 1.6000012692529708e-06,
+              "total_seconds": 0.0010671999989426695
+            },
+            {
+              "sheet": "Throughput Chart Data",
+              "rows": 179,
+              "columns": 6,
+              "prepare_seconds": 0.00031709999893791974,
+              "write_and_number_format_seconds": 0.005330399999365909,
+              "table_seconds": 5.370000144466758e-05,
+              "width_seconds": 6.650000068475492e-05,
+              "conditional_formatting_seconds": 1.5000005078036338e-06,
+              "total_seconds": 0.005833700000948738
+            },
+            {
+              "sheet": "Importance Chart Data",
+              "rows": 15,
+              "columns": 7,
+              "prepare_seconds": 0.00023570000121253543,
+              "write_and_number_format_seconds": 0.0006685000007564668,
+              "table_seconds": 4.749999789055437e-05,
+              "width_seconds": 5.5500000598840415e-05,
+              "conditional_formatting_seconds": 1.0999974620062858e-06,
+              "total_seconds": 0.001057600002241088
+            },
+            {
+              "sheet": "Executive Summary",
+              "rows": 13,
+              "columns": 2,
+              "prepare_seconds": 0.00043170000208192505,
+              "write_and_number_format_seconds": 0.00495740000042133,
+              "width_seconds": 8.589999924879521e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.005641600000672042
+            },
+            {
+              "sheet": "Stage Summary",
+              "rows": 9,
+              "columns": 20,
+              "prepare_seconds": 0.0019341999977768864,
+              "write_and_number_format_seconds": 0.004210499999317108,
+              "width_seconds": 0.0005321999997249804,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.00687370000014198
+            },
+            {
+              "sheet": "Research Selections",
+              "rows": 90,
+              "columns": 8,
+              "prepare_seconds": 0.001561799999763025,
+              "write_and_number_format_seconds": 0.00608989999818732,
+              "width_seconds": 0.0008240000024670735,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.0087268999996013
+            },
+            {
+              "sheet": "Top Robust Candidates",
+              "rows": 409,
+              "columns": 16,
+              "prepare_seconds": 0.0028045999970345292,
+              "write_and_number_format_seconds": 0.04080709999834653,
+              "width_seconds": 0.0025797000016609672,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.04710239999985788
+            },
+            {
+              "sheet": "Direction Leaders",
+              "rows": 27,
+              "columns": 23,
+              "prepare_seconds": 0.00202999999964959,
+              "write_and_number_format_seconds": 0.007970599999680417,
+              "width_seconds": 0.0009286999993491918,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.011179199998878175
+            },
+            {
+              "sheet": "Direction Analysis",
+              "rows": 9,
+              "columns": 12,
+              "prepare_seconds": 0.001756300000124611,
+              "write_and_number_format_seconds": 0.003130499997496372,
+              "width_seconds": 0.0002983999984280672,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.005391099999542348
+            },
+            {
+              "sheet": "Rejection Funnel",
+              "rows": 6,
+              "columns": 10,
+              "prepare_seconds": 0.0016963000016403385,
+              "write_and_number_format_seconds": 0.0024125000018102583,
+              "width_seconds": 0.00023409999994328246,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.00458480000088457
+            },
+            {
+              "sheet": "Cycle Analysis",
+              "rows": 27,
+              "columns": 12,
+              "prepare_seconds": 0.001675499999691965,
+              "write_and_number_format_seconds": 0.004099199999473058,
+              "width_seconds": 0.0006103000014263671,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.006672499999694992
+            },
+            {
+              "sheet": "Pareto Frontier",
+              "rows": 73,
+              "columns": 16,
+              "prepare_seconds": 0.001959299999725772,
+              "write_and_number_format_seconds": 0.009800299998460105,
+              "width_seconds": 0.0017101000012189616,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.013831600001140032
+            },
+            {
+              "sheet": "Stable Regions",
+              "rows": 210,
+              "columns": 19,
+              "prepare_seconds": 0.0019264000002294779,
+              "write_and_number_format_seconds": 0.016249899999820627,
+              "width_seconds": 0.0024582999976701103,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.021034599998529302
+            },
+            {
+              "sheet": "Parameter Importance",
+              "rows": 5000,
+              "columns": 7,
+              "prepare_seconds": 0.003531899998051813,
+              "write_and_number_format_seconds": 0.21318560000145226,
+              "width_seconds": 0.006076999998185784,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.22933089999787626
+            },
+            {
+              "sheet": "Limitations",
+              "rows": 13,
+              "columns": 1,
+              "prepare_seconds": 0.0007089000027917791,
+              "write_and_number_format_seconds": 0.0011472000005596783,
+              "width_seconds": 4.779999653692357e-05,
+              "table_seconds": 0.0,
+              "conditional_formatting_seconds": 0.0,
+              "total_seconds": 0.002202300001954427
+            }
+          ],
+          "xlsx_total_seconds": 21.419249800001126,
+          "xlsx_prepare_seconds": 0.02624989998730598,
+          "xlsx_write_seconds": 6.431707799998549,
+          "xlsx_style_seconds": 0.671667399998114,
+          "xlsx_chart_seconds": 0.004605100002663676,
+          "xlsx_width_seconds": 0.01760699999795179,
+          "xlsx_rows": 12900,
+          "xlsx_columns": 53,
+          "xlsx_cells_estimated": 838337,
+          "timing_scope": "Cell write includes number formats; style is subsequent header/legacy formatting. Dashboard assembly is residual build time.",
+          "header_style_and_conditional_formatting_seconds": 0.17267809999975725,
+          "legacy_number_format_and_wrap_seconds": 0.49898929999835673,
+          "chart_timings": [
+            {
+              "title": "Best stage objective by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 3,
+              "source_columns": 2,
+              "seconds": 0.0006260000009206124
+            },
+            {
+              "title": "Candidate funnel (includes reuse)",
+              "source_sheet": "Stage Funnel",
+              "source_rows": 8,
+              "source_columns": 2,
+              "seconds": 0.0005099999980302528
+            },
+            {
+              "title": "Profit vs drawdown: one comparable window (%)",
+              "source_sheet": "Chart Data",
+              "source_rows": 300,
+              "source_columns": 2,
+              "seconds": 0.0005973000006633811
+            },
+            {
+              "title": "Recorded runtime by stage (seconds)",
+              "source_sheet": "Runtime Chart Data",
+              "source_rows": 9,
+              "source_columns": 2,
+              "seconds": 0.0007726000003458466
+            },
+            {
+              "title": "Recorded evaluations per second by cycle",
+              "source_sheet": "Throughput Chart Data",
+              "source_rows": 179,
+              "source_columns": 2,
+              "seconds": 0.0008035000028030481
+            },
+            {
+              "title": "final: research-score importance",
+              "source_sheet": "Importance Chart Data",
+              "source_rows": 15,
+              "source_columns": 2,
+              "seconds": 0.0004955000003974419
+            },
+            {
+              "title": "Best stage objective score by cycle",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 3,
+              "source_columns": 2,
+              "seconds": 0.0004303999994590413
+            },
+            {
+              "title": "Best observed profit by cycle (%)",
+              "source_sheet": "Optimization Progress",
+              "source_rows": 3,
+              "source_columns": 2,
+              "seconds": 0.00036980000004405156
+            }
+          ],
+          "width_policy": "header_and_first_50_dashboard_or_100_legacy_rows",
+          "scatter_policy": "existing_one_comparable_cohort_max_2000_points",
+          "xlsx_build_seconds": 7.641044500000135,
+          "xlsx_save_seconds": 13.778205300000991,
+          "xlsx_file_size_bytes": 16453567,
+          "xlsx_sheets": 27,
+          "xlsx_charts": 8,
+          "xlsx_tables": 14
+        },
+        "scope": "final verification under regression load"
+      },
+      "existing_csv_exact": {
+        "candidate_rankings.csv": true,
+        "cohort_summary.csv": true,
+        "cycle_analysis.csv": true,
+        "direction_analysis.csv": true,
+        "direction_leaders.csv": true,
+        "parameter_importance.csv": true,
+        "parameter_stability.csv": true,
+        "pareto_frontier.csv": true,
+        "rejection_analysis.csv": true,
+        "stable_regions.csv": true,
+        "window_analysis.csv": true
+      },
+      "manifest_count": 8,
+      "chart_xml_count": 8,
+      "zip_integrity": true,
+      "all_results_rows": 12900
+    }
+  },
+  "pipelines": {
+    "ma": {
+      "parity": {
+        "results": true,
+        "promotion": true,
+        "hall_of_fame": true,
+        "best_params": true,
+        "candidate_order": true
+      },
+      "rng_unchanged": true,
+      "before_lines": 158,
+      "after_lines": 98,
+      "before_seconds": 18.010354300000472,
+      "after_seconds": 27.56466619999992,
+      "before_best_events": 7,
+      "after_best_events": 7
+    },
+    "pulse": {
+      "parity": {
+        "results": true,
+        "promotion": true,
+        "hall_of_fame": true,
+        "best_params": true,
+        "candidate_order": true
+      },
+      "rng_unchanged": true,
+      "before_lines": 144,
+      "after_lines": 86,
+      "before_seconds": 10.030760000001465,
+      "after_seconds": 17.908439900000303,
+      "before_best_events": 3,
+      "after_best_events": 3
+    },
+    "generic": {
+      "parity": {
+        "results": true,
+        "promotion": true,
+        "hall_of_fame": true,
+        "best_params": true,
+        "candidate_order": true
+      },
+      "rng_unchanged": true,
+      "before_lines": 152,
+      "after_lines": 85,
+      "before_seconds": 1.4478875000004336,
+      "after_seconds": 8.397525899999891,
+      "before_best_events": 4,
+      "after_best_events": 4
+    },
+    "example": {
+      "parity": {
+        "results": true,
+        "promotion": true,
+        "hall_of_fame": true,
+        "best_params": true,
+        "candidate_order": true
+      },
+      "rng_unchanged": true,
+      "before_lines": 153,
+      "after_lines": 84,
+      "before_seconds": 1.5909886000008555,
+      "after_seconds": 8.95094169999902,
+      "before_best_events": 4,
+      "after_best_events": 4
+    }
+  },
+  "rng_unchanged": true,
+  "schema_version": 1,
+  "decision": "PASS",
+  "economic_behavior_changed": false,
+  "search_behavior_changed": false,
+  "full_regression": {
+    "tests": 841,
+    "seconds": 536.579,
+    "green": true
+  },
+  "tty_integration": "Actual Windows ConPTY: stdout.isatty() True; three real in-place updates and final clearing verified.",
+  "visual_verification": "Imported actual MA XLSX and inspected six rendered chart views; scatter axes and percentage formatting corrected.",
+  "git_diff_check": "PASS; LF/CRLF notices only",
+  "performance_scope": "Reporting-only source replays, no new backtests. Windows Python 3.13.9. Background user processes remain running. Timings are noisy; raw repetitions retained. Final archive verification under regression load excluded from benchmark medians.",
+  "benchmarks": {
+    "ma": {
+      "before": {
+        "repetitions": 2,
+        "seconds": [
+          10.655451700000413,
+          13.611647399999129
+        ],
+        "median_total_seconds": 12.13354954999977,
+        "median_xlsx_seconds": 3.3927239000004192,
+        "bytes": 1455684
+      },
+      "after": {
+        "repetitions": 4,
+        "seconds": [
+          11.871580000000904,
+          12.204613199999585,
+          10.017331900002318,
+          13.949304000001575
+        ],
+        "median_total_seconds": 12.038096600000245,
+        "median_xlsx_seconds": 3.4899624500003483,
+        "bytes": 1466925
+      }
+    },
+    "pulse": {
+      "before": {
+        "repetitions": 2,
+        "seconds": [
+          4.319118100000196,
+          5.355932899999971
+        ],
+        "median_total_seconds": 4.837525500000083,
+        "median_xlsx_seconds": 1.4374861000005694,
+        "bytes": 548361
+      },
+      "after": {
+        "repetitions": 4,
+        "seconds": [
+          5.282776699999886,
+          4.528208899999299,
+          4.227416900001117,
+          4.688385400000698
+        ],
+        "median_total_seconds": 4.6082971499999985,
+        "median_xlsx_seconds": 1.5561727000022074,
+        "bytes": 559487
+      }
+    },
+    "generic": {
+      "before": {
+        "repetitions": 1,
+        "seconds": [
+          0.797198500000377
+        ],
+        "median_total_seconds": 0.797198500000377,
+        "median_xlsx_seconds": 0.5658138999988296,
+        "bytes": 62971
+      },
+      "after": {
+        "repetitions": 3,
+        "seconds": [
+          0.899679300000571,
+          0.7651211999982479,
+          0.6951249000012467
+        ],
+        "median_total_seconds": 0.7651211999982479,
+        "median_xlsx_seconds": 0.5186450000001059,
+        "bytes": 68090
+      }
+    },
+    "archive": {
+      "before": {
+        "repetitions": 2,
+        "seconds": [
+          74.33354920000056,
+          110.3278470999976
+        ],
+        "median_total_seconds": 92.33069814999908,
+        "median_xlsx_seconds": 14.183652949999669,
+        "bytes": 16434881
+      },
+      "after": {
+        "repetitions": 2,
+        "seconds": [
+          100.19104830000106,
+          80.15808939999988
+        ],
+        "median_total_seconds": 90.17456885000047,
+        "median_xlsx_seconds": 19.112493649999124,
+        "bytes": 16453567
+      }
+    }
+  },
+  "controlled_xlsx_comparison": {
+    "scope": "Rich-sheet XLSX component only, identical frozen snapshot, alternating order, three repetitions, no analytics/backtests/legacy sheets",
+    "runs": [
+      {
+        "arm": "before",
+        "build_seconds": 3.090474100001302,
+        "save_seconds": 10.993292899998778,
+        "total_seconds": 14.08376700000008,
+        "bytes": 16113702,
+        "rows": 12900
+      },
+      {
+        "arm": "after",
+        "build_seconds": 4.090460899999016,
+        "save_seconds": 10.711680100001104,
+        "total_seconds": 14.80214100000012,
+        "bytes": 16132904,
+        "rows": 12900
+      },
+      {
+        "arm": "after",
+        "build_seconds": 4.110230300000694,
+        "save_seconds": 10.458608199998707,
+        "total_seconds": 14.568838499999401,
+        "bytes": 16132904,
+        "rows": 12900
+      },
+      {
+        "arm": "before",
+        "build_seconds": 4.160790000001725,
+        "save_seconds": 10.465830900000583,
+        "total_seconds": 14.626620900002308,
+        "bytes": 16113702,
+        "rows": 12900
+      },
+      {
+        "arm": "before",
+        "build_seconds": 4.217876000002434,
+        "save_seconds": 10.849129999998695,
+        "total_seconds": 15.067006000001129,
+        "bytes": 16113703,
+        "rows": 12900
+      },
+      {
+        "arm": "after",
+        "build_seconds": 4.4706459999979415,
+        "save_seconds": 10.707953400000406,
+        "total_seconds": 15.178599399998348,
+        "bytes": 16132904,
+        "rows": 12900
+      }
+    ],
+    "medians": {
+      "before": {
+        "build_seconds": 4.160790000001725,
+        "save_seconds": 10.849129999998695,
+        "total_seconds": 14.626620900002308,
+        "bytes": 16113702
+      },
+      "after": {
+        "build_seconds": 4.110230300000694,
+        "save_seconds": 10.707953400000406,
+        "total_seconds": 14.80214100000012,
+        "bytes": 16132904
+      }
+    }
+  }
+}

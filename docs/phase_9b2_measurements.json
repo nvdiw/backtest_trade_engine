@@ -1,0 +1,2561 @@
+{
+  "available_oos_blocks": 0,
+  "baseline_resolutions": {
+    "checkpoint": {
+      "production_defect": false,
+      "resolution": "Compare complete results through established portable normalization; add plain/gzip complete-checkpoint tests for inf, -inf, nan, None, finite float, nested numpy and literal inf",
+      "root_cause": "Raw runtime result compared with intentionally portable complete-result representation",
+      "symptom": "Numeric infinity compared with portable string inf",
+      "test": "tests.test_runtime_hotpaths.RuntimeHotPathTests.test_native_ma_pulse_checkpoint_resume_and_promotion_exact"
+    },
+    "profile": {
+      "production_defect": false,
+      "resolution": "Compare each profile with its own authoritative JSON; separately assert generic directional inheritance/override and effective materialization",
+      "root_cause": "Stale expectation that independently editable side profiles duplicate mother-profile ranges",
+      "symptom": "KeyError: long_entry_score_threshold",
+      "test": "tests.test_runtime_settings.RuntimeTests.test_focused_grid_loads_user_editable_values"
+    }
+  },
+  "block_feasibility_counts": {
+    "UNUSABLE_FOR_INDEPENDENT_TEST": 84
+  },
+  "blocks": [
+    {
+      "days": 92,
+      "declared_descriptors": [
+        "close_return",
+        "daily_realized_volatility",
+        "median_volume"
+      ],
+      "end": "2027-01-04",
+      "input_start": "2026-10-01 07:00:00",
+      "oos_block_id": "A",
+      "regime": {
+        "reason": "No completed block candles; descriptors cannot be measured",
+        "status": "UNAVAILABLE"
+      },
+      "required_directional_trades": 4,
+      "required_trades": 8,
+      "sample_policy_by_strategy": {
+        "ma": {
+          "directional_per_month": 1.25,
+          "minimum_per_month": 2.5,
+          "minimum_trades": 30,
+          "mode": "duration"
+        },
+        "pulse": {
+          "directional_per_month": 1.25,
+          "minimum_per_month": 2.5,
+          "minimum_trades": 30,
+          "mode": "duration"
+        }
+      },
+      "sample_requirements_by_strategy": {
+        "ma": {
+          "required_directional_trades": 4,
+          "required_trades": 8
+        },
+        "pulse": {
+          "required_directional_trades": 4,
+          "required_trades": 8
+        }
+      },
+      "start": "2026-10-04",
+      "status": "PLANNED_ONLY_NO_DATA",
+      "warmup_candles": 260
+    },
+    {
+      "days": 89,
+      "declared_descriptors": [
+        "close_return",
+        "daily_realized_volatility",
+        "median_volume"
+      ],
+      "end": "2027-05-01",
+      "input_start": "2027-01-29 07:00:00",
+      "oos_block_id": "B",
+      "regime": {
+        "reason": "No completed block candles; descriptors cannot be measured",
+        "status": "UNAVAILABLE"
+      },
+      "required_directional_trades": 4,
+      "required_trades": 8,
+      "sample_policy_by_strategy": {
+        "ma": {
+          "directional_per_month": 1.25,
+          "minimum_per_month": 2.5,
+          "minimum_trades": 30,
+          "mode": "duration"
+        },
+        "pulse": {
+          "directional_per_month": 1.25,
+          "minimum_per_month": 2.5,
+          "minimum_trades": 30,
+          "mode": "duration"
+        }
+      },
+      "sample_requirements_by_strategy": {
+        "ma": {
+          "required_directional_trades": 4,
+          "required_trades": 8
+        },
+        "pulse": {
+          "required_directional_trades": 4,
+          "required_trades": 8
+        }
+      },
+      "start": "2027-02-01",
+      "status": "PLANNED_ONLY_NO_DATA",
+      "warmup_candles": 260
+    }
+  ],
+  "clean_baseline": {
+    "code_sha256": "12a8613b730651b9fa0dc1dd14121f00e62f906ba45564cd1c6eacd0a1c92e16",
+    "execution_code_sha256": "92ccbe766a67e167cd63520d600ddf1bd9013242919204630867b214c641525e",
+    "note": "Part A corrected three test files only. Repository-wide campaign fingerprint includes tests and therefore changes; no fingerprint is weakened or campaign migrated. Part B is frozen to this clean baseline.",
+    "passed": true,
+    "pre_part_a_repository_code_sha256": "11afe5af5ab6ae27fb031fd183061549e73ce92e1947950dfe839e747e529941",
+    "tests": 723
+  },
+  "combination_tuning": false,
+  "correlations": {
+    "ma": {
+      "pooled_unique_configurations": {
+        "center_percentile": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "center_score": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "geometric": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "harmonic": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "product": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "quality": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "region_fragility_score": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "region_median_percentile": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "region_pass_rate": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "region_robustness_score": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "robustness": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        }
+      }
+    },
+    "pulse": {
+      "pooled_unique_configurations": {
+        "center_percentile": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "center_score": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "geometric": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "harmonic": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "product": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "quality": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "region_fragility_score": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "region_median_percentile": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "region_pass_rate": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "region_robustness_score": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        },
+        "robustness": {
+          "paired_n": 0,
+          "reason": "insufficient_pairs",
+          "rho": null,
+          "strength": "DESCRIPTIVE"
+        }
+      }
+    }
+  },
+  "cost": {
+    "evaluations_requested": 0,
+    "evaluations_reused": 0,
+    "new_evaluations": 0,
+    "service_seconds": 0,
+    "service_seconds_per_sufficient_pair": null,
+    "sufficient_pairs_produced": 0,
+    "wall_seconds": 11.253638199996203
+  },
+  "cross_block_consistency": "NOT_MEASURABLE",
+  "data_coverage": {
+    "candles": 303308,
+    "data_sha256": "da0e7823496d089625ba9c159dd6ede659b7795024ba0b73976244970b66fa62",
+    "end": "2026-09-01 00:00:00",
+    "last_open": "2026-08-31 23:45:00",
+    "path": "data_candle\\btc_15m_data_2018_to_2026.csv",
+    "start": "2018-01-01 00:00:00"
+  },
+  "decision": "INSUFFICIENT",
+  "environment": {
+    "block_hash": "75fd461e04eac8f1207f3b7dba6de757722b7b22f19903e977d8c3eabf29d1bd",
+    "cohort_hash": "d3328f36aa798d9cf8145b6e16ba99e2e9d3b17618494c3a2a943b14659fa7de",
+    "data_sha256": "da0e7823496d089625ba9c159dd6ede659b7795024ba0b73976244970b66fa62",
+    "execution_code_sha256": "92ccbe766a67e167cd63520d600ddf1bd9013242919204630867b214c641525e",
+    "policy": "phase9b2-independent-v3-archived-sources",
+    "repository_code_sha256": "12a8613b730651b9fa0dc1dd14121f00e62f906ba45564cd1c6eacd0a1c92e16",
+    "research_code_sha256": "6d8b4d4e9f85eacbf842e8e6d8bfe4b3b1d37f505d86fe47709ade2e47bcf274"
+  },
+  "findings": {
+    "P0": [],
+    "P1": [],
+    "P2": [
+      "No completed future candles beyond selection cutoff; strict OOS inference unavailable",
+      "Frozen cohort/window guards prevent earlier-history substitution and wasted worker evaluations"
+    ],
+    "P3": [
+      "Two stale baseline expectations corrected; portable persistence and directional profile contracts tested"
+    ]
+  },
+  "frozen_cohort_counts": {
+    "ma": 22,
+    "pulse": 20
+  },
+  "frozen_group_counts": {
+    "ma": {
+      "BROAD_REGION": 2,
+      "ISOLATED_PEAK": 14,
+      "MIXED": 6
+    },
+    "pulse": {
+      "BASELINE_NOT_VIABLE": 20
+    }
+  },
+  "group_oos_performance": {
+    "broad": null,
+    "isolated": null,
+    "mixed": null
+  },
+  "isolation": {
+    "live_campaigns_excluded": [
+      "outputs\\ma\\optimize\\2026_09_24_no_monthly",
+      "outputs\\ma\\optimize\\2026_10_03_full_no_monthly",
+      "outputs\\p6b_verified\\ma\\baseline",
+      "outputs\\p6b_verified\\pulse\\baseline",
+      "outputs\\phase8\\example_verified_normal"
+    ],
+    "part_b_repository_hash_unchanged": true,
+    "production_execution_hash_unchanged": true,
+    "source_files_checked": 2462,
+    "source_files_unchanged": true
+  },
+  "phase": "9B.2",
+  "predeclared_combinations": [
+    "quality",
+    "robustness",
+    "product",
+    "geometric_equal_weights",
+    "harmonic_equal_weights"
+  ],
+  "production_behavior_changed": false,
+  "proposed_candidate_block_pairs": 84,
+  "prospective_cohort_hash": "d3328f36aa798d9cf8145b6e16ba99e2e9d3b17618494c3a2a943b14659fa7de",
+  "publisher_sha256": "522f0443c28beb2213bb857ca824d640b5ce651898a6d7d3435b5181b47fa10e",
+  "pulse_economic_viability": {
+    "independent_oos_status": "UNKNOWN_NOT_EVALUATED",
+    "prior_combined_profitable_centers": 0,
+    "prior_valid_centers": 20
+  },
+  "recommendation": "Keep optimizer unchanged. Need actual completed future data for the frozen cohort and at least 20 sufficient pairs across two blocks. No Phase 9C trigger supported.",
+  "resume": {
+    "block_hash": "75fd461e04eac8f1207f3b7dba6de757722b7b22f19903e977d8c3eabf29d1bd",
+    "cohort_hash": "d3328f36aa798d9cf8145b6e16ba99e2e9d3b17618494c3a2a943b14659fa7de",
+    "new_evaluations": 0,
+    "source_unchanged": true,
+    "summary_exact": true
+  },
+  "reverification_integrity": {
+    "bytes_and_mtimes_unchanged": true,
+    "completed_files_checked": 6,
+    "new_evaluations": 0
+  },
+  "selection_cutoffs": [
+    "2026-09-01 00:00:00"
+  ],
+  "source_exclusion_counts": {
+    "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED": 70,
+    "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL": 14,
+    "LIVE_CAMPAIGN_EXCLUDED": 5,
+    "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS": 25,
+    "NO_LATER_COMPLETED_CANDLES": 38,
+    "OTHER_STRATEGY": 5,
+    "SMALL_INTEGRATION_SINGLE_SEED_COHORT": 25
+  },
+  "source_inventory": [
+    {
+      "admitted": false,
+      "cycles": 1089,
+      "ranges": {
+        "discovery": [
+          "2024-03-01",
+          "2026-09-01"
+        ],
+        "final": [
+          "2023-09-01",
+          "2026-09-01"
+        ],
+        "stress": [
+          "2023-06-01",
+          "2023-09-01"
+        ],
+        "validation": [
+          "2023-09-01",
+          "2024-03-01"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01",
+      "source": "outputs\\ma\\optimize\\2026_09_16_no_monthly",
+      "source_code_sha256": null,
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": null,
+      "ranges": {
+        "discovery": [
+          "2024-03-01",
+          "2026-09-01"
+        ],
+        "final": [
+          "2023-09-01",
+          "2026-09-01"
+        ],
+        "stress": [
+          "2023-06-01",
+          "2023-09-01"
+        ],
+        "validation": [
+          "2023-09-01",
+          "2024-03-01"
+        ]
+      },
+      "reasons": [
+        "LIVE_CAMPAIGN_EXCLUDED",
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01",
+      "source": "outputs\\ma\\optimize\\2026_09_24_no_monthly",
+      "source_code_sha256": null,
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 39,
+      "ranges": {
+        "discovery": [
+          "2024-03-01",
+          "2026-09-01"
+        ],
+        "final": [
+          "2023-09-01",
+          "2026-09-01"
+        ],
+        "stress": [
+          "2023-06-01",
+          "2023-09-01"
+        ],
+        "validation": [
+          "2023-09-01",
+          "2024-03-01"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01",
+      "source": "outputs\\ma\\optimize\\2026_09_30_no_monthly",
+      "source_code_sha256": "8b56a3a53272646ed26d6e3301ce50f0f215f6b3cba5be537dde4ecf78691eee",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 18,
+      "ranges": {
+        "discovery": [
+          "2024-03-01",
+          "2026-09-01"
+        ],
+        "final": [
+          "2023-09-01",
+          "2026-09-01"
+        ],
+        "stress": [
+          "2023-06-01",
+          "2023-09-01"
+        ],
+        "validation": [
+          "2023-09-01",
+          "2024-03-01"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01",
+      "source": "outputs\\ma\\optimize\\2026_10_01_no_monthly",
+      "source_code_sha256": "d1757614951e0178462e45c65fe6dbe013019c0265b8ee2d93eeff93555d94f7",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 179,
+      "ranges": {
+        "discovery": [
+          "2024-03-01",
+          "2026-09-01"
+        ],
+        "final": [
+          "2023-09-01",
+          "2026-09-01"
+        ],
+        "stress": [
+          "2023-06-01",
+          "2023-09-01"
+        ],
+        "validation": [
+          "2023-09-01",
+          "2024-03-01"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01",
+      "source": "outputs\\ma\\optimize\\2026_10_01_no_monthly_v2",
+      "source_code_sha256": "48e2652744cbde1575dbe8a4eeb97d910e22e7310fb5a1af178406c42de85bba",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": null,
+      "ranges": {
+        "discovery": [
+          "2024-03-01",
+          "2026-09-01"
+        ],
+        "final": [
+          "2023-09-01",
+          "2026-09-01"
+        ],
+        "stress": [
+          "2023-06-01",
+          "2023-09-01"
+        ],
+        "validation": [
+          "2023-09-01",
+          "2024-03-01"
+        ]
+      },
+      "reasons": [
+        "LIVE_CAMPAIGN_EXCLUDED",
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01",
+      "source": "outputs\\ma\\optimize\\2026_10_03_full_no_monthly",
+      "source_code_sha256": "11afe5af5ab6ae27fb031fd183061549e73ce92e1947950dfe839e747e529941",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\ma\\adaptive",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\ma\\baseline",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\ma\\cap80",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\ma\\omit_rung2",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\ma\\replace_rung2",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\pulse\\adaptive",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\pulse\\baseline",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\pulse\\cap80",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\pulse\\omit_rung2",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b\\pulse\\replace_rung2",
+      "source_code_sha256": "dfd548d70f7e2cdbb3c83d92f63a26d647c31a5da9d657a122e66279b6508ff0",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_complete\\ma\\adaptive",
+      "source_code_sha256": "e82a840cc1db198881ce16cfe15060c9435b78c9521529c41f0f91b0aa132a03",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_complete\\ma\\baseline",
+      "source_code_sha256": "0dad93deb246663521795e37ed15d60cdd99e1a87f6ce56cbde2e20edbd01e36",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_complete\\ma\\cap80",
+      "source_code_sha256": "7ba8dbfd077b23ab5d71665d9603d054ca3473aa256f15f9306a4d30e91f47ea",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_complete\\ma\\omit_rung2",
+      "source_code_sha256": "e82a840cc1db198881ce16cfe15060c9435b78c9521529c41f0f91b0aa132a03",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_complete\\ma\\replace_rung2",
+      "source_code_sha256": "e82a840cc1db198881ce16cfe15060c9435b78c9521529c41f0f91b0aa132a03",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_complete\\pulse\\adaptive",
+      "source_code_sha256": "ec3781b46cede56a3ed07ada011418f1eebf4fb96e477e0f19a11e67d8bb67cd",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_complete\\pulse\\baseline",
+      "source_code_sha256": "0dad93deb246663521795e37ed15d60cdd99e1a87f6ce56cbde2e20edbd01e36",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_complete\\pulse\\cap80",
+      "source_code_sha256": "e82a840cc1db198881ce16cfe15060c9435b78c9521529c41f0f91b0aa132a03",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 2,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_deep_resume\\ma_baseline_2\\baseline",
+      "source_code_sha256": "e82a840cc1db198881ce16cfe15060c9435b78c9521529c41f0f91b0aa132a03",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_deep_resume\\ma_cap80_1\\cap80",
+      "source_code_sha256": "e82a840cc1db198881ce16cfe15060c9435b78c9521529c41f0f91b0aa132a03",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_deep_resume\\pulse_cap80_1\\cap80",
+      "source_code_sha256": "e82a840cc1db198881ce16cfe15060c9435b78c9521529c41f0f91b0aa132a03",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_final\\ma\\adaptive",
+      "source_code_sha256": "6ee3cbdce0516f6b0a0d48645490bd10864189e478dcc98c6944b04f46be06a5",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_final\\ma\\baseline",
+      "source_code_sha256": "6ee3cbdce0516f6b0a0d48645490bd10864189e478dcc98c6944b04f46be06a5",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_final\\ma\\cap80",
+      "source_code_sha256": "6ee3cbdce0516f6b0a0d48645490bd10864189e478dcc98c6944b04f46be06a5",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_final\\ma\\omit_rung2",
+      "source_code_sha256": "6ee3cbdce0516f6b0a0d48645490bd10864189e478dcc98c6944b04f46be06a5",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_final\\ma\\replace_rung2",
+      "source_code_sha256": "6ee3cbdce0516f6b0a0d48645490bd10864189e478dcc98c6944b04f46be06a5",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 3,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_final\\pulse\\baseline",
+      "source_code_sha256": "6ee3cbdce0516f6b0a0d48645490bd10864189e478dcc98c6944b04f46be06a5",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_final\\pulse\\cap80",
+      "source_code_sha256": "6ee3cbdce0516f6b0a0d48645490bd10864189e478dcc98c6944b04f46be06a5",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_resume\\ma\\baseline",
+      "source_code_sha256": "e82a840cc1db198881ce16cfe15060c9435b78c9521529c41f0f91b0aa132a03",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_resume\\pulse\\baseline",
+      "source_code_sha256": "e82a840cc1db198881ce16cfe15060c9435b78c9521529c41f0f91b0aa132a03",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": null,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "LIVE_CAMPAIGN_EXCLUDED",
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_verified\\ma\\baseline",
+      "source_code_sha256": "9c779af275f314caf62e850b0de7977a1362b9a0283aed646b1c3aa77c691c0f",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": null,
+      "ranges": {
+        "discovery": [
+          "2025-12-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "final": [
+          "2025-09-01 00:00:00",
+          "2026-09-01 00:00:00"
+        ],
+        "stress": [
+          "2025-06-01 00:00:00",
+          "2025-09-01 00:00:00"
+        ],
+        "validation": [
+          "2025-09-01 00:00:00",
+          "2025-12-01 00:00:00"
+        ]
+      },
+      "reasons": [
+        "LIVE_CAMPAIGN_EXCLUDED",
+        "NO_LATER_COMPLETED_CANDLES",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": "2026-09-01 00:00:00",
+      "source": "outputs\\p6b_verified\\pulse\\baseline",
+      "source_code_sha256": "9c779af275f314caf62e850b0de7977a1362b9a0283aed646b1c3aa77c691c0f",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "12",
+          "20"
+        ],
+        "final": [
+          "7",
+          "20"
+        ],
+        "stress": [
+          "0",
+          "7"
+        ],
+        "validation": [
+          "7",
+          "12"
+        ]
+      },
+      "reasons": [
+        "OTHER_STRATEGY",
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\phase8\\example_normal",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "example_strategy:run"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "12",
+          "20"
+        ],
+        "final": [
+          "7",
+          "20"
+        ],
+        "stress": [
+          "0",
+          "7"
+        ],
+        "validation": [
+          "7",
+          "12"
+        ]
+      },
+      "reasons": [
+        "OTHER_STRATEGY",
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\phase8\\example_resumed",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "example_strategy:run"
+    },
+    {
+      "admitted": false,
+      "cycles": null,
+      "ranges": {
+        "discovery": [
+          "12",
+          "20"
+        ],
+        "final": [
+          "7",
+          "20"
+        ],
+        "stress": [
+          "0",
+          "7"
+        ],
+        "validation": [
+          "7",
+          "12"
+        ]
+      },
+      "reasons": [
+        "LIVE_CAMPAIGN_EXCLUDED",
+        "OTHER_STRATEGY",
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\phase8\\example_verified_normal",
+      "source_code_sha256": "f96c30fa5e46b2b1ecd68966fccb6533ad81e278bbedb55fec211f8dfe938c42",
+      "strategy": "example_strategy:run"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "12",
+          "20"
+        ],
+        "final": [
+          "7",
+          "20"
+        ],
+        "stress": [
+          "0",
+          "7"
+        ],
+        "validation": [
+          "7",
+          "12"
+        ]
+      },
+      "reasons": [
+        "OTHER_STRATEGY",
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\phase8\\example_verified_plain_normal",
+      "source_code_sha256": "f96c30fa5e46b2b1ecd68966fccb6533ad81e278bbedb55fec211f8dfe938c42",
+      "strategy": "example_strategy:run"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "12",
+          "20"
+        ],
+        "final": [
+          "7",
+          "20"
+        ],
+        "stress": [
+          "0",
+          "7"
+        ],
+        "validation": [
+          "7",
+          "12"
+        ]
+      },
+      "reasons": [
+        "OTHER_STRATEGY",
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\phase8\\example_verified_plain_resumed",
+      "source_code_sha256": "f96c30fa5e46b2b1ecd68966fccb6533ad81e278bbedb55fec211f8dfe938c42",
+      "strategy": "example_strategy:run"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\ma_advanced_evolved",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\ma_advanced_normal",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\ma_advanced_resumed",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\ma_evolved",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\ma_normal",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\ma_resumed",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\ma_verified_evolved",
+      "source_code_sha256": "f96c30fa5e46b2b1ecd68966fccb6533ad81e278bbedb55fec211f8dfe938c42",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\ma_verified_normal",
+      "source_code_sha256": "f96c30fa5e46b2b1ecd68966fccb6533ad81e278bbedb55fec211f8dfe938c42",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\ma_verified_resumed",
+      "source_code_sha256": "f96c30fa5e46b2b1ecd68966fccb6533ad81e278bbedb55fec211f8dfe938c42",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\pulse_advanced_evolved",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\pulse_advanced_normal",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\pulse_advanced_resumed",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\pulse_evolved",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\pulse_normal",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\pulse_resumed",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\pulse_verified_evolved",
+      "source_code_sha256": "f96c30fa5e46b2b1ecd68966fccb6533ad81e278bbedb55fec211f8dfe938c42",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\pulse_verified_normal",
+      "source_code_sha256": "f96c30fa5e46b2b1ecd68966fccb6533ad81e278bbedb55fec211f8dfe938c42",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 1,
+      "ranges": {
+        "discovery": [
+          "2026-03-15",
+          "2026-04-15"
+        ],
+        "final": [
+          "2026-02-15",
+          "2026-04-15"
+        ],
+        "stress": [
+          "2026-01-15",
+          "2026-02-15"
+        ],
+        "validation": [
+          "2026-02-15",
+          "2026-03-15"
+        ]
+      },
+      "reasons": [
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": "2026-04-15",
+      "source": "outputs\\phase8\\pulse_verified_resumed",
+      "source_code_sha256": "f96c30fa5e46b2b1ecd68966fccb6533ad81e278bbedb55fec211f8dfe938c42",
+      "strategy": "pulse_strategy:pulse_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 4,
+      "ranges": {
+        "discovery": [
+          "90",
+          "120"
+        ],
+        "final": [
+          "60",
+          "120"
+        ],
+        "stress": [
+          "0",
+          "60"
+        ],
+        "validation": [
+          "60",
+          "90"
+        ]
+      },
+      "reasons": [
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\phase8\\storage_normal",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 4,
+      "ranges": {
+        "discovery": [
+          "90",
+          "120"
+        ],
+        "final": [
+          "60",
+          "120"
+        ],
+        "stress": [
+          "0",
+          "60"
+        ],
+        "validation": [
+          "60",
+          "90"
+        ]
+      },
+      "reasons": [
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED",
+        "SMALL_INTEGRATION_SINGLE_SEED_COHORT",
+        "NO_COMPATIBLE_PRE_OOS_LOCAL_REGION_LABELS"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\phase8\\storage_resumed",
+      "source_code_sha256": "d4cfa5ccf5a165669e196aad753a3e69195fd80f888e2854cf0d8ce75b3a5d2b",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 8,
+      "ranges": {
+        "discovery": [
+          "90",
+          "120"
+        ],
+        "final": [
+          "60",
+          "120"
+        ],
+        "stress": [
+          "0",
+          "60"
+        ],
+        "validation": [
+          "60",
+          "90"
+        ]
+      },
+      "reasons": [
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\storage_audit_baseline\\advanced_after",
+      "source_code_sha256": "2e18d8e515adf3695b137f94042b70e62ca1a2318c4753e4202dd1b06981012f",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 8,
+      "ranges": {
+        "discovery": [
+          "90",
+          "120"
+        ],
+        "final": [
+          "60",
+          "120"
+        ],
+        "stress": [
+          "0",
+          "60"
+        ],
+        "validation": [
+          "60",
+          "90"
+        ]
+      },
+      "reasons": [
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\storage_audit_baseline\\advanced_before",
+      "source_code_sha256": "15773fd03fbb46022a873b3ee71050867ffc947e093162c826b3904fcf7727c1",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 8,
+      "ranges": {
+        "discovery": [
+          "90",
+          "120"
+        ],
+        "final": [
+          "60",
+          "120"
+        ],
+        "stress": [
+          "0",
+          "60"
+        ],
+        "validation": [
+          "60",
+          "90"
+        ]
+      },
+      "reasons": [
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\storage_audit_baseline\\after",
+      "source_code_sha256": "448f3d81c3f0053a28b6b7bd9daf6ed3efc983bb6310aef2b080ead6cac18ecd",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 8,
+      "ranges": {
+        "discovery": [
+          "90",
+          "120"
+        ],
+        "final": [
+          "60",
+          "120"
+        ],
+        "stress": [
+          "0",
+          "60"
+        ],
+        "validation": [
+          "60",
+          "90"
+        ]
+      },
+      "reasons": [
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\storage_audit_baseline\\before",
+      "source_code_sha256": "29953686f1be0ecc66b0971d6dace128a7c6bc6d1feba8d486e621aa8b818cc7",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 8,
+      "ranges": {
+        "discovery": [
+          "90",
+          "120"
+        ],
+        "final": [
+          "60",
+          "120"
+        ],
+        "stress": [
+          "0",
+          "60"
+        ],
+        "validation": [
+          "60",
+          "90"
+        ]
+      },
+      "reasons": [
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\storage_audit_baseline\\measured_after",
+      "source_code_sha256": "d1757614951e0178462e45c65fe6dbe013019c0265b8ee2d93eeff93555d94f7",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 8,
+      "ranges": {
+        "discovery": [
+          "90",
+          "120"
+        ],
+        "final": [
+          "60",
+          "120"
+        ],
+        "stress": [
+          "0",
+          "60"
+        ],
+        "validation": [
+          "60",
+          "90"
+        ]
+      },
+      "reasons": [
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\storage_audit_baseline\\measured_before",
+      "source_code_sha256": "15773fd03fbb46022a873b3ee71050867ffc947e093162c826b3904fcf7727c1",
+      "strategy": "ma_strategy:ma_strategy"
+    },
+    {
+      "admitted": false,
+      "cycles": 8,
+      "ranges": {
+        "discovery": [
+          "90",
+          "120"
+        ],
+        "final": [
+          "60",
+          "120"
+        ],
+        "stress": [
+          "0",
+          "60"
+        ],
+        "validation": [
+          "60",
+          "90"
+        ]
+      },
+      "reasons": [
+        "INDEX_BASED_FIXTURE_OR_UNVERIFIED_DATE_PROTOCOL",
+        "FULL_EXECUTION_CONFIG_COMPATIBILITY_NOT_VERIFIED"
+      ],
+      "selection_cutoff": null,
+      "source": "outputs\\storage_audit_baseline\\resumed",
+      "source_code_sha256": "448f3d81c3f0053a28b6b7bd9daf6ed3efc983bb6310aef2b080ead6cac18ecd",
+      "strategy": "ma_strategy:ma_strategy"
+    }
+  ],
+  "stop_reason": "No completed candles after the credible region-selection cutoff. Earlier April snapshots lack compatible local-region labels and verified full execution/config provenance. No earlier-history proxy substituted.",
+  "strength": "DESCRIPTIVE",
+  "sufficient_pairs": {
+    "ma": 0,
+    "pulse": 0
+  },
+  "unique_candidate_block_pairs": 0,
+  "unique_configurations": 42,
+  "validation": {
+    "clean_baseline": {
+      "log": "outputs\\phase9b2_clean_baseline.log",
+      "passed": true,
+      "seconds": 285.579,
+      "tests": 723
+    },
+    "focused": {
+      "log": "outputs\\phase9b2_focused_guarded.log",
+      "passed": true,
+      "seconds": 55.367,
+      "tests": 199
+    },
+    "full_suite": {
+      "log": "outputs\\phase9b2_full_suite.log",
+      "passed": true,
+      "seconds": 298.933,
+      "tests": 735
+    },
+    "new_tests": {
+      "log": "outputs\\phase9b2_new_tests.log",
+      "passed": true,
+      "seconds": 0.036,
+      "tests": 12
+    },
+    "new_tests_repeat": {
+      "log": "outputs\\phase9b2_new_tests_repeat.log",
+      "passed": true,
+      "seconds": 0.032,
+      "tests": 12
+    }
+  },
+  "validation_runner_note": "Initial temporary focused runner lacked the Windows multiprocessing entry-point guard; guarded repeat passed 199/199. Initial runner logs retained; no production fix or baseline suppression."
+}

@@ -81,7 +81,10 @@ class RuntimeHotPathTests(unittest.TestCase):
                     self.assertEqual(evaluations.call_count,1)
                     self.assertFalse(interrupted)
                     fields=('candidate_id','params','result','objective_score','sample_quality','candidate_evidence')
-                    semantic=lambda rows:[{k:r.get(k) for k in fields} for r in rows]
+                    from strategy_output import portable
+                    # Compare the established portable result contract, including
+                    # nonfinite tokens and numpy/tuple normalization.
+                    semantic=lambda rows:portable([{k:r.get(k) for k in fields} for r in rows])
                     self.assertEqual(semantic(baseline),semantic(resumed))
                     self.assertTrue(all(r.get('result') is not None and not r.get('error') for r in resumed))
                     self.assertEqual(optimize._promote_candidates(baseline,2),

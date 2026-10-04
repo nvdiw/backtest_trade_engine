@@ -209,6 +209,15 @@ def build_parser():
                         help="resume with saved settings; optionally give a campaign path or unique folder name")
     output.add_argument("--log-every", type=int, default=10, metavar="N",
                         help="show latest test and progress every N completed tests and at stage end; 1 shows every test, 0 disables test/progress lines")
+    output.add_argument('--profile-optimize', nargs='?', const='optimizer_performance.json',
+                        default=None, metavar='JSON',
+                        help='opt-in aggregated parent runtime/stage metrics; separate diagnostic JSON')
+    output.add_argument('--debug-optimize', action='store_true',
+                        help='opt-in parent CPU profile and aggregated runtime diagnostics (adds profiling overhead)')
+    output.add_argument('--verbose-optimize', action='store_true',
+                        help='bounded representative candidate details in addition to normal progress')
+    output.add_argument('--runtime-events', metavar='JSONL', default=None,
+                        help='optional parent-only progress/best event log; never used for search')
     output.add_argument("--top-n", type=int, default=20, metavar="N",
                         help="ranked candidates saved to top_results.json")
     output.add_argument(

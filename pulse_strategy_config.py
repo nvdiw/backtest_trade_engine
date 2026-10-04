@@ -448,6 +448,7 @@ SHARED_PARAM_GRID = _SHARED_PARAMETER_DOMAINS
 
 
 OPTIMIZER_CAPABILITIES = {
+    'activity_defaults': {'1m': 10.0, '*': 0.0},
     'directional_sample_gate': True,
     'continuation_sample_gate': True,
     'directional_selection_migration': True,

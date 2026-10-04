@@ -2,6 +2,22 @@ import pandas as pd
 import numpy as np
 from math import isnan
 
+
+def _round_2(value):
+    # float64.__round__ dispatches through np.round. Keep its exact elementwise
+    # scale/rint/divide arithmetic, scalar type and signed zero without dispatch.
+    # Python floats (and other NumPy dtypes) retain their own rounding contract.
+    if type(value) is np.float64:
+        return np.rint(value * 100.) / 100.
+    return round(value, 2)
+
+
+def _round_6(value):
+    if type(value) is np.float64:
+        return np.rint(value * 1000000.) / 1000000.
+    return round(value, 6)
+
+
 class Indicator:
     def __init__(self, close_prices, period=None):
         self.close_prices = close_prices
@@ -29,7 +45,7 @@ class Indicator:
                 ema = None
             else:
                 ema = (price * k) + (ema_prev * (1 - k))
-                ema = round(ema, 2)
+                ema = _round_2(ema)
 
             ema_lst.append(ema)
 
@@ -39,7 +55,7 @@ class Indicator:
             # مقدار اولیه EMA بعد از پر شدن دوره
             if ema_prev is None and len(ema_lst) == period:
                 sma = sum(self.close_prices[:period]) / period
-                ema_prev = round(sma, 2)
+                ema_prev = _round_2(sma)
                 ema_lst[-1] = ema_prev
 
         return ema_lst
@@ -117,7 +133,7 @@ class Indicator:
         # First ATR value is the simple average of the first `period` TRs
         first_atr = sum(seed_trs) / period
         first_atr_index = seed_end - 1
-        atr_list[first_atr_index] = round(first_atr, 6)
+        atr_list[first_atr_index] = _round_6(first_atr)
 
         # Wilder smoothing for subsequent ATR values
         prev_atr = first_atr
@@ -128,7 +144,7 @@ class Indicator:
                 continue
 
             atr = (prev_atr * (period - 1) + tr) / period
-            atr = round(atr, 6)
+            atr = _round_6(atr)
             atr_list[i] = atr
             prev_atr = atr
 
@@ -222,7 +238,7 @@ class Indicator:
         for i in range(period):
             rsi_lst.append(None)
         
-        rsi_lst.append(round(current_rsi, 2))
+        rsi_lst.append(_round_2(current_rsi))
         
         # Calculate RSI for remaining values using Wilder's smoothing method
         for i in range(period, len(changes)):
@@ -241,6 +257,6 @@ class Indicator:
                 rs = avg_gain / avg_loss
                 rsi = 100 - (100 / (1 + rs))
             
-            rsi_lst.append(round(rsi, 2))
+            rsi_lst.append(_round_2(rsi))
         
         return rsi_lst

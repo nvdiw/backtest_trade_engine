@@ -2995,7 +2995,17 @@ def _run_auto_stage_observations(
     from optimizer_progress import StageProgress, log_date, log_time, log_backtest_bound
     display_start = log_backtest_bound(_format_range_bound(range_start))
     display_end = log_backtest_bound(_format_range_bound(range_end))
-    print(
+    if not (getattr(args, 'verbose_optimize', False) or getattr(args, 'debug_optimize', False)):
+        if stage.startswith('walk_forward_fold_'):
+            fold = int(stage.rsplit('_',1)[-1])
+            if fold == 1:
+                print(f'\nCycle {cycle} | WALK-FORWARD')
+            label = f'Fold {fold}/{getattr(args,"auto_walk_forward_folds", "?")}'
+        else:
+            label = f'Cycle {cycle} | {stage.upper()}'
+        print(f'\n{label} | {display_start} -> {display_end} (exclusive) | {total:,} candidates | {args.workers} workers configured', flush=True)
+    else:
+        print(
         f"\n{'=' * 72}\n"
         f"CYCLE {cycle} | {stage.upper()} | Run: {log_date(_timestamp_now())} {log_time(_timestamp_now())} UTC\n"
         f"Start: {display_start} | End: {display_end} (exclusive)\n"
@@ -3009,7 +3019,11 @@ def _run_auto_stage_observations(
             cycle_dir, stage, existing, base_tune, len(existing), total, state
         )
         _clear_auto_stage_checkpoint(cycle_dir, stage)
-        print(f"{stage.upper()} | COMPLETE (restored from checkpoint) | Run end: {log_time(_timestamp_now())} UTC", flush=True)
+        restored_best = _auto_stage_best(existing)
+        restored_score = _record_comparable_score(restored_best) if restored_best else None
+        restored_text = f' | Best {restored_best.get("candidate_id")} | score {restored_score if restored_score is not None else "NA"}' if restored_best else ''
+        print(f"{stage.upper()} | COMPLETE (restored from checkpoint) | 0 new evaluations | "
+              f"{len(existing):,} compatible results reused | Run end: {log_time(_timestamp_now())} UTC"+restored_text, flush=True)
         return existing, False
 
     from strategy_output import upgrade_csv
@@ -3037,6 +3051,18 @@ def _run_auto_stage_observations(
     for record in existing:
         progress.observe(record)
     current_best = _auto_stage_best(records.values())
+    from live_progress import StageConsole
+    stage_console = StageConsole(args, stage, total, len(existing), workers)
+    stage_console.best_record = current_best
+    stage_console.best_score = _record_comparable_score(current_best) if current_best else None
+    stage_console.live.record_event(dict(type='STAGE_METADATA', cycle=cycle,stage=stage,
+        range_start=display_start,range_end_exclusive=display_end,completed=len(existing),total=total,
+        workers_configured=args.workers),f'Cycle {cycle} | {stage} | {display_start} -> {display_end} (exclusive)')
+    if stage_console.live.mode == 'debug':
+        stage_console.live.emit('WORKER_INITIALIZATION',
+            f'DEBUG [{stage}] initializing {workers} configured workers | pending={len(pending):,} | '
+            f'chunksize={chunksize} | restored={len(existing):,}', stage=stage,
+            workers_configured=workers, pending=len(pending), chunksize=chunksize)
     use_indicator_warmup = bool(
         state["config"].get("indicator_warmup", False)
     )
@@ -3101,6 +3127,9 @@ def _run_auto_stage_observations(
                 for candidate_id, params in tasks
             )
 
+        stage_console.live.label = stage + ' waiting for completed evaluations'
+        status_watch = stage_console.live.watch()
+        status_watch.__enter__()
         try:
             for candidate_id, params, result, duration, error, evaluation_started_at, evaluation_finished_at in evaluated:
                 objective_score = None
@@ -3167,15 +3196,7 @@ def _run_auto_stage_observations(
                         cycle_dir, stage, records.values(), base_tune,
                         len(records), total, state,
                     )
-                if args.log_every and (
-                    len(records) % args.log_every == 0 or len(records) == total
-                ):
-                    elapsed = time.perf_counter() - started
-                    processed = len(records) - len(existing)
-                    speed = processed / elapsed if elapsed > 0 else 0.0
-                    remaining = len(pending) - processed
-                    eta = remaining / speed if speed > 0 else 0.0
-                    print(progress.render(len(records), total, speed, elapsed, eta), flush=True)
+                stage_console.completed(new_record, len(records), progress, is_new_best, new_score)
                 if len(records) % max(1, min(25, args.log_every or 25)) == 0:
                     _write_auto_stage_checkpoint(
                         cycle_dir, stage, records.values(), base_tune,
@@ -3204,6 +3225,7 @@ def _run_auto_stage_observations(
                 "stage tests. Checkpoint saved; use --auto --resume."
             )
         finally:
+            status_watch.__exit__(None, None, None)
             if pool is not None:
                 if not pool_terminated:
                     pool.close()
@@ -3220,6 +3242,7 @@ def _run_auto_stage_observations(
     if not interrupted:
         _clear_auto_stage_checkpoint(cycle_dir, stage)
     _record_stage_compute(state, cycle, stage, ordered, time.perf_counter()-started)
+    stage_console.finish(len(ordered), interrupted)
     _write_json(state_path, state)
     print(f"{stage.upper()} | {'INTERRUPTED' if interrupted else 'COMPLETE'} | Run end: {log_time(_timestamp_now())} UTC | "
           f"elapsed={time.perf_counter() - started:.2f}s | "
@@ -5213,7 +5236,7 @@ def run_auto_optimization(args, grid=None):
                 _flatten_hall_record(record, keys, rank)
                 for rank, record in enumerate(
                     sorted(hall, key=_auto_candidate_rank_key, reverse=True)[:3], 1)
-            ], output_dir)
+            ], output_dir, detailed=bool(args.verbose_optimize or args.debug_optimize), cycle=cycle)
             snapshot_every = max(1, int(getattr(args, "snapshot_cycles", 50)))
             if completed_cycles % snapshot_every == 0:
                 snapshot_dir = _write_auto_cycle_snapshot(
@@ -5238,11 +5261,9 @@ def run_auto_optimization(args, grid=None):
                 f"Cycle {cycle} complete | Hall of Fame: {len(hall)} | best: {best_text}"
             )
             print(
-                "Most influential parameters: "
-                + ", ".join(
-                    f"{key}={hall[0].get('effective_params', {}).get(key)!r} "
-                    f"(influence {item['weight']:.1%})" if hall
-                    else f"{key} ({item['weight']:.1%})"
+                "TOP PARAMETER INFLUENCE\n"
+                + "\n".join(
+                    f"{key:<42} {item['weight']:.1%}"
                     for key, item in important)
             )
             directed = sorted(
@@ -5255,8 +5276,8 @@ def run_auto_optimization(args, grid=None):
             )[:5]
             if directed:
                 print(
-                    "Mutation guidance: "
-                    + ", ".join(
+                    "MUTATION GUIDANCE\n"
+                    + "\n".join(
                         f"{key} {'up' if item['direction'] > 0 else 'down'} "
                         f"x{item['step_multiplier']} ({item['confidence']:.0%})"
                         for key, item in directed
@@ -7677,6 +7698,15 @@ def run_optimization(args, grid=None):
     print(f"Profile: {profile} ({len(keys)} parameters) | base: {base_description}")
     print(f"Range: {start} -> {end}")
 
+    # Grid/smart use the same parent-only reporting observer as Auto. The
+    # objective and strict best comparison below remain authoritative.
+    from live_progress import StageConsole
+    from optimizer_progress import StageProgress
+    console = StageConsole(args, args.mode, requested_tests, completed, workers)
+    display_evidence = StageProgress(min_trades, max_drawdown, base_tune, start, end)
+    if best is not None:
+        console.best_score = objective(best['result'])
+
     append_results = resume and results_path.is_file() and completed > 0
     if append_results:
         from strategy_output import upgrade_csv
@@ -7728,7 +7758,10 @@ def run_optimization(args, grid=None):
                     writer.writerow(_result_row(
                         keys, index, {**base_tune, **params}, None, duration, error=error))
                     csv_file.flush()
-                    print(f"[{completed}/{requested_tests}] test {index} failed: {error}")
+                    observation = dict(candidate_id=f'test-{index}', params=params, result=None,
+                                       error=error, objective_score=None)
+                    display_evidence.observe(observation)
+                    console.completed(observation, completed, display_evidence, False, None)
                     continue
                 effective_params = _freeze_strategy_tune(
                     strategy_adapter, {**base_tune, **params}
@@ -7750,18 +7783,15 @@ def run_optimization(args, grid=None):
                     getattr(args, "top_n", 20), args.elite_size,
                     getattr(args, "validation_top", 20),
                 ):]
-                if math.isfinite(objective(result)) and (
+                improved = math.isfinite(result_objective) and (
                     best is None or objective(result) > objective(best["result"])
-                ):
+                )
+                if improved:
                     best = record
-                if args.log_every and (completed % args.log_every == 0 or completed == requested_tests):
-                    best_score = _score(best["result"]) if best else -math.inf
-                    current_score = _score(result)
-                    elapsed = time.perf_counter() - started
-                    print(
-                        f"[{completed:,}/{requested_tests:,}] best_score={best_score:.4f} "
-                        f"score={current_score:.4f} elapsed={elapsed:.1f}s"
-                    )
+                observation = dict(record, candidate_id=f'test-{index}',
+                    objective_score=result_objective if math.isfinite(result_objective) else None)
+                display_evidence.observe(observation)
+                console.completed(observation, completed, display_evidence, improved, result_objective)
             csv_file.flush()
             _write_best_files(
                 output_dir, best, args.mode, requested_tests, completed,
@@ -7880,7 +7910,9 @@ def run_optimization(args, grid=None):
         {"rank": rank, **record}
         for rank, record in enumerate(ranked[:top_n], start=1)
     ])
-    print(f"Finished {completed:,} tests ({failed} failed) in {elapsed:.1f}s")
+    console.finish(completed, interrupted=interrupted)
+    console.live.emit('RUN_COMPLETED', f'Finished {completed:,} tests ({failed} failed) in {elapsed:.1f}s',
+                      completed=completed, errors=failed, stage=args.mode)
     print(f"Results: {results_path}")
     if workbook_path is not None:
         print(f"Excel report: {workbook_path}")
@@ -8416,7 +8448,8 @@ def _main(argv=None):
         return
     claim_output(args.output_dir, identifier, workflow)
     resolved_cli_config = {
-        key: value for key, value in vars(args).items() if not key.startswith("_")
+        key: value for key, value in vars(args).items()
+        if not key.startswith("_") and key not in ('profile_optimize', 'debug_optimize', 'verbose_optimize', 'runtime_events')
     }
     if resolved_cli_config.get('max_drawdown_termination_limit') is None:
         resolved_cli_config.pop('max_drawdown_termination_limit',None)
@@ -8427,6 +8460,15 @@ def _main(argv=None):
     resolved_cli_config["resolved_parameter_profiles"] = args._parameter_profiles
     resolved_cli_config['profile_metadata'] = getattr(args, '_profile_metadata', {})
     campaign_config_path = Path(args.output_dir) / 'campaign_config.json'
+    if getattr(args, 'runtime_events', None) is None:
+        args.runtime_events = Path(args.output_dir) / 'runtime_events.jsonl'
+    from live_progress import LiveProgress
+    LiveProgress(events_path=getattr(args, 'runtime_events', None)).emit('RUN_STARTED',
+          f'\nMAGNAL OPTIMIZER | {args.strategy} | profile={args.profile} | '
+          f'{"RESUME" if args.resume else "AUTO" if args.auto else "OPTIMIZE"}\n'
+          f'Workers configured: {args.workers} | Seed: {args.seed}\n'
+          f'Output: {args.output_dir}', strategy=args._strategy_adapter.identifier,
+          profile=args.profile, workers_configured=args.workers, resume=bool(args.resume))
     if not campaign_config_path.exists():
         if not args.auto and not args.research and not args.sealed_holdout:
             baseline, _ = _load_base_tune(args)
@@ -8451,7 +8493,7 @@ def _main(argv=None):
                 resolved_cli_config = {
                     key: value
                     for key, value in vars(args).items()
-                    if not key.startswith("_")
+                    if not key.startswith("_") and key not in ('profile_optimize', 'debug_optimize')
                 }
                 resolved_cli_config["resolved_strategy"] = (
                     args._strategy_adapter.identifier
@@ -8471,6 +8513,13 @@ def _main(argv=None):
 
     if args.auto:
         return _export_completed_auto_analytics(args)
+    # Preserve legacy grid/smart artifacts; add the same modern report from
+    # persisted output only, without rerunning or re-ranking candidates.
+    from optimization_analytics import build_report
+    from live_progress import LiveProgress
+    report = build_report(args.output_dir, excel=bool(args.excel_top),
+                          progress=LiveProgress(events_path=getattr(args,'runtime_events',None)))
+    print(f'Analytics: {report}',flush=True)
 
 
 def _export_completed_auto_analytics(args):
@@ -8489,11 +8538,19 @@ def _export_completed_auto_analytics(args):
                   if 'snapshots' not in path.parts])
     for campaign in campaigns:
         try:
-            report = build_report(campaign, excel=bool(args.excel_top))
+            from live_progress import LiveProgress
+            report = build_report(campaign, excel=bool(args.excel_top),
+                                  progress=LiveProgress(events_path=getattr(args, 'runtime_events', None)))
             print(f"Research analytics: {report}")
         except (OSError, ValueError, ImportError) as error:
             print(f"Analytics export incomplete for {campaign}: {error}. "
                   "Optimizer checkpoints remain available; rebuild with optimization_analytics.py.")
+    hall = _load_json(root / 'hall_of_fame.json', []) or []
+    from live_progress import LiveProgress
+    LiveProgress(events_path=getattr(args, 'runtime_events', None)).emit('RUN_COMPLETED',
+          f'\nOPTIMIZATION COMMAND COMPLETE | cumulative evaluations={state.get("total_evaluations", "NA")} | '
+          f'completed cycles={state.get("cycles_completed", "NA")} | HOF={len(hall)}\nOutput: {root}',
+          completed_cycles=state.get('cycles_completed'), hof_count=len(hall))
 
 
 def main(argv=None):
@@ -8501,7 +8558,8 @@ def main(argv=None):
     from evaluation_termination import set_policy, reset_policy
     token = set_policy()
     try:
-        return _main(argv)
+        from optimizer_performance import run_with_diagnostics
+        return run_with_diagnostics(_main, argv, sys.modules[__name__])
     except KeyboardInterrupt:
         print('\nStopped by Ctrl+C. Optional reports were not completed. '
               'Resume from the last saved checkpoint with --resume.', flush=True)

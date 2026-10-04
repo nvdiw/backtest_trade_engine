@@ -1,0 +1,42 @@
+ma — process-CPU cProfile; overhead excluded from throughput
+indicators.py:155:get_ATR_MA calls=13 self=1.156250 cumulative=2.812500
+ma_strategy.py:430:on_candle calls=174952 self=1.015625 cumulative=1.781250
+backtest_runner.py:87:_run calls=8 self=0.968750 cumulative=6.250000
+~:0:<built-in method builtins.sum> calls=535633 self=0.843750 cumulative=0.843750
+~:0:<method 'append' of 'list' objects> calls=1382106 self=0.703125 cumulative=0.703125
+indicators.py:201:get_RSI calls=6 self=0.671875 cumulative=1.281250
+indicators.py:6:_round_2 calls=345144 self=0.671875 cumulative=0.671875
+indicators.py:27:get_MA calls=21 self=0.656250 cumulative=1.531250
+~:0:<built-in method builtins.max> calls=1154381 self=0.640625 cumulative=0.656250
+~:0:<built-in method builtins.round> calls=556373 self=0.609375 cumulative=0.609375
+indicators.py:101:get_ATR calls=6 self=0.593750 cumulative=1.265625
+indicators.py:190:get_volume_avg calls=7 self=0.531250 cumulative=1.171875
+~:0:<built-in method builtins.len> calls=937233 self=0.468750 cumulative=0.468750
+ma_strategy.py:379:before_candle calls=210432 self=0.421875 cumulative=0.437500
+backtest_execution.py:84:mark_account calls=210432 self=0.359375 cumulative=1.453125
+strategy_contract.py:29:read_only calls=133688 self=0.343750 cumulative=0.546875
+<string>:1:<lambda> calls=212125 self=0.328125 cumulative=0.484375
+indicators.py:37:get_EMA calls=7 self=0.312500 cumulative=0.750000
+trade_engine.py:471:_funding_cost calls=39095 self=0.281250 cumulative=0.593750
+~:0:<method 'send' of 'generator' objects> calls=174952 self=0.250000 cumulative=2.031250
+pulse — process-CPU cProfile; overhead excluded from throughput
+backtest_runner.py:166:_run_phased calls=8 self=1.062500 cumulative=6.125000
+pulse_logic.py:165:on_candle calls=210432 self=0.859375 cumulative=2.203125
+trade_engine.py:486:_update_drawdown calls=211819 self=0.500000 cumulative=0.671875
+pulse_daily.py:27:observe calls=211857 self=0.468750 cumulative=0.703125
+~:0:<built-in method builtins.getattr> calls=298478 self=0.406250 cumulative=0.546875
+c_parser_wrapper.py:222:read calls=2 self=0.390625 cumulative=0.390625
+backtest_execution.py:84:mark_account calls=210432 self=0.265625 cumulative=0.968750
+~:0:<built-in method builtins.min> calls=434915 self=0.234375 cumulative=0.234375
+<string>:1:<lambda> calls=215630 self=0.218750 cumulative=0.406250
+pulse_daily.py:13:begin calls=210432 self=0.187500 cumulative=0.187500
+~:0:<built-in method __new__ of type object at 0x00007FFCEA8198A0> calls=215924 self=0.187500 cumulative=0.187500
+pulse_features.py:71:entry_filter_reason calls=34161 self=0.171875 cumulative=0.281250
+c_parser_wrapper.py:60:__init__ calls=2 self=0.171875 cumulative=0.171875
+~:0:<method 'update' of 'dict' objects> calls=211923 self=0.171875 cumulative=0.171875
+strategy_contract.py:38:execution_observation calls=2881 self=0.140625 cumulative=0.203125
+datetimes.py:2371:objects_to_datetime64 calls=3 self=0.140625 cumulative=0.140625
+pulse_logic.py:62:opening_work_pending calls=210432 self=0.140625 cumulative=0.140625
+pulse_logic.py:66:emit calls=36883 self=0.078125 cumulative=0.109375
+backtest_execution.py:240:phase_exits calls=19712 self=0.062500 cumulative=0.171875
+backtest_execution.py:66:_refresh_snapshot calls=2783 self=0.046875 cumulative=0.140625

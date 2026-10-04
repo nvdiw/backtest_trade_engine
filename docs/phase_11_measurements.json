@@ -1,0 +1,1974 @@
+{
+  "schema_version": 1,
+  "decision": "PASS",
+  "inspected": [
+    "analytics_dashboard.py",
+    "analytics_export.py",
+    "campaign_reporting.py",
+    "monthly_reporting.py",
+    "optimization_analytics.py",
+    "optimization_dates.py",
+    "optimization_persistence.py",
+    "optimization_ranking.py",
+    "optimize.py",
+    "optimize_commands.py",
+    "optimize_overview.py",
+    "optimize_resume.py",
+    "optimizer_audit.py",
+    "optimizer_backtest.py",
+    "optimizer_blocks.py",
+    "optimizer_candidates.py",
+    "optimizer_cli.py",
+    "optimizer_compat.py",
+    "optimizer_defaults.py",
+    "optimizer_discovery.py",
+    "optimizer_evidence.py",
+    "optimizer_experiments.py",
+    "optimizer_help.py",
+    "optimizer_learning.py",
+    "optimizer_performance.py",
+    "optimizer_performance_audit.py",
+    "optimizer_policy.py",
+    "optimizer_progress.py",
+    "optimizer_selection.py",
+    "optimizer_temporal.py",
+    "report_style.py",
+    "run_reporting.py",
+    "strategy_adapter.py",
+    "strategy_contract.py",
+    "strategy_output.py",
+    "strategy_preflight.py",
+    "strategy_search_space.py",
+    "strategy_workspace.py",
+    "surrogate_reporting.py"
+  ],
+  "files_changed": [
+    "docs/PHASE_11_STRATEGY_GENERICITY.md",
+    "docs/phase_11_measurements.json",
+    "strategy_adapter.py",
+    "optimization_dates.py",
+    "pulse_strategy_config.py",
+    "live_progress.py",
+    "optimizer_performance.py",
+    "optimize.py",
+    "optimization_persistence.py",
+    "optimization_analytics.py",
+    "analytics_dashboard.py",
+    "strategy_output.py",
+    "strategy_preflight.py",
+    "tests/test_optimize.py",
+    "tests/test_phase11_contract.pyw",
+    "tests/fixtures/generic_contract_probe.py",
+    "tests/fixtures/generic_probe_config.py",
+    "tests/fixtures/generic_probe_profile.json",
+    "tools/verify_phase10.pyw",
+    "tools/benchmark_phase11.pyw",
+    "tools/run_phase11.pyw",
+    "tools/compare_phase11_reports.pyw",
+    "tools/resume_phase11.pyw",
+    "tools/cli_analytics_phase11.pyw",
+    "tools/report_phase11.pyw"
+  ],
+  "unjustified_strategy_name_policy_leaks_before": 1,
+  "unjustified_strategy_name_policy_leaks_after": 0,
+  "leak": {
+    "file": "optimization_dates.py",
+    "function": "apply_activity_defaults",
+    "classification": "GENERIC INFRASTRUCTURE LEAK",
+    "before": "Pulse identifier chooses 10/day for 1m, zero otherwise",
+    "after": "existing OPTIMIZER_CAPABILITIES activity_defaults, declared by Pulse config; identical guards/values"
+  },
+  "reference_inventory": [
+    {
+      "file": "optimize.py",
+      "function": "<module>",
+      "line": 64,
+      "text": "build_ma_strategy_config, grid_size, iter_grid_candidates, _nearest_value, is_valid_candidate, SmartCandidateGenerator",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimize.py",
+      "function": "<module>",
+      "line": 99,
+      "text": "from optimizer_compat import (ma_strategy, legacy_attribute,",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimize.py",
+      "function": "<module>",
+      "line": 100,
+      "text": "DEFAULT_STRATEGY, LEGACY_STRATEGY_ID, legacy_adapter)",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimize.py",
+      "function": "<module>",
+      "line": 226,
+      "text": "_WORKER_STRATEGY_SPEC = \"ma\"",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimize.py",
+      "function": "_adapter_from_spec",
+      "line": 231,
+      "text": "\"\"\"Resolve an adapter while preserving tests that patch ``optimize.ma_strategy``.\"\"\"",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimize.py",
+      "function": "_restore_auto_resume_args",
+      "line": 1658,
+      "text": "saved_strategy = config.get(\"strategy\", LEGACY_STRATEGY_ID)",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimize.py",
+      "function": "run_auto_optimization",
+      "line": 4366,
+      "text": "saved_runtime_config.setdefault(\"strategy\", LEGACY_STRATEGY_ID)",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimize.py",
+      "function": "_write_auto_cycle_snapshot",
+      "line": 5605,
+      "text": "\"strategy\", LEGACY_STRATEGY_ID",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimize_commands.py",
+      "function": "report_command",
+      "line": 39,
+      "text": "claim_output(directory, state['config'].get('strategy', 'ma_strategy:ma_strategy'), 'optimize')",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_candidates.py",
+      "function": "<module>",
+      "line": 7,
+      "text": "from optimizer_compat import (build_ma_strategy_config, legacy_candidate_defaults,",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_cli.py",
+      "function": "build_parser",
+      "line": 54,
+      "text": "\"--strategy\", default=\"ma\", metavar=\"NAME|MODULE:FUNCTION\",",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_compat.py",
+      "function": "<module>",
+      "line": 6,
+      "text": "DEFAULT_STRATEGY = 'ma'",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_compat.py",
+      "function": "<module>",
+      "line": 7,
+      "text": "LEGACY_STRATEGY_ID = 'ma_strategy:ma_strategy'",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_compat.py",
+      "function": "ma_strategy",
+      "line": 10,
+      "text": "def ma_strategy(*args, **kwargs):",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_compat.py",
+      "function": "ma_strategy",
+      "line": 11,
+      "text": "from ma_strategy import ma_strategy as run",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_compat.py",
+      "function": "legacy_attribute",
+      "line": 18,
+      "text": "'build_ma_strategy_config', 'load_ma_strategy_tune', 'DIRECTIONAL_FIELDS'}:",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_compat.py",
+      "function": "build_ma_strategy_config",
+      "line": 24,
+      "text": "def build_ma_strategy_config(tune=None):",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_compat.py",
+      "function": "build_ma_strategy_config",
+      "line": 25,
+      "text": "return legacy_attribute('build_ma_strategy_config')(tune)",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_performance_audit.py",
+      "function": "main",
+      "line": 75,
+      "text": "parser.add_argument('--strategy', default='ma', help='ma, pulse, example, or module:function')",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_performance_audit.py",
+      "function": "main",
+      "line": 99,
+      "text": "archived = types.ModuleType('ma_strategy')",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_performance_audit.py",
+      "function": "main",
+      "line": 101,
+      "text": "sys.modules['ma_strategy'] = archived",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_performance_audit.py",
+      "function": "main",
+      "line": 124,
+      "text": "import trade_engine, ma_strategy",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_performance_audit.py",
+      "function": "main",
+      "line": 125,
+      "text": "for module in (trade_engine, ma_strategy):",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_performance_audit.py",
+      "function": "main",
+      "line": 141,
+      "text": "initargs=(start,end,base,False,True,'ma')) as pool:",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "optimizer_performance_audit.py",
+      "function": "main",
+      "line": 152,
+      "text": "if strategy != 'ma':",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "strategy_adapter.py",
+      "function": "resolve_strategy",
+      "line": 406,
+      "text": "specification = (specification or \"ma\").strip()",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "strategy_adapter.py",
+      "function": "resolve_strategy",
+      "line": 408,
+      "text": "\"ma\": \"ma_strategy:ma_strategy\",",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "strategy_adapter.py",
+      "function": "resolve_strategy",
+      "line": 409,
+      "text": "\"ma_strategy\": \"ma_strategy:ma_strategy\",",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "strategy_adapter.py",
+      "function": "resolve_strategy",
+      "line": 410,
+      "text": "\"pulse\": \"pulse_strategy:pulse_strategy\",",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "strategy_adapter.py",
+      "function": "resolve_strategy",
+      "line": 411,
+      "text": "\"pulse_strategy\": \"pulse_strategy:pulse_strategy\",",
+      "classification": "LEGACY COMPATIBILITY"
+    },
+    {
+      "file": "strategy_workspace.py",
+      "function": "strategy_slug",
+      "line": 16,
+      "text": "known = {'ma_strategy:ma_strategy': 'ma', 'pulse_strategy:pulse_strategy': 'pulse',",
+      "classification": "LEGACY COMPATIBILITY"
+    }
+  ],
+  "capability_matrix": {
+    "load/profile": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "Auto output": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "normal logs": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "debug UX": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "analytics": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "Dashboard": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "Top Candidates": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "Stage Funnel": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "Parameter Analysis": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "Runtime Performance": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "Diagnostics": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    },
+    "resume": {
+      "MA": "PASS",
+      "Pulse": "PASS",
+      "Example": "PASS",
+      "Contract Probe": "PASS"
+    }
+  },
+  "new_strategy_pipeline": {
+    "strategies": [
+      {
+        "strategy": "example",
+        "label": "example",
+        "output_directory": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\example_deliver\\campaign",
+        "run_seconds": 8.405320700025186,
+        "debug_resume_seconds": 11.822346200002357,
+        "analytics_seconds": 1.3883379001636058,
+        "evaluations": 10,
+        "resume_new_evaluations": 0,
+        "analytics_new_backtests": 0,
+        "source_hashes_unchanged": true,
+        "sheets": [
+          "Dashboard",
+          "Top Candidates",
+          "Optimization Progress",
+          "Stage Funnel",
+          "Parameter Analysis",
+          "Parameter Importance",
+          "Monthly Performance",
+          "Long vs Short",
+          "Runtime Performance",
+          "Diagnostics",
+          "All Results",
+          "Chart Data",
+          "Monthly Chart Data",
+          "Executive Summary",
+          "Stage Summary",
+          "Research Selections",
+          "Top Robust Candidates",
+          "Direction Leaders",
+          "Direction Analysis",
+          "Rejection Funnel",
+          "Cycle Analysis",
+          "Pareto Frontier",
+          "Stable Regions",
+          "Limitations"
+        ],
+        "chart_count": 5,
+        "table_count": 11,
+        "xlsx": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\example_deliver\\campaign\\analytics_runs\\20261004T123211_729454Z_334a38\\report\\optimization_report.xlsx",
+        "event_types": [
+          "NEW_BEST",
+          "PHASE_STARTED",
+          "PROGRESS",
+          "RUN_COMPLETED",
+          "RUN_STARTED",
+          "STAGE_COMPLETED",
+          "STAGE_STARTED"
+        ],
+        "json_files": [
+          "analytics_latest.json",
+          "auto_state.json",
+          "auto_summary.json",
+          "best_candidate_summary.json",
+          "best_params.json",
+          "best_params_manifest.json",
+          "campaign_config.json",
+          "campaign_status.json",
+          "candidate_catalog.json",
+          "compute_budget.json",
+          "hall_of_fame.json",
+          "market_data_audit.json",
+          "mutation_guidance.json",
+          "optimizer_performance.json",
+          "parameter_importance.json",
+          "research_manifest.json",
+          "search_progress.json",
+          "stage_evidence.json",
+          "strategy_workspace.json"
+        ],
+        "candidate_result_files": [
+          "cycles\\cycle_000001\\discovery_results.csv.gz",
+          "cycles\\cycle_000001\\final_results.csv.gz",
+          "cycles\\cycle_000001\\stress_results.csv.gz",
+          "cycles\\cycle_000001\\validation_results.csv.gz"
+        ]
+      },
+      {
+        "strategy": "tests.fixtures.generic_contract_probe:run",
+        "label": "probe",
+        "output_directory": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\probe_deliver\\campaign",
+        "run_seconds": 8.453016400104389,
+        "debug_resume_seconds": 11.852367700077593,
+        "analytics_seconds": 1.3726489001419395,
+        "evaluations": 12,
+        "resume_new_evaluations": 0,
+        "analytics_new_backtests": 0,
+        "source_hashes_unchanged": true,
+        "sheets": [
+          "Dashboard",
+          "Top Candidates",
+          "Optimization Progress",
+          "Stage Funnel",
+          "Parameter Analysis",
+          "Parameter Importance",
+          "Monthly Performance",
+          "Long vs Short",
+          "Runtime Performance",
+          "Diagnostics",
+          "All Results",
+          "Chart Data",
+          "Monthly Chart Data",
+          "Executive Summary",
+          "Stage Summary",
+          "Research Selections",
+          "Top Robust Candidates",
+          "Direction Leaders",
+          "Direction Analysis",
+          "Rejection Funnel",
+          "Cycle Analysis",
+          "Pareto Frontier",
+          "Stable Regions",
+          "Limitations"
+        ],
+        "chart_count": 5,
+        "table_count": 11,
+        "xlsx": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\probe_deliver\\campaign\\analytics_runs\\20261004T123233_509141Z_11368d\\report\\optimization_report.xlsx",
+        "event_types": [
+          "NEW_BEST",
+          "PHASE_STARTED",
+          "PROGRESS",
+          "RUN_COMPLETED",
+          "RUN_STARTED",
+          "STAGE_COMPLETED",
+          "STAGE_STARTED"
+        ],
+        "json_files": [
+          "analytics_latest.json",
+          "auto_state.json",
+          "auto_summary.json",
+          "best_candidate_summary.json",
+          "best_params.json",
+          "best_params_manifest.json",
+          "campaign_config.json",
+          "campaign_status.json",
+          "candidate_catalog.json",
+          "compute_budget.json",
+          "hall_of_fame.json",
+          "market_data_audit.json",
+          "mutation_guidance.json",
+          "optimizer_performance.json",
+          "parameter_importance.json",
+          "research_manifest.json",
+          "search_progress.json",
+          "stage_evidence.json",
+          "strategy_workspace.json"
+        ],
+        "candidate_result_files": [
+          "cycles\\cycle_000001\\discovery_results.csv.gz",
+          "cycles\\cycle_000001\\final_results.csv.gz",
+          "cycles\\cycle_000001\\stress_results.csv.gz",
+          "cycles\\cycle_000001\\validation_results.csv.gz"
+        ]
+      },
+      {
+        "strategy": "outputs.phase11.plugins.unseen_copy_deliver:run",
+        "label": "unseen_copy",
+        "output_directory": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\unseen_copy_deliver\\campaign",
+        "run_seconds": 8.165789799997583,
+        "debug_resume_seconds": 12.228915099985898,
+        "analytics_seconds": 1.6670353999361396,
+        "evaluations": 12,
+        "resume_new_evaluations": 0,
+        "analytics_new_backtests": 0,
+        "source_hashes_unchanged": true,
+        "sheets": [
+          "Dashboard",
+          "Top Candidates",
+          "Optimization Progress",
+          "Stage Funnel",
+          "Parameter Analysis",
+          "Parameter Importance",
+          "Monthly Performance",
+          "Long vs Short",
+          "Runtime Performance",
+          "Diagnostics",
+          "All Results",
+          "Chart Data",
+          "Monthly Chart Data",
+          "Executive Summary",
+          "Stage Summary",
+          "Research Selections",
+          "Top Robust Candidates",
+          "Direction Leaders",
+          "Direction Analysis",
+          "Rejection Funnel",
+          "Cycle Analysis",
+          "Pareto Frontier",
+          "Stable Regions",
+          "Limitations"
+        ],
+        "chart_count": 5,
+        "table_count": 11,
+        "xlsx": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\unseen_copy_deliver\\campaign\\analytics_runs\\20261004T123255_538900Z_f2be3d\\report\\optimization_report.xlsx",
+        "event_types": [
+          "NEW_BEST",
+          "PHASE_STARTED",
+          "PROGRESS",
+          "RUN_COMPLETED",
+          "RUN_STARTED",
+          "STAGE_COMPLETED",
+          "STAGE_STARTED"
+        ],
+        "json_files": [
+          "analytics_latest.json",
+          "auto_state.json",
+          "auto_summary.json",
+          "best_candidate_summary.json",
+          "best_params.json",
+          "best_params_manifest.json",
+          "campaign_config.json",
+          "campaign_status.json",
+          "candidate_catalog.json",
+          "compute_budget.json",
+          "hall_of_fame.json",
+          "market_data_audit.json",
+          "mutation_guidance.json",
+          "optimizer_performance.json",
+          "parameter_importance.json",
+          "research_manifest.json",
+          "search_progress.json",
+          "stage_evidence.json",
+          "strategy_workspace.json"
+        ],
+        "candidate_result_files": [
+          "cycles\\cycle_000001\\discovery_results.csv.gz",
+          "cycles\\cycle_000001\\final_results.csv.gz",
+          "cycles\\cycle_000001\\stress_results.csv.gz",
+          "cycles\\cycle_000001\\validation_results.csv.gz"
+        ]
+      }
+    ],
+    "generic_files_changed_for_unseen_copy": 0,
+    "generic_freeze_verified": true,
+    "original_campaigns_modified": false
+  },
+  "real_ma_pulse": [
+    {
+      "strategy": "ma",
+      "before": {
+        "arm": "before",
+        "strategy": "ma",
+        "optimize_seconds": 21.69113550009206,
+        "hashes": {
+          "candidate_result_hash": "97489c3b910cf98aad8eaaf2a37ca915ba6eb2c776837ef95ccfb6d62fea1a8d",
+          "promotion_hash": "fe95787ac75b4f3e4268635fe04854ccdfd58cf341e8f40229b29bfdfb8f15c4",
+          "hof_hash": "b891630cf817b64ffe68dbaf69c1d5e61002a7ae97d4f3d37e21ef837ec3a617",
+          "best_params_hash": "26b627e7128dfcd6b3309af746b0902cd8fa3afcc53bee9db43949243aaabc79",
+          "stage_summary_hash": "2236eeda4ead99d50f9bb0834d3c8beb2ca3027307c2df0c276e05fa3252fada"
+        },
+        "report_seconds": [
+          14.138411900028586,
+          14.492895000148565,
+          13.878390199970454
+        ]
+      },
+      "after": {
+        "arm": "after_quiet",
+        "strategy": "ma",
+        "optimize_seconds": 18.071200600126758,
+        "hashes": {
+          "candidate_result_hash": "97489c3b910cf98aad8eaaf2a37ca915ba6eb2c776837ef95ccfb6d62fea1a8d",
+          "promotion_hash": "fe95787ac75b4f3e4268635fe04854ccdfd58cf341e8f40229b29bfdfb8f15c4",
+          "hof_hash": "b891630cf817b64ffe68dbaf69c1d5e61002a7ae97d4f3d37e21ef837ec3a617",
+          "best_params_hash": "26b627e7128dfcd6b3309af746b0902cd8fa3afcc53bee9db43949243aaabc79",
+          "stage_summary_hash": "2236eeda4ead99d50f9bb0834d3c8beb2ca3027307c2df0c276e05fa3252fada"
+        },
+        "report_seconds": [
+          12.762356699910015,
+          12.765414700144902,
+          12.700357799883932
+        ]
+      },
+      "parity": {
+        "candidate_result_hash": true,
+        "promotion_hash": true,
+        "hof_hash": true,
+        "best_params_hash": true,
+        "stage_summary_hash": true
+      },
+      "optimize_wall_change_percent": -16.688544958607345,
+      "scope": "8-candidate real-data Auto smoke; one optimize repetition, not a statistically precise 2% overhead bound"
+    },
+    {
+      "strategy": "pulse",
+      "before": {
+        "arm": "before",
+        "strategy": "pulse",
+        "optimize_seconds": 11.774861600017175,
+        "hashes": {
+          "candidate_result_hash": "f76f9ba6d3cfcc58f53284d53e6a4b5cb46315c951842d10ea76412da70ca756",
+          "promotion_hash": "a17347bb3f3045d8923236499f31db1b54d93647b9ea7866a05309bc689da215",
+          "hof_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "best_params_hash": "c00fc69800e7de737c684ee470785696808dd74b5e5cac2f0679b2c32d85b872",
+          "stage_summary_hash": "bf36ea37c5b70d76dee9f32db9b12ee940e84b5af9606db8b276c50d4938c642"
+        },
+        "report_seconds": [
+          6.3618389999028295,
+          6.999112699879333,
+          6.947132000001147
+        ]
+      },
+      "after": {
+        "arm": "after_quiet",
+        "strategy": "pulse",
+        "optimize_seconds": 12.134647800121456,
+        "hashes": {
+          "candidate_result_hash": "f76f9ba6d3cfcc58f53284d53e6a4b5cb46315c951842d10ea76412da70ca756",
+          "promotion_hash": "a17347bb3f3045d8923236499f31db1b54d93647b9ea7866a05309bc689da215",
+          "hof_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "best_params_hash": "c00fc69800e7de737c684ee470785696808dd74b5e5cac2f0679b2c32d85b872",
+          "stage_summary_hash": "bf36ea37c5b70d76dee9f32db9b12ee940e84b5af9606db8b276c50d4938c642"
+        },
+        "report_seconds": [
+          5.372457299847156,
+          5.094900900032371,
+          5.072249199962243
+        ]
+      },
+      "parity": {
+        "candidate_result_hash": true,
+        "promotion_hash": true,
+        "hof_hash": true,
+        "best_params_hash": true,
+        "stage_summary_hash": true
+      },
+      "optimize_wall_change_percent": 3.0555450443999765,
+      "scope": "8-candidate real-data Auto smoke; one optimize repetition, not a statistically precise 2% overhead bound"
+    }
+  ],
+  "real_resume_and_output_inventory": [
+    {
+      "strategy": "ma",
+      "output_directory": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\after_quiet_ma",
+      "new_evaluations": 0,
+      "debug_resume_seconds": 16.781877200119197,
+      "semantic_hashes_unchanged": true,
+      "completed_stage_sources_unchanged": true,
+      "workbook": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\after_quiet_ma\\analytics_runs\\20261004T125857_420425Z_c8c8d0\\report\\optimization_report.xlsx",
+      "sheets": [
+        "Dashboard",
+        "Top Candidates",
+        "Optimization Progress",
+        "Stage Funnel",
+        "Parameter Analysis",
+        "Parameter Importance",
+        "Monthly Performance",
+        "Long vs Short",
+        "Runtime Performance",
+        "Diagnostics",
+        "All Results",
+        "Chart Data",
+        "Monthly Chart Data",
+        "Executive Summary",
+        "Stage Summary",
+        "Research Selections",
+        "Top Robust Candidates",
+        "Direction Leaders",
+        "Direction Analysis",
+        "Rejection Funnel",
+        "Cycle Analysis",
+        "Pareto Frontier",
+        "Stable Regions",
+        "Limitations"
+      ],
+      "chart_count": 5,
+      "table_count": 11,
+      "json_files": [
+        "analytics_latest.json",
+        "auto_state.json",
+        "auto_summary.json",
+        "best_candidate_summary.json",
+        "best_params.json",
+        "best_params_manifest.json",
+        "campaign_config.json",
+        "campaign_status.json",
+        "candidate_catalog.json",
+        "compute_budget.json",
+        "direction_focus.json",
+        "hall_of_fame.json",
+        "market_data_audit.json",
+        "measurement.json",
+        "mutation_guidance.json",
+        "optimizer_performance.json",
+        "parameter_importance.json",
+        "research_manifest.json",
+        "resume_performance.json",
+        "search_progress.json",
+        "stage_evidence.json",
+        "strategy_workspace.json"
+      ],
+      "candidate_result_files": [
+        "cycles\\cycle_000001\\discovery_results.csv.gz",
+        "cycles\\cycle_000001\\final_results.csv.gz",
+        "cycles\\cycle_000001\\stress_results.csv.gz",
+        "cycles\\cycle_000001\\validation_results.csv.gz"
+      ]
+    },
+    {
+      "strategy": "pulse",
+      "output_directory": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\after_quiet_pulse",
+      "new_evaluations": 0,
+      "debug_resume_seconds": 15.13672690000385,
+      "semantic_hashes_unchanged": true,
+      "completed_stage_sources_unchanged": true,
+      "workbook": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\after_quiet_pulse\\analytics_runs\\20261004T125915_393739Z_faff85\\report\\optimization_report.xlsx",
+      "sheets": [
+        "Dashboard",
+        "Top Candidates",
+        "Optimization Progress",
+        "Stage Funnel",
+        "Parameter Analysis",
+        "Parameter Importance",
+        "Monthly Performance",
+        "Long vs Short",
+        "Runtime Performance",
+        "Diagnostics",
+        "All Results",
+        "Chart Data",
+        "Executive Summary",
+        "Stage Summary",
+        "Research Selections",
+        "Top Robust Candidates",
+        "Direction Leaders",
+        "Direction Analysis",
+        "Rejection Funnel",
+        "Cycle Analysis",
+        "Pareto Frontier",
+        "Stable Regions",
+        "Limitations"
+      ],
+      "chart_count": 3,
+      "table_count": 10,
+      "json_files": [
+        "analytics_latest.json",
+        "auto_state.json",
+        "auto_summary.json",
+        "best_params.json",
+        "best_params_manifest.json",
+        "campaign_config.json",
+        "campaign_status.json",
+        "candidate_catalog.json",
+        "compute_budget.json",
+        "hall_of_fame.json",
+        "market_data_audit.json",
+        "measurement.json",
+        "mutation_guidance.json",
+        "optimizer_performance.json",
+        "parameter_importance.json",
+        "research_manifest.json",
+        "resume_performance.json",
+        "search_progress.json",
+        "stage_evidence.json",
+        "strategy_workspace.json"
+      ],
+      "candidate_result_files": [
+        "cycles\\cycle_000001\\discovery_results.csv.gz",
+        "cycles\\cycle_000001\\final_results.csv.gz",
+        "cycles\\cycle_000001\\stress_results.csv.gz",
+        "cycles\\cycle_000001\\validation_results.csv.gz"
+      ]
+    }
+  ],
+  "real_analytics_cli": [
+    {
+      "strategy": "ma",
+      "seconds": 2.5311879999935627,
+      "campaign_sources_unchanged": true,
+      "log": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\after_quiet_ma\\analytics_cli.txt"
+    },
+    {
+      "strategy": "pulse",
+      "seconds": 1.9105132000986487,
+      "campaign_sources_unchanged": true,
+      "log": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase11\\after_quiet_pulse\\analytics_cli.txt"
+    }
+  ],
+  "large_archive_reverification": {
+    "variant": "after",
+    "workload": "archive",
+    "run_id": "phase11_archive",
+    "total_seconds": 104.07145079993643,
+    "timings": {
+      "raw_result_loading_seconds": 21.024523200001568,
+      "analytics_build_seconds": 87.22864250000566,
+      "json_report_seconds": 0.028456900035962462,
+      "xlsx_build_seconds": 5.444279900053516,
+      "xlsx_save_seconds": 10.959446099819615,
+      "total_reporting_seconds": 103.66220599994995
+    },
+    "timers": {
+      "load_candidates": {
+        "seconds": 21.024434899911284,
+        "calls": 1
+      },
+      "export_candidates": {
+        "seconds": 24.67900920007378,
+        "calls": 1
+      },
+      "rejection_funnel": {
+        "seconds": 0.07922289986163378,
+        "calls": 1
+      },
+      "parameter_analysis": {
+        "seconds": 29.52724159997888,
+        "calls": 1
+      },
+      "pareto_frontier": {
+        "seconds": 0.19468650012277067,
+        "calls": 1
+      },
+      "build_snapshot": {
+        "seconds": 4.209844999946654,
+        "calls": 1
+      },
+      "write_table": {
+        "seconds": 4.59752929979004,
+        "calls": 12
+      },
+      "chart": {
+        "seconds": 0.0024421000853180885,
+        "calls": 5
+      },
+      "write_dashboard": {
+        "seconds": 4.620681199943647,
+        "calls": 1
+      },
+      "style_report": {
+        "seconds": 0.11983460001647472,
+        "calls": 1
+      }
+    },
+    "sheet_timings": [
+      {
+        "sheet": "Top Candidates",
+        "rows": 1,
+        "columns": 1,
+        "seconds": 0.00045929988846182823
+      },
+      {
+        "sheet": "Optimization Progress",
+        "rows": 3,
+        "columns": 13,
+        "seconds": 0.0009405999444425106
+      },
+      {
+        "sheet": "Stage Funnel",
+        "rows": 8,
+        "columns": 11,
+        "seconds": 0.000978600000962615
+      },
+      {
+        "sheet": "Parameter Analysis",
+        "rows": 4478,
+        "columns": 19,
+        "seconds": 0.42468699999153614
+      },
+      {
+        "sheet": "Monthly Performance",
+        "rows": 0,
+        "columns": 0,
+        "seconds": 0.0005916000809520483
+      },
+      {
+        "sheet": "Long vs Short",
+        "rows": 0,
+        "columns": 0,
+        "seconds": 0.00034820009022951126
+      },
+      {
+        "sheet": "Runtime Performance",
+        "rows": 2,
+        "columns": 2,
+        "seconds": 0.000295800156891346
+      },
+      {
+        "sheet": "Diagnostics",
+        "rows": 8,
+        "columns": 2,
+        "seconds": 0.0003325000870972872
+      },
+      {
+        "sheet": "All Results",
+        "rows": 12900,
+        "columns": 53,
+        "seconds": 4.1156067999545485
+      },
+      {
+        "sheet": "Chart Data",
+        "rows": 300,
+        "columns": 2,
+        "seconds": 0.002975599840283394
+      },
+      {
+        "sheet": "Runtime Stages",
+        "rows": 1611,
+        "columns": 11,
+        "seconds": 0.04936179984360933
+      },
+      {
+        "sheet": "Importance Chart Data",
+        "rows": 15,
+        "columns": 7,
+        "seconds": 0.0009514999110251665
+      }
+    ],
+    "chart_timings": [
+      {
+        "title": "Best stage objective by cycle",
+        "source_sheet": "Optimization Progress",
+        "source_rows": 4,
+        "seconds": 0.0003915999550372362
+      },
+      {
+        "title": "Candidate funnel (includes reuse)",
+        "source_sheet": "Stage Funnel",
+        "source_rows": 9,
+        "seconds": 0.00025729998014867306
+      },
+      {
+        "title": "Profit vs drawdown: one comparable window",
+        "source_sheet": "Chart Data",
+        "source_rows": 301,
+        "seconds": 0.00031160004436969757
+      },
+      {
+        "title": "Stage wall time (seconds)",
+        "source_sheet": "Runtime Stages",
+        "source_rows": 1612,
+        "seconds": 0.0011702000629156828
+      },
+      {
+        "title": "final: research-score importance",
+        "source_sheet": "Importance Chart Data",
+        "source_rows": 16,
+        "seconds": 0.0003114000428467989
+      }
+    ],
+    "peak_rss_mb": 1672.62890625,
+    "workbook": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\archive\\analytics_runs\\20261004T130015_798539Z_a19067\\report\\optimization_report.xlsx",
+    "output": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\archive\\analytics_runs\\20261004T130015_798539Z_a19067",
+    "bytes": 16434878,
+    "workbook_stats": {
+      "styles": 27,
+      "sheets": 25,
+      "charts": 5,
+      "tables": 12,
+      "zip_integrity": true,
+      "zip_members": [
+        {
+          "name": "docProps/app.xml",
+          "compressed": 149,
+          "uncompressed": 205
+        },
+        {
+          "name": "docProps/core.xml",
+          "compressed": 237,
+          "uncompressed": 459
+        },
+        {
+          "name": "xl/theme/theme1.xml",
+          "compressed": 1552,
+          "uncompressed": 10140
+        },
+        {
+          "name": "xl/worksheets/sheet1.xml",
+          "compressed": 1426,
+          "uncompressed": 5495
+        },
+        {
+          "name": "xl/drawings/drawing1.xml",
+          "compressed": 355,
+          "uncompressed": 2376
+        },
+        {
+          "name": "xl/drawings/_rels/drawing1.xml.rels",
+          "compressed": 166,
+          "uncompressed": 790
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet1.xml.rels",
+          "compressed": 142,
+          "uncompressed": 244
+        },
+        {
+          "name": "xl/worksheets/sheet2.xml",
+          "compressed": 538,
+          "uncompressed": 1050
+        },
+        {
+          "name": "xl/tables/table1.xml",
+          "compressed": 194,
+          "uncompressed": 321
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet2.xml.rels",
+          "compressed": 140,
+          "uncompressed": 238
+        },
+        {
+          "name": "xl/worksheets/sheet3.xml",
+          "compressed": 1223,
+          "uncompressed": 4408
+        },
+        {
+          "name": "xl/tables/table2.xml",
+          "compressed": 356,
+          "uncompressed": 926
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet3.xml.rels",
+          "compressed": 140,
+          "uncompressed": 238
+        },
+        {
+          "name": "xl/worksheets/sheet4.xml",
+          "compressed": 1242,
+          "uncompressed": 5225
+        },
+        {
+          "name": "xl/tables/table3.xml",
+          "compressed": 295,
+          "uncompressed": 730
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet4.xml.rels",
+          "compressed": 140,
+          "uncompressed": 238
+        },
+        {
+          "name": "xl/worksheets/sheet5.xml",
+          "compressed": 481631,
+          "uncompressed": 3926254
+        },
+        {
+          "name": "xl/tables/table4.xml",
+          "compressed": 390,
+          "uncompressed": 1129
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet5.xml.rels",
+          "compressed": 140,
+          "uncompressed": 238
+        },
+        {
+          "name": "xl/worksheets/sheet6.xml",
+          "compressed": 193606,
+          "uncompressed": 2090397
+        },
+        {
+          "name": "xl/worksheets/sheet7.xml",
+          "compressed": 523,
+          "uncompressed": 1020
+        },
+        {
+          "name": "xl/tables/table5.xml",
+          "compressed": 201,
+          "uncompressed": 321
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet7.xml.rels",
+          "compressed": 140,
+          "uncompressed": 238
+        },
+        {
+          "name": "xl/worksheets/sheet8.xml",
+          "compressed": 523,
+          "uncompressed": 1020
+        },
+        {
+          "name": "xl/tables/table6.xml",
+          "compressed": 201,
+          "uncompressed": 321
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet8.xml.rels",
+          "compressed": 140,
+          "uncompressed": 238
+        },
+        {
+          "name": "xl/worksheets/sheet9.xml",
+          "compressed": 585,
+          "uncompressed": 1273
+        },
+        {
+          "name": "xl/tables/table7.xml",
+          "compressed": 213,
+          "uncompressed": 356
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet9.xml.rels",
+          "compressed": 140,
+          "uncompressed": 238
+        },
+        {
+          "name": "xl/worksheets/sheet10.xml",
+          "compressed": 697,
+          "uncompressed": 1828
+        },
+        {
+          "name": "xl/tables/table8.xml",
+          "compressed": 213,
+          "uncompressed": 356
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet10.xml.rels",
+          "compressed": 140,
+          "uncompressed": 238
+        },
+        {
+          "name": "xl/worksheets/sheet11.xml",
+          "compressed": 15512759,
+          "uncompressed": 240193318
+        },
+        {
+          "name": "xl/tables/table9.xml",
+          "compressed": 714,
+          "uncompressed": 2618
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet11.xml.rels",
+          "compressed": 140,
+          "uncompressed": 238
+        },
+        {
+          "name": "xl/worksheets/sheet12.xml",
+          "compressed": 5356,
+          "uncompressed": 34700
+        },
+        {
+          "name": "xl/tables/table10.xml",
+          "compressed": 231,
+          "uncompressed": 388
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet12.xml.rels",
+          "compressed": 141,
+          "uncompressed": 239
+        },
+        {
+          "name": "xl/worksheets/sheet13.xml",
+          "compressed": 116967,
+          "uncompressed": 686847
+        },
+        {
+          "name": "xl/tables/table11.xml",
+          "compressed": 308,
+          "uncompressed": 762
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet13.xml.rels",
+          "compressed": 141,
+          "uncompressed": 239
+        },
+        {
+          "name": "xl/worksheets/sheet14.xml",
+          "compressed": 1552,
+          "uncompressed": 7945
+        },
+        {
+          "name": "xl/tables/table12.xml",
+          "compressed": 273,
+          "uncompressed": 570
+        },
+        {
+          "name": "xl/worksheets/_rels/sheet14.xml.rels",
+          "compressed": 141,
+          "uncompressed": 239
+        },
+        {
+          "name": "xl/worksheets/sheet15.xml",
+          "compressed": 899,
+          "uncompressed": 3100
+        },
+        {
+          "name": "xl/worksheets/sheet16.xml",
+          "compressed": 2128,
+          "uncompressed": 10924
+        },
+        {
+          "name": "xl/worksheets/sheet17.xml",
+          "compressed": 4780,
+          "uncompressed": 36708
+        },
+        {
+          "name": "xl/worksheets/sheet18.xml",
+          "compressed": 42160,
+          "uncompressed": 305394
+        },
+        {
+          "name": "xl/worksheets/sheet19.xml",
+          "compressed": 5747,
+          "uncompressed": 34407
+        },
+        {
+          "name": "xl/worksheets/sheet20.xml",
+          "compressed": 1544,
+          "uncompressed": 6914
+        },
+        {
+          "name": "xl/worksheets/sheet21.xml",
+          "compressed": 933,
+          "uncompressed": 4478
+        },
+        {
+          "name": "xl/worksheets/sheet22.xml",
+          "compressed": 3041,
+          "uncompressed": 16140
+        },
+        {
+          "name": "xl/worksheets/sheet23.xml",
+          "compressed": 8773,
+          "uncompressed": 55649
+        },
+        {
+          "name": "xl/worksheets/sheet24.xml",
+          "compressed": 23354,
+          "uncompressed": 183579
+        },
+        {
+          "name": "xl/worksheets/sheet25.xml",
+          "compressed": 1183,
+          "uncompressed": 3225
+        },
+        {
+          "name": "xl/charts/chart1.xml",
+          "compressed": 486,
+          "uncompressed": 1263
+        },
+        {
+          "name": "xl/charts/chart2.xml",
+          "compressed": 471,
+          "uncompressed": 1173
+        },
+        {
+          "name": "xl/charts/chart3.xml",
+          "compressed": 487,
+          "uncompressed": 1249
+        },
+        {
+          "name": "xl/charts/chart4.xml",
+          "compressed": 468,
+          "uncompressed": 1177
+        },
+        {
+          "name": "xl/charts/chart5.xml",
+          "compressed": 472,
+          "uncompressed": 1201
+        },
+        {
+          "name": "xl/styles.xml",
+          "compressed": 1070,
+          "uncompressed": 7661
+        },
+        {
+          "name": "_rels/.rels",
+          "compressed": 192,
+          "uncompressed": 534
+        },
+        {
+          "name": "xl/workbook.xml",
+          "compressed": 1171,
+          "uncompressed": 7336
+        },
+        {
+          "name": "xl/_rels/workbook.xml.rels",
+          "compressed": 316,
+          "uncompressed": 4045
+        },
+        {
+          "name": "[Content_Types].xml",
+          "compressed": 512,
+          "uncompressed": 6584
+        }
+      ]
+    },
+    "csv_hashes": {
+      "candidate_rankings.csv": "6dcf890589d0019fcf36266f8f7f84c3aed995f96599cf40d98799a057f782cf",
+      "cohort_summary.csv": "a8d32f220e4640cc8f0c7a6cfa51e9755a638ccbb652a3793f2a2bfb392dd0bb",
+      "cycle_analysis.csv": "691bd2bd0cc7ca92ec0ed4601661caac9cbdf24109d95c0ec6aedf61fd14d445",
+      "direction_analysis.csv": "2e1c45e4ef438f3b5f64d79346a3beb073963c2027b17552df0f424a34c8e498",
+      "direction_leaders.csv": "2c4d5688fd2dd00d1cb1b6086fe744640e9749de8fa42042bceb9aa0f4a56ce3",
+      "parameter_importance.csv": "8b5977ffe766b77e9a2834eca80e804aab6892af155d8c0cfc07d5aa54509f36",
+      "parameter_stability.csv": "2e15fa007d0ec8bc3b5e2673337a64cdceda6868daa768e5cf12ce44f58cb90b",
+      "pareto_frontier.csv": "3adf6889519fe64bab4339ece2adbc1743fd802c187ab0250ee09b73548fb576",
+      "rejection_analysis.csv": "781519dd429dfb6d86a8e2b8f0fc385d4e05c979a009dff010366a03d28d1a53",
+      "stable_regions.csv": "09d733c5bde21fec13c908e5ebb73de8a6c0073a2025583e7fbb7c6ab7449ae4",
+      "window_analysis.csv": "2e3ae36858a86c512180c71923620b28d3d18f07d41598a4acb4420f41b01671"
+    },
+    "production_files_unchanged": true,
+    "new_backtests": 0
+  },
+  "reporting_comparison": [
+    {
+      "strategy": "ma",
+      "before_median": 14.024039700161666,
+      "after_median": 14.217621200019494,
+      "regression_percent": 1.3803547622272871,
+      "scope": "same current exporter; exact pre-Phase11 parameter-analysis function vs categorical extension",
+      "backtests": 0,
+      "rows": [
+        {
+          "arm": "before",
+          "repetition": 0,
+          "wall_seconds": 13.086433799937367,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_ma_report\\analytics_runs\\20261004T125632_961799Z_7f9b02",
+          "console_lines": 84
+        },
+        {
+          "arm": "after",
+          "repetition": 0,
+          "wall_seconds": 14.001927200006321,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_ma_report\\analytics_runs\\20261004T125646_185165Z_ede8fe",
+          "console_lines": 84
+        },
+        {
+          "arm": "before",
+          "repetition": 1,
+          "wall_seconds": 14.234117599902675,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_ma_report\\analytics_runs\\20261004T125700_169055Z_a6e1ff",
+          "console_lines": 84
+        },
+        {
+          "arm": "after",
+          "repetition": 1,
+          "wall_seconds": 14.37024679989554,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_ma_report\\analytics_runs\\20261004T125714_397646Z_34052a",
+          "console_lines": 84
+        },
+        {
+          "arm": "before",
+          "repetition": 2,
+          "wall_seconds": 14.024039700161666,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_ma_report\\analytics_runs\\20261004T125728_753049Z_ce3839",
+          "console_lines": 84
+        },
+        {
+          "arm": "after",
+          "repetition": 2,
+          "wall_seconds": 14.217621200019494,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_ma_report\\analytics_runs\\20261004T125742_799634Z_06ae23",
+          "console_lines": 84
+        }
+      ],
+      "parity": [
+        {
+          "file": "candidate_rankings.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cohort_summary.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cycle_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_leaders.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_importance.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_stability.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "pareto_frontier.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "rejection_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "stable_regions.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "window_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "candidate_rankings.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cohort_summary.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cycle_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_leaders.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_importance.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_stability.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "pareto_frontier.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "rejection_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "stable_regions.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "window_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "candidate_rankings.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cohort_summary.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cycle_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_leaders.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_importance.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_stability.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "pareto_frontier.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "rejection_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "stable_regions.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "window_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        }
+      ],
+      "existing_core_metrics_exact": true
+    },
+    {
+      "strategy": "pulse",
+      "before_median": 5.746234099846333,
+      "after_median": 5.5294204000383615,
+      "regression_percent": -3.7731442200339527,
+      "scope": "same current exporter; exact pre-Phase11 parameter-analysis function vs categorical extension",
+      "backtests": 0,
+      "rows": [
+        {
+          "arm": "before",
+          "repetition": 0,
+          "wall_seconds": 5.746234099846333,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_pulse_report\\analytics_runs\\20261004T125757_761100Z_a6447c",
+          "console_lines": 78
+        },
+        {
+          "arm": "after",
+          "repetition": 0,
+          "wall_seconds": 5.7778489999473095,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_pulse_report\\analytics_runs\\20261004T125803_620819Z_f28c62",
+          "console_lines": 78
+        },
+        {
+          "arm": "before",
+          "repetition": 1,
+          "wall_seconds": 5.964093199931085,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_pulse_report\\analytics_runs\\20261004T125809_489324Z_fefb84",
+          "console_lines": 78
+        },
+        {
+          "arm": "after",
+          "repetition": 1,
+          "wall_seconds": 5.4218722998630255,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_pulse_report\\analytics_runs\\20261004T125815_216624Z_ab2198",
+          "console_lines": 78
+        },
+        {
+          "arm": "before",
+          "repetition": 2,
+          "wall_seconds": 5.428254500031471,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_pulse_report\\analytics_runs\\20261004T125820_659589Z_992832",
+          "console_lines": 78
+        },
+        {
+          "arm": "after",
+          "repetition": 2,
+          "wall_seconds": 5.5294204000383615,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10e\\phase11_before_pulse_report\\analytics_runs\\20261004T125826_120919Z_648e66",
+          "console_lines": 78
+        }
+      ],
+      "parity": [
+        {
+          "file": "candidate_rankings.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cohort_summary.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cycle_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_leaders.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_importance.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_stability.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "pareto_frontier.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "rejection_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "stable_regions.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "window_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "candidate_rankings.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cohort_summary.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cycle_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_leaders.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_importance.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_stability.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "pareto_frontier.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "rejection_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "stable_regions.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "window_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "candidate_rankings.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cohort_summary.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cycle_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_leaders.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_importance.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_stability.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "pareto_frontier.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "rejection_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "stable_regions.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "window_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        }
+      ],
+      "existing_core_metrics_exact": true
+    },
+    {
+      "strategy": "archive",
+      "before_median": 92.64307889994234,
+      "after_median": 96.63398279994726,
+      "regression_percent": 4.307827360007366,
+      "scope": "same current exporter; exact pre-Phase11 parameter-analysis function vs categorical extension",
+      "repetitions": 1,
+      "backtests": 0,
+      "rows": [
+        {
+          "arm": "before",
+          "repetition": 0,
+          "wall_seconds": 92.64307889994234,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\archive\\analytics_runs\\20261004T130324_249985Z_286e24",
+          "console_lines": 128
+        },
+        {
+          "arm": "after",
+          "repetition": 0,
+          "wall_seconds": 96.63398279994726,
+          "report": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10c\\archive\\analytics_runs\\20261004T130458_365489Z_ae1047",
+          "console_lines": 128
+        }
+      ],
+      "parity": [
+        {
+          "file": "candidate_rankings.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cohort_summary.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "cycle_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "direction_leaders.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_importance.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "parameter_stability.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "pareto_frontier.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "rejection_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        },
+        {
+          "file": "stable_regions.csv",
+          "existing_values_equal": true,
+          "bytes_equal": false
+        },
+        {
+          "file": "window_analysis.csv",
+          "existing_values_equal": true,
+          "bytes_equal": true
+        }
+      ],
+      "existing_core_metrics_exact": true
+    }
+  ],
+  "large_archive_library_reopen": {
+    "sheets": [
+      "Dashboard",
+      "Top Candidates",
+      "Optimization Progress",
+      "Stage Funnel",
+      "Parameter Analysis",
+      "Parameter Importance",
+      "Monthly Performance",
+      "Long vs Short",
+      "Runtime Performance",
+      "Diagnostics",
+      "All Results",
+      "Chart Data",
+      "Runtime Stages",
+      "Importance Chart Data",
+      "Executive Summary",
+      "Stage Summary",
+      "Research Selections",
+      "Top Robust Candidates",
+      "Direction Leaders",
+      "Direction Analysis",
+      "Rejection Funnel",
+      "Cycle Analysis",
+      "Pareto Frontier",
+      "Stable Regions",
+      "Limitations"
+    ],
+    "all_results_rows": 12900,
+    "dashboard_title": "Optimizer run dashboard",
+    "library_reopen": true,
+    "exact_analytical_table_checks": 77
+  },
+  "unknown_plugin_generic_edits": 0,
+  "generic_hashes": {
+    "optimize.py": "2101a1946946e5d7c5c8aa01f49b13f29ea5093bbdeef7d71837cc2e099f1a09",
+    "strategy_adapter.py": "943f519db331cbcf03a62f965a89fe7fb5988595b448b44abaf9c24d5083dc68",
+    "strategy_preflight.py": "c76de3f654e82116614d3865d3260afdfb458cbec67c60adda7c9ab563e3112d",
+    "optimization_analytics.py": "806f4b0e269a560aa9302b30ff1772ddba8b8b99b4642f740e0e55c2320ce665",
+    "analytics_dashboard.py": "fc854af4e5ebff771fdc186f2aa76719fc5df298eac6c2039b0b1a1bf2cccd73",
+    "optimization_persistence.py": "1ca3b7eb0af6f795091c1e29e4af4078ba33474dfe05fa80abbe30cebfbe6b01",
+    "live_progress.py": "0f9fd3f27a5e166eea5ba9c5852c6ce3c9c8f22d9244c224ed0f2d990f3a4011",
+    "optimizer_progress.py": "7b62984295644dc1fecc3c3bdd55a8928da8bdd76b24be33ed0567a87817648e",
+    "report_style.py": "f60f0c6c36bef191bc383a8e5ddb35e45f4e70256b93ef3f9d9a1711cbeb6c38",
+    "optimizer_performance.py": "fdf346e36869c0ae3c96a67a726b9bebab1fc5101568ed8778cd55a53d753732",
+    "optimization_dates.py": "5c949419a9f6d966c95fee94ce4017103789f5719cf921d202ab70f84509adb5",
+    "strategy_output.py": "37bb6d4d33b6a9e8e31156cc30aa24bc604ad26abf45d6ed0fe75d33237e4dac"
+  },
+  "tests": {
+    "count": 834,
+    "seconds": 440.524,
+    "passed": true,
+    "focused_contract_tests": 13
+  },
+  "nonfinal_runs_discarded": [
+    "editing source or creating the copied Python plugin during live tests triggered strict recursive code fingerprint rejection; final regression runs after all Python files freeze",
+    "three pre-contract test mocks omitted closed_trades; corrected to explicit zero",
+    "grid integration initially duplicated standard CSV in combined export; fixed and row-count regression added"
+  ],
+  "production_economic_behavior_changed": false,
+  "production_search_behavior_changed": false,
+  "invalid_plugin_diagnostics_changed": true,
+  "backtests_during_analytics": 0,
+  "findings": {
+    "P0": [],
+    "P1": [
+      "missing/nonnumeric mandatory fields and invalid trade counts must be worker contract errors",
+      "new grid integration duplicate analytical export caught and fixed"
+    ],
+    "P2": [
+      "categorical/boolean value analytics absent",
+      "Pulse activity default ownership leak",
+      "grid/smart modern report/telemetry gap",
+      "resume/no-stage metadata lost"
+    ],
+    "P3": [
+      "structured errors",
+      "long strategy identifier display",
+      "author preflight/checklist"
+    ]
+  }
+}

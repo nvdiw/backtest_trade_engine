@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "decision": "PARTIAL",
+  "economic_behavior_changed": false,
+  "search_behavior_changed": false,
+  "benchmark_protocol": {
+    "strategy": "MA",
+    "discovery_candidates": 32,
+    "seed": 42,
+    "profile": "full",
+    "equal_logical_evaluations": 47,
+    "one_worker_repetitions": 3,
+    "window_protocol": "Discovery 2025-12-01 to 2026-09-01; Validation 2025-09-01 to 2025-12-01; Stress 2025-06-01 to 2025-09-01; Final full fixed protocol",
+    "caveat": "Concurrent regression/system activity and reporting/legacy-display repairs during the initial batch. Timings are observational, not a statistically isolated <2% overhead proof."
+  },
+  "runs": [
+    {
+      "fingerprint": "7add2471810bcd3215dadcbfdfd17cfb750bc7d325b89a4f616718e614c2a7db",
+      "folder": "debug_1_7add2471",
+      "mode": "debug",
+      "workers": 1,
+      "wall_seconds": 77.15782419987954,
+      "service_seconds": 43.53424189938232,
+      "new_evaluations": 47,
+      "hashes": {
+        "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+        "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+        "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+        "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+        "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+      },
+      "recorded_code_fingerprint": "b891025f8f1c934d095c85d208c9396ef1519ac004455f5d0069f7c58ee291f2",
+      "console_path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10d\\debug_1_7add2471\\console.log"
+    },
+    {
+      "fingerprint": "7add2471810bcd3215dadcbfdfd17cfb750bc7d325b89a4f616718e614c2a7db",
+      "folder": "minimal_1_7add2471",
+      "mode": "minimal",
+      "workers": 1,
+      "wall_seconds": 45.33554510003887,
+      "service_seconds": 27.8164707000833,
+      "new_evaluations": 47,
+      "hashes": {
+        "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+        "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+        "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+        "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+        "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+      },
+      "recorded_code_fingerprint": "5e967ae08e0b54762710444286cc7e44c7339a7c7ba62700f83cf846e760f4e7",
+      "console_path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10d\\minimal_1_7add2471\\console.log"
+    },
+    {
+      "fingerprint": "7add2471810bcd3215dadcbfdfd17cfb750bc7d325b89a4f616718e614c2a7db",
+      "folder": "minimal_2_7add2471",
+      "mode": "minimal",
+      "workers": 1,
+      "wall_seconds": 45.74545930000022,
+      "service_seconds": 25.78202479938045,
+      "new_evaluations": 47,
+      "hashes": {
+        "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+        "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+        "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+        "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+        "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+      },
+      "recorded_code_fingerprint": "b891025f8f1c934d095c85d208c9396ef1519ac004455f5d0069f7c58ee291f2",
+      "console_path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10d\\minimal_2_7add2471\\console.log"
+    },
+    {
+      "fingerprint": "7add2471810bcd3215dadcbfdfd17cfb750bc7d325b89a4f616718e614c2a7db",
+      "folder": "minimal_3_7add2471",
+      "mode": "minimal",
+      "workers": 1,
+      "wall_seconds": 41.64849269995466,
+      "service_seconds": 23.9685494992882,
+      "new_evaluations": 47,
+      "hashes": {
+        "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+        "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+        "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+        "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+        "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+      },
+      "recorded_code_fingerprint": "b891025f8f1c934d095c85d208c9396ef1519ac004455f5d0069f7c58ee291f2",
+      "console_path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10d\\minimal_3_7add2471\\console.log"
+    },
+    {
+      "fingerprint": "7add2471810bcd3215dadcbfdfd17cfb750bc7d325b89a4f616718e614c2a7db",
+      "folder": "normal_1_7add2471",
+      "mode": "normal",
+      "workers": 1,
+      "wall_seconds": 43.10034440015443,
+      "service_seconds": 24.07895049965009,
+      "new_evaluations": 47,
+      "hashes": {
+        "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+        "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+        "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+        "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+        "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+      },
+      "recorded_code_fingerprint": "b891025f8f1c934d095c85d208c9396ef1519ac004455f5d0069f7c58ee291f2",
+      "console_path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10d\\normal_1_7add2471\\console.log"
+    },
+    {
+      "fingerprint": "7add2471810bcd3215dadcbfdfd17cfb750bc7d325b89a4f616718e614c2a7db",
+      "folder": "normal_2_7add2471",
+      "mode": "normal",
+      "workers": 1,
+      "wall_seconds": 44.178812499856576,
+      "service_seconds": 25.30211830069311,
+      "new_evaluations": 47,
+      "hashes": {
+        "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+        "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+        "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+        "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+        "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+      },
+      "recorded_code_fingerprint": "b891025f8f1c934d095c85d208c9396ef1519ac004455f5d0069f7c58ee291f2",
+      "console_path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10d\\normal_2_7add2471\\console.log"
+    },
+    {
+      "fingerprint": "7add2471810bcd3215dadcbfdfd17cfb750bc7d325b89a4f616718e614c2a7db",
+      "folder": "normal_3_7add2471",
+      "mode": "normal",
+      "workers": 1,
+      "wall_seconds": 39.75224960013293,
+      "service_seconds": 22.529920500237495,
+      "new_evaluations": 47,
+      "hashes": {
+        "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+        "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+        "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+        "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+        "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+      },
+      "recorded_code_fingerprint": "b891025f8f1c934d095c85d208c9396ef1519ac004455f5d0069f7c58ee291f2",
+      "console_path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10d\\normal_3_7add2471\\console.log"
+    },
+    {
+      "fingerprint": "7add2471810bcd3215dadcbfdfd17cfb750bc7d325b89a4f616718e614c2a7db",
+      "folder": "normal_workers2_7add2471",
+      "mode": "normal",
+      "workers": 2,
+      "wall_seconds": 33.49515259987675,
+      "service_seconds": 20.77546550054103,
+      "new_evaluations": 47,
+      "hashes": {
+        "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+        "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+        "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+        "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+        "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+      },
+      "recorded_code_fingerprint": "cc5c7415579eb9efe4dd98142a14e3c6b425ea179ed264d05a9d219a482708dc",
+      "console_path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10d\\normal_workers2_7add2471\\console.log"
+    },
+    {
+      "fingerprint": "7add2471810bcd3215dadcbfdfd17cfb750bc7d325b89a4f616718e614c2a7db",
+      "folder": "verbose_1_7add2471",
+      "mode": "verbose",
+      "workers": 1,
+      "wall_seconds": 40.45551909995265,
+      "service_seconds": 23.179790500784293,
+      "new_evaluations": 47,
+      "hashes": {
+        "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+        "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+        "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+        "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+        "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+      },
+      "recorded_code_fingerprint": "b891025f8f1c934d095c85d208c9396ef1519ac004455f5d0069f7c58ee291f2",
+      "console_path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\phase10d\\verbose_1_7add2471\\console.log"
+    }
+  ],
+  "wall_medians_seconds": {
+    "minimal": 45.33554510003887,
+    "normal": 43.10034440015443,
+    "verbose": 40.45551909995265,
+    "debug": 77.15782419987954
+  },
+  "observed_wall_change_percent": {
+    "normal": -4.93034923248894,
+    "verbose": -10.764238059380993,
+    "debug": 70.1927792632042
+  },
+  "semantic_parity_all_runs": true,
+  "new_evaluations": 423,
+  "simulation": {
+    "minimal": {
+      "median_observation_seconds": 0.006550700170919299,
+      "lines": 0,
+      "samples": 0,
+      "new_best_events": 0,
+      "production_rng_unchanged": true
+    },
+    "normal": {
+      "median_observation_seconds": 0.007878300035372376,
+      "lines": 30,
+      "samples": 0,
+      "new_best_events": 9,
+      "production_rng_unchanged": true
+    },
+    "verbose": {
+      "median_observation_seconds": 0.008086099987849593,
+      "lines": 100,
+      "samples": 10,
+      "new_best_events": 9,
+      "production_rng_unchanged": true
+    },
+    "debug": {
+      "median_observation_seconds": 0.007908100029453635,
+      "lines": 100,
+      "samples": 10,
+      "new_best_events": 9,
+      "production_rng_unchanged": true
+    }
+  },
+  "resume": {
+    "new_evaluations": 0,
+    "wall_seconds": 13.414599699899554,
+    "hashes": {
+      "candidate_result_hash": "6afbcc2e0856baa0bad4a8df8fdd83797d66554c686613fa9f173475074cc754",
+      "promotion_hash": "951d4a6ec9b1f3daac3cebce6f42ddefe298208608e3ffdba38eb37eb8d2237d",
+      "hof_hash": "e8c5fe5746d2735e93402f03976dd81be3b1e15070619bfdfa6cdcba2663d542",
+      "best_params_hash": "2220f37c90e770d07d8102cbb373bcfda2abd89bb46cc27ac488781b882a58c5",
+      "stage_summary_hash": "4d30672e0128afa84974394fe4274cfca437fae62a5f8f32cf496f14f9369f86"
+    },
+    "parity": true
+  },
+  "regression": {
+    "passed": 805,
+    "seconds": 414.779,
+    "source_files_unchanged_during_final_run": true,
+    "initial_failures": 3,
+    "initial_failure_resolution": "Retain explicit log-every 1\u20135 legacy blocks; update shutdown mock for additive progress callback."
+  },
+  "telemetry": {
+    "optional_path": "--runtime-events JSONL",
+    "types": [
+      "NEW_BEST",
+      "PROGRESS",
+      "SAMPLE",
+      "HEARTBEAT",
+      "STAGE_COMPLETED"
+    ],
+    "scope": "parent-only; stage-local elapsed/evaluation indices; never read by optimizer",
+    "worker_state": "configured process count only; active utilization unavailable",
+    "errors": "stderr retained; counts in progress; retries unavailable"
+  },
+  "classification": {
+    "P0": [],
+    "P1": [],
+    "P2": [
+      "silent expensive analytics phases",
+      "default repeated multiline candidate blocks"
+    ],
+    "P3": [
+      "central duration formatting",
+      "non-TTY carriage-return cleanup",
+      "additive event stream"
+    ]
+  },
+  "limitations": [
+    "No statistically isolated <2% NORMAL overhead proof.",
+    "Real optimizer benchmark is bounded MA (47 evaluations), not a new 2000-candidate campaign.",
+    "Periodic compact evaluator integration targets Auto; legacy generic/research evaluator logging remains.",
+    "No fabricated worker liveness/retry/cache-miss reasons.",
+    "Analytics sheet names and elapsed heartbeat used; no invented total save percentage.",
+    "Code fingerprint policy unchanged: old-code resumes may still be refused."
+  ],
+  "analytics_isolation": {
+    "unchanged": true,
+    "files_checked": 25
+  },
+  "standalone_analytics_capture": {
+    "path": "outputs/phase10d_analytics.txt",
+    "observations": 274,
+    "sheets": 26,
+    "charts": 7,
+    "wall_seconds_displayed": 13.7,
+    "artifact_scope": "completed Phase 10C fixture; no new backtests"
+  },
+  "report_regeneration_new_evaluations": 0,
+  "git_diff_check_passed": true
+}

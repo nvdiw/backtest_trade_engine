@@ -25,9 +25,9 @@ class StageProgressTests(unittest.TestCase):
         self.assertNotIn('2020-01-01', text)
         self.assertEqual(text.count('Current Score'), 1)
 
-    def test_auto_log_every_controls_test_blocks_and_includes_last_test(self):
+    def test_verbose_log_every_controls_test_blocks_and_includes_last_test(self):
         for frequency, shown in ((0, []), (1, ['a', 'b', 'c']), (2, ['b', 'c'])):
-            args = optimize.build_parser().parse_args(['--workers', '1', '--log-every', str(frequency)])
+            args = optimize.build_parser().parse_args(['--workers', '1', '--log-every', str(frequency), '--verbose-optimize'])
             state = dict(config={'strategy': 'ma', 'parameter_grid': {}}, cycle=1, total_evaluations=0)
             candidates = [dict(candidate_id=name, params={}) for name in ('a', 'b', 'c')]
             metrics = self.record()['result']
@@ -171,7 +171,7 @@ class StageProgressTests(unittest.TestCase):
         self.assertIn('NO_TRADES', progress.render(2, 2, 1, 2, 0))
 
     def test_real_stage_resume_displays_saved_and_new_rejections(self):
-        args = optimize.build_parser().parse_args(['--workers', '1', '--log-every', '1', '--min-trades', '30'])
+        args = optimize.build_parser().parse_args(['--workers', '1', '--log-every', '1', '--min-trades', '30', '--verbose-optimize'])
         state = dict(config={'strategy': 'ma', 'parameter_grid': {}}, cycle=1, total_evaluations=0)
         candidates = [dict(candidate_id='first', params={}), dict(candidate_id='second', params={})]
         metrics = self.record()['result']

@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,7 +41,11 @@ class TacticalBalanceGrowthTests(unittest.TestCase):
             self.assertEqual(account.tactical_balance, 1000.)
 
     def test_config_reaches_ma_execution(self):
-        self.assertTrue(getattr(MAStrategyConfig(), KEY))
+        # The declared default is editable; both explicit values must still
+        # reach execution. Do not prescribe a different production default.
+        default = getattr(MAStrategyConfig(), KEY)
+        self.assertIsInstance(default, bool)
+        self.assertEqual(getattr(build_validated_ma_strategy_config({}), KEY), default)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'candles.csv'
             write_candles(path)
@@ -66,7 +71,13 @@ class TacticalBalanceGrowthTests(unittest.TestCase):
         adapter = resolve_strategy('ma')
         profiles = adapter.discovered_profiles()
         for profile in ('risk', 'risk_core', 'portfolio', 'directional', 'full'):
-            self.assertEqual(profiles[profile][KEY], [False, True])
+            # JSON ranges are authoritative optimizer ranges, not a copy of
+            # the entire canonical legal domain.
+            source = Path(__file__).resolve().parents[1] / 'param_grids' / f'ma_{profile}.json'
+            declared = json.loads(source.read_text(encoding='utf-8'))[KEY]
+            self.assertEqual(profiles[profile][KEY], declared)
+            self.assertTrue(declared)
+            self.assertTrue(all(value in CANONICAL_PARAMETER_DOMAINS[KEY] for value in declared))
             adapter.module.validate_parameter_grid(profiles[profile])
         generator = SmartCandidateGenerator({KEY: [False, True]}, strategy_adapter=adapter)
         self.assertEqual({row[KEY] for row in generator.generate(10)}, {False, True})

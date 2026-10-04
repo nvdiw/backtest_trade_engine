@@ -61,10 +61,10 @@ def write_overview(output_dir, rows, keys, state):
     temporary.replace(path)
 
 
-def print_leaders(rows, output_dir):
+def print_leaders(rows, output_dir, detailed=False, cycle=None):
     if not rows:
         return
-    print('\nBEST COMBINATIONS NOW | ranked across Auto stages')
+    print(f'\nTOP CANDIDATES' + (f' — CYCLE {cycle}' if cycle is not None else '') + ' | canonical Auto ranking')
     for row in rows[:3]:
         def metric(key):
             value = row.get(key)
@@ -72,7 +72,7 @@ def print_leaders(rows, output_dir):
         print(f"  #{row['rank']} {row.get('decision', 'WATCH')} | "
               f"score {metric('robust_score')} | profit {metric('final_total_profit_percent')}% | "
               f"DD {metric('final_maximum_drawdown')}% | trades {metric('final_closed_trades')}")
-        for side in ('long', 'short'):
+        for side in (('long', 'short') if detailed else ()):
             enabled = row.get('enable_' + side)
             status = 'disabled' if enabled is False else 'enabled' if enabled is True else 'unspecified'
             print(f"    {side.upper()} ({status}) | trades {metric('final_' + side + '_trades')} | "

@@ -111,11 +111,11 @@ class MonthlyControlConfig:
     # Tactical balance increase after a profitable stopped month.
     monthly_compound: float = 3
     # Enable monthly profit stop behavior.
-    monthly_profit_close_filter: bool = True
+    monthly_profit_close_filter: bool = False
     # Enable monthly loss stop behavior.
     monthly_loss_close_filter: bool = False
     # Raise tactical balance to cash balance after 8% growth when both monthly stops are off.
-    tactical_balance_auto_growth_filter: bool = True
+    tactical_balance_auto_growth_filter: bool = False
 
 
 @dataclass
@@ -390,8 +390,8 @@ MA_SHORT_DEFAULTS = {}
 @dataclass
 class MAFeatureConfig:
     # Master switches for both directions; False overrides side-specific settings.
-    scale_enabled: bool = True
-    rsi_enabled: bool = True
+    scale_enabled: bool = False
+    rsi_enabled: bool = False
 
 
 MAStrategyConfig = make_dataclass(
@@ -508,8 +508,8 @@ CANONICAL_PARAMETER_DOMAINS = {
     "sharp_move_lookback_candles": [100, 200, 300, 450, 600, 800, 1000],
     "post_cross_penalty_candles": [5, 10, 15, 20, 30],
     # Indicator periods and filters
-    "ema_16_period": [10, 12, 14, 16, 18, 20, 24],
-    "ma_50_period": [35, 40, 45, 50, 55, 60, 70],
+    "ema_16_period": [10, 12, 14, 16, 18, 20, 24, 25],
+    "ma_50_period": [35, 40, 45, 50, 55, 60, 65, 70],
     "ma_100_period": [80, 90, 100, 102, 110, 125, 140],
     "ma_200_period": [160, 180, 198, 200, 220, 240, 260],
     "period_adx": [8, 10, 12, 14, 16, 18, 21],

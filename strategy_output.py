@@ -149,7 +149,7 @@ def export_evaluations(directory, *, cycle=None, combined=False):
                 entry[key] = int(entry[key])
     sources = source_files(directory)
     standard = directory / 'optimization_results.csv'
-    if standard.exists():
+    if standard.exists() and standard not in sources:
         sources.append(standard)
     entries = []
     obsolete_exports = []

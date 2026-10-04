@@ -1,6 +1,6 @@
 """Small console progress renderer shared by optimizer components."""
 
-from collections import Counter
+from collections import Counter, deque
 import sys
 import re
 
@@ -48,6 +48,16 @@ class StageProgress:
         self.profitable = self.losing = self.flat = 0
         self.reasons = Counter()
         self.best_observed = self.best_eligible = self.current = None
+        self._rate_samples = deque(maxlen=4)
+
+    def recent_rate(self, processed, elapsed):
+        """Stage-local rolling display rate; never influences search decisions."""
+        self._rate_samples.append((processed, elapsed))
+        first_count, first_elapsed = self._rate_samples[0]
+        span = elapsed-first_elapsed
+        if len(self._rate_samples)>1 and span>0:
+            return (processed-first_count)/span
+        return processed/elapsed if elapsed>0 else 0.
 
     def observe(self, record):
         result = record.get('result') or {}
@@ -117,9 +127,10 @@ class StageProgress:
             f"  Best Score    : {self._metric(self.best_score, 'score'):>12}  |  Best Profit    : {self._metric(self.best_observed, 'total_profit_percent', True):>12}",
         ]
 
-    def render(self, completed, total, speed, elapsed, eta):
+    def render(self, completed, total, speed, elapsed, eta, workers=None, reused=None):
+        resources = (f' | workers={workers}' if workers is not None else '') + (f' | reused={reused}' if reused is not None else '')
         lines = ([self.render_test(completed, total)] if self.current else []) + [
-                 f'  SUMMARY [{completed:,}/{total:,}] | {speed:.2f} tests/s | elapsed={elapsed:.1f}s | ETA={eta:.1f}s',
+                 f'  SUMMARY [{completed:,}/{total:,}] | {speed:.2f} tests/s | {speed*60:.1f} candidates/min | elapsed={elapsed:.1f}s | ETA={eta:.0f}s{resources}',
                  f'  eligible={self.eligible} rejected={self.rejected} errors={self.errors} | '
                  f'PROFIT={self.profitable} LOSS={self.losing} FLAT={self.flat}',
                  f'  Best Score test: {self._identity(self.best_score)} | {self._status(self.best_score)}',
@@ -163,8 +174,9 @@ def _show_loading_progress(label, completed, total):
         return
     percent = 100.0 * completed / max(1, total)
     end = "\n" if completed >= total else ""
+    prefix = '\r' if sys.stdout.isatty() else ''
     print(
-        f"\r{label}: {percent:6.2f}% ({completed:,}/{total:,})",
+        f"{prefix}{label}: {percent:6.2f}% ({completed:,}/{total:,})",
         end=end,
         flush=True,
     )

@@ -7,8 +7,12 @@ def apply_activity_defaults(args, arguments, strategy_identifier):
         return
     if any(item.split('=', 1)[0] == '--auto-min-trades-per-day' for item in arguments):
         return
-    if strategy_identifier == 'pulse_strategy:pulse_strategy':
-        args.auto_min_trades_per_day = 10.0 if args._detected_timeframe == '1m' else 0.0
+    from strategy_adapter import resolve_strategy
+    adapter = getattr(args, '_strategy_adapter', None) or resolve_strategy(strategy_identifier)
+    defaults = adapter.optimizer_capability('activity_defaults', {})
+    value = defaults.get(args._detected_timeframe, defaults.get('*'))
+    if value is not None:
+        args.auto_min_trades_per_day = value
 
 
 def apply_timeframe_defaults(args, arguments):
