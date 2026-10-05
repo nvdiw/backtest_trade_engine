@@ -59,7 +59,7 @@ from optimizer_evidence import apply_profit_learning, chronological_probe_indice
 from surrogate_diagnostics import probe_diagnostics, rolling_probe_splits, conservative_trust, selection_metrics
 from surrogate_history import balanced_history, SAMPLE_METHOD, cycle_number
 from surrogate_reporting import bind_selection_provenance, selection_outcomes
-from search_progress import update_search_progress
+from search_progress import update_search_progress, recovery_active, stagnation_stop_due
 from optimizer_candidates import (
     build_ma_strategy_config, grid_size, iter_grid_candidates, _nearest_value, is_valid_candidate, SmartCandidateGenerator
 )
@@ -1599,6 +1599,8 @@ def _auto_configuration(args, profile, grid, base_tune, base_description, resolv
         "base_source": base_description,
         "base_tune": base_tune,
         "tests_per_cycle": args.auto_tests,
+        "stagnation_stop_cycles": int(getattr(args, 'stagnation_stop_cycles', 100)),
+        "stagnation_min_improvement": float(getattr(args, 'stagnation_min_improvement', .1)),
         "validation_top": args.auto_validation_top,
         "stress_top": args.auto_stress_top,
         "final_top": args.auto_final_top,
@@ -2141,6 +2143,8 @@ def _select_surrogate_candidates(
     model_trust = diagnostics['rolling_validation']['model_trust']
     random_boost = min(.20, max(0.0, float(features.get('stagnation_random_boost', 0.0))))
     quality_fraction = max(.05, 0.25 + 0.25 * model_trust - random_boost)
+    if features.get('stagnation_recovery'):
+        quality_fraction = min(.20, quality_fraction)
     from surrogate_diagnostics import TwoStageSurrogate
     use_two_stage = (features.get('surrogate_model') == 'two_stage' and min(targets) >= 0
                      and sum(value > 0 for value in targets) >= 16 and sum(value == 0 for value in targets) >= 16)
@@ -4383,6 +4387,10 @@ def run_auto_optimization(args, grid=None):
         saved_runtime_config = state.get("config") or {}
         saved_runtime_config.setdefault("strategy", LEGACY_STRATEGY_ID)
         saved_runtime_config.setdefault("parameter_grid_source", None)
+        # Search patience is a runtime control, so a stopped campaign can resume
+        # with a larger limit or disabled stopping without changing observations.
+        for key in ('stagnation_stop_cycles', 'stagnation_min_improvement'):
+            saved_runtime_config[key] = config[key]
         # Legacy checkpoints predate strategy-owned data metadata.  Their saved
         # ranges remain authoritative; adding current equivalent metadata keeps
         # them resumable without weakening checks for all newly created runs.
@@ -4625,6 +4633,12 @@ def run_auto_optimization(args, grid=None):
             print(f"Recovered missing cycle-boundary snapshot: {recovered_snapshot}")
 
     cycle_limit = max(0, int(args.auto_cycles))
+    state.pop('stop_reason', None)
+    state['config'].update(
+        stagnation_stop_cycles=int(getattr(args, 'stagnation_stop_cycles', 100)),
+        stagnation_min_improvement=float(getattr(args, 'stagnation_min_improvement', .1)))
+    if not state.get('search_progress') and getattr(args, '_staged_search_progress', None):
+        state['search_progress'] = json.loads(json.dumps(args._staged_search_progress))
     # Disk history is loaded once per process. Subsequent cycles extend these
     # caches with only their new plans/results instead of rescanning everything.
     seen_cache = None
@@ -4634,7 +4648,12 @@ def run_auto_optimization(args, grid=None):
         history_cache = list({row['candidate_id']: row for row in combined}.values())
     try:
         while cycle_limit == 0 or state["cycles_completed"] < cycle_limit:
+            if not getattr(args, '_stagnation_defer_stop', False) and stagnation_stop_due(
+                    state.get('search_progress', {}), getattr(args, 'stagnation_stop_cycles', 100)):
+                state['stop_reason'] = 'stagnation'
+                break
             cycle = int(state["cycle"])
+            recovering = recovery_active(state.get('search_progress', {}))
             cycle_timer = time.perf_counter()
             cycle_evaluations_before = int(state.get('total_evaluations', 0))
             cycle_dir = output_dir / "cycles" / f"cycle_{cycle:06d}"
@@ -4720,14 +4739,14 @@ def run_auto_optimization(args, grid=None):
                     parameter_importance={
                         key: item.get("weight", 1.0) for key, item in importance.items()
                     },
-                    mutation_guidance=mutation_guidance,
+                    mutation_guidance={} if recovering else mutation_guidance,
                     refinement_round=max(1, cycle - 1),
                     strategy_adapter=_adapter_from_args(args),
                 )
                 generator.seen.update(seen_cache)
                 focus_plan, focused = {}, []
                 block_plan = {}
-                if optimizer_features.get('block_search'):
+                if optimizer_features.get('block_search') and not recovering:
                     from optimizer_blocks import parameter_blocks, plan_block
                     from directional_focus import generate_focused
                     block_plan = plan_block(parameter_blocks(_adapter_from_args(args), grid, profiles),
@@ -4736,7 +4755,7 @@ def run_auto_optimization(args, grid=None):
                         anchor = {**base_tune, **continuation_base, **generator.baseline}
                         focused = generate_focused(generator, int(args.auto_tests * block_plan['fraction']),
                                                    block_plan, anchor)
-                if optimizer_features.get('direction_focus'):
+                if optimizer_features.get('direction_focus') and not recovering:
                     from directional_focus import plan_focus, generate_focused
                     focus_plan = plan_focus(eligible_parents or focus_seed.get('hall', []), grid,
                         _adapter_from_args(args), state.get('direction_focus'), continuation_base)
@@ -4756,6 +4775,7 @@ def run_auto_optimization(args, grid=None):
                         pool_target,
                         elites=elite_records,
                         progress_label="Generating candidate pool",
+                        recovery=recovering,
                     )
                     if elite_records else generator.generate(
                         pool_target, progress_label="Generating candidate pool"
@@ -4778,13 +4798,16 @@ def run_auto_optimization(args, grid=None):
                     args.auto_tests - len(focused),
                     keys,
                     grid,
-                    {**optimizer_features, 'stagnation_random_boost': state.get('search_progress', {}).get('random_boost', 0.0)},
+                    {**optimizer_features,
+                     'stagnation_recovery': recovering,
+                     'exploration_floor': recovering or optimizer_features.get('exploration_floor', False),
+                     'stagnation_random_boost': .20 if recovering else state.get('search_progress', {}).get('random_boost', 0.0)},
                     args.seed + cycle - 1,
                     parameter_importance=importance,
                 )
                 selected_before_transfer = list(generated)
                 imported = []
-                if transfer:
+                if transfer and not recovering:
                     imported = [params for params in transfer.get('proposals', [])
                                 if _candidate_signature(params, keys) not in seen_cache][:max(1, (args.auto_tests - len(focused)) // 2)]
                     chosen = {_candidate_signature(params, keys) for params in imported}
@@ -5209,10 +5232,10 @@ def run_auto_optimization(args, grid=None):
                 temporal_audit_wall_time=temporal_wall,
                 temporal_percentage_of_measured_stage_wall_time=100*temporal_wall/(stage_wall+temporal_wall) if stage_wall+temporal_wall else None,
                 cpu_time_available=False))
-            progress = update_search_progress(state, finalists, cycle, time.perf_counter()-cycle_timer,
+            progress = update_search_progress(state, finalists, temporal_cycle, time.perf_counter()-cycle_timer,
                                               int(state.get('total_evaluations', 0))-cycle_evaluations_before)
             _write_json(output_dir / 'search_progress.json', progress)
-            print(f"Search progress: {progress['stalled_cycles']} cycles without Final return improvement | random boost {progress['random_boost']:.0%}")
+            print(f"Search progress: {progress['stalled_cycles']} cycles without meaningful improvement | {progress['status']} | random boost {progress['random_boost']:.0%}")
             state.update({
                 "cycles_completed": state["cycles_completed"] + 1,
                 "cycle": cycle + 1,
@@ -5283,6 +5306,10 @@ def run_auto_optimization(args, grid=None):
                         for key, item in directed
                     )
                 )
+            if not getattr(args, '_stagnation_defer_stop', False) and progress['stop_due']:
+                state['stop_reason'] = 'stagnation'
+                print('Stopping safely after stagnation; completed results and winners retained.')
+                break
     except KeyboardInterrupt:
         state.update({"status": "interrupted", "updated_at": _timestamp_now()})
         _write_json(state_path, state)
@@ -5296,7 +5323,7 @@ def run_auto_optimization(args, grid=None):
         print(f"Campaign report: {output_dir / 'CAMPAIGN.md'}")
         return hall[0] if hall else None
 
-    state.update({"status": "completed", "updated_at": _timestamp_now()})
+    state.update({"status": "stagnated" if state.get('stop_reason') == 'stagnation' else "completed", "updated_at": _timestamp_now()})
     _write_json(state_path, state)
     _write_auto_reports(
         output_dir, hall, importance, state, keys,
@@ -7414,7 +7441,13 @@ def run_staged_optimization(args):
 
     total_limit = max(0, int(args.auto_cycles))
     internal_limit = max(500, int(args.snapshot_top) * 5)
+    state.pop('stop_reason', None)
     while total_limit == 0 or state["cycles_completed"] < total_limit:
+        if stagnation_stop_due(state.get('search_progress', {}),
+                               getattr(args, 'stagnation_stop_cycles', 100),
+                               block_complete=int(state.get('phase_index', 0)) == 0):
+            state['stop_reason'] = 'stagnation'
+            break
         phase_index = int(state.get("phase_index", 0)) % phase_count
         phase_name, profile_name = staged_phases[phase_index]
         phase_grid = parameter_profiles[profile_name]
@@ -7434,6 +7467,8 @@ def run_staged_optimization(args):
         phase_args._temporal_cycle_offset = int(state['cycles_completed'])
         phase_args._temporal_output_dir = str(output_dir)
         phase_args._temporal_archive = archive
+        phase_args._stagnation_defer_stop = True
+        phase_args._staged_search_progress = state.get('search_progress', {})
         phase_args.profile = profile_name
         phase_args.output_dir = str(phase_dir)
         phase_args.auto_cycles = int(args.stage_cycles)
@@ -7465,6 +7500,9 @@ def run_staged_optimization(args):
             return archive[0] if archive else None
 
         phase_hall = _load_json(phase_dir / "hall_of_fame.json", []) or []
+        if phase_state.get('search_progress'):
+            state['search_progress'] = phase_state['search_progress']
+            _write_json(output_dir / 'search_progress.json', state['search_progress'])
         if phase_hall:
             baseline = dict(phase_hall[0]["effective_params"])
             archive = _merge_staged_archive(
@@ -7485,6 +7523,7 @@ def run_staged_optimization(args):
                                   excel_enabled=bool(args.excel_top), state=state)
         if state["phase_index"] >= phase_count:
             snapshot_dir = output_dir / "snapshots" / f"cycles_{state['cycles_completed']:06d}"
+            snapshot_dir.mkdir(parents=True, exist_ok=True)
             _write_staged_ranking(
                 output_dir, archive, args.snapshot_top, snapshot_dir=snapshot_dir,
                 excel_enabled=False, state=state,
@@ -7576,8 +7615,14 @@ def run_staged_optimization(args):
                 f"top {min(len(archive), args.snapshot_top)} snapshot: {snapshot_dir}"
             )
         _write_json(state_path, state)
+        if stagnation_stop_due(state.get('search_progress', {}),
+                               getattr(args, 'stagnation_stop_cycles', 100),
+                               block_complete=state['phase_index'] == 0):
+            state['stop_reason'] = 'stagnation'
+            print('Stopping staged campaign after a complete parameter block without meaningful improvement.')
+            break
 
-    state.update({"status": "completed", "updated_at": _timestamp_now()})
+    state.update({"status": "stagnated" if state.get('stop_reason') == 'stagnation' else "completed", "updated_at": _timestamp_now()})
     _write_json(state_path, state)
     _write_staged_ranking(output_dir, archive, args.snapshot_top,
                           excel_enabled=bool(args.excel_top), state=state)
@@ -8165,6 +8210,10 @@ def _main(argv=None):
         )
     if args.auto_cycles < 0:
         raise SystemExit("--auto-cycles cannot be negative")
+    if args.stagnation_stop_cycles < 0:
+        raise SystemExit('--stagnation-stop-cycles cannot be negative')
+    if not math.isfinite(args.stagnation_min_improvement) or args.stagnation_min_improvement < 0:
+        raise SystemExit('--stagnation-min-improvement must be finite and non-negative')
     if args.auto_advanced_min_candidates <= 0:
         raise SystemExit("--auto-advanced-min-candidates must be greater than zero")
     if not 0 <= args.auto_halving_rungs <= 4:

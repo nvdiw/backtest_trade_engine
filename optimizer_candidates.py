@@ -369,10 +369,20 @@ class SmartCandidateGenerator:
                 _show_loading_progress(progress_label, len(candidates), count)
         return candidates
 
-    def generate_auto(self, count, elites=None, progress_label=None):
+    def generate_auto(self, count, elites=None, progress_label=None, recovery=False):
         """Keep global exploration and coordinated large jumps in every cycle."""
         if not elites:
             return self.generate(count, progress_label=progress_label)
+        if recovery:
+            diverse = []
+            distance = max(1, math.ceil(len(self.mutable_keys) * .20))
+            for elite in elites[:50]:
+                if all(sum(elite['params'].get(key) != parent['params'].get(key)
+                           for key in self.mutable_keys) >= distance for parent in diverse):
+                    diverse.append(elite)
+                if len(diverse) >= 12:
+                    break
+            elites = diverse or elites[:1]
         self._queue_elite_neighbors(elites)
         candidates = []
         attempts = 0
@@ -380,13 +390,13 @@ class SmartCandidateGenerator:
         while len(candidates) < count and attempts < max_attempts:
             attempts += 1
             roll = self.random.random()
-            if roll < 0.25:
+            if roll < (0.45 if recovery else 0.25):
                 source = 'random'
                 candidate = self._random_candidate()
-            elif roll < 0.40:
+            elif roll < (0.55 if recovery else 0.40):
                 source = 'crossover'
                 candidate = self._crossover_candidate(elites, progress=0.85)
-            elif roll < 0.65:
+            elif roll < (0.90 if recovery else 0.65):
                 source = 'wide_mutation'
                 candidate = self._guided_candidate(elites, wide=True)
             elif self.local_queue and self.random.random() < 0.50:

@@ -389,8 +389,12 @@ def build_parser():
     auto.add_argument(
         "--auto-cycles", "--cycles", type=int, default=0,
         metavar="N",
-        help="TOTAL completed Auto cycles, including prior cycles on resume; 0 runs until Ctrl+C",
+        help="TOTAL completed Auto cycles, including prior cycles on resume; 0 has no cycle limit (stagnation stop still applies)",
     )
+    auto.add_argument('--stagnation-stop-cycles', type=int, default=100, metavar='N',
+                      help='stop after N cycles without meaningful improvement; 0 disables; staged waits for a full block')
+    auto.add_argument('--stagnation-min-improvement', type=float, default=.1, metavar='PP',
+                      help='minimum Final return gain in percentage points to reset stagnation (default: 0.1)')
     auto.add_argument(
         "--auto-discovery-start", default=DEFAULT_AUTO_DISCOVERY_START,
         metavar="DATE|INDEX",
