@@ -28,6 +28,11 @@ def validate_result(result, identifier):
     if result['closed_trades'] < 0 or int(result['closed_trades']) != result['closed_trades']:
         raise ValueError(f'{identifier}: closed_trades must be a nonnegative integer')
     portable(result)
+    from reporting_contract import metric_rows
+    invalid = [row for row in metric_rows(result) if row['status'] == 'INVALID'
+               and row['metric'] in result and result[row['metric']] is not None]
+    if invalid:
+        raise ValueError(f"{identifier}: invalid report metric {invalid[0]['metric']}: {invalid[0]['reason']}")
     return {key: 'AVAILABLE' if key in result and result[key] is not None else 'NA'
             for key in COMMON_REPORT_METRICS}
 

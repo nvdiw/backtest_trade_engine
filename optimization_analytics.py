@@ -314,11 +314,13 @@ def recommendations(frame, leaders):
 
 def build_report(directory, config=AnalysisConfig(), excel=True, runtime_summary=None, progress=None):
     """Library calls remain quiet; CLI callers opt into parent-only live UX."""
+    from reporting_job import ReportJob
+    job = ReportJob(directory, progress)
     if progress is None:
-        return _build_report(directory, config, excel, runtime_summary, None)
+        return job.publish_analytics(config, excel, runtime_summary)
     with progress.watch():
         try:
-            return _build_report(directory, config, excel, runtime_summary, progress)
+            return job.publish_analytics(config, excel, runtime_summary)
         except KeyboardInterrupt:
             progress.emit('INTERRUPTED', 'Analytics interrupted. Optimizer state was not changed; partial report artifacts may remain.')
             raise
@@ -435,7 +437,7 @@ def _build_report(directory, config, excel, runtime_summary, progress):
         'Current dataset coverage is observed now, not proof of the original dataset contents.',
         'Nested walk-forward/holdout results remain in their original reports; they do not feed research rankings.',
         'Legacy summary sheets show at most 5000 rows; All Results and lossless export retain full observations.',
-        'Large All Results tables pack secondary scalar metrics into typed JSON; primary metrics remain sortable columns.',
+        'All Results uses a fixed primary schema; plugin scalar extensions remain in typed JSON.',
         'Nested trade payloads and original source fields remain in the lossless dataset export.',
         'All-reason rejection percentages can sum above 100%; primary reasons form the exclusive funnel.',
         'Gross profit/loss and expectancy retain the engine closed-trade accounting; net profit includes open PnL.',
@@ -445,6 +447,10 @@ def _build_report(directory, config, excel, runtime_summary, progress):
     if progress:
         progress.phase('Building AnalyticsSnapshot')
     snapshot = build_snapshot(frame, metadata, tables, original_hall, directory)
+    from reporting_contract import SCHEMA_VERSION, METRICS
+    write_json(output / 'output_contract.json', dict(schema_version=SCHEMA_VERSION,
+        report_kind='optimization', metrics=METRICS,
+        missing_data_policy='Unavailable evidence is explicit; no synthetic zeroes'))
     if runtime_summary is not None:
         snapshot.runtime = runtime_summary
     sources = chart_tables(snapshot)
@@ -547,6 +553,8 @@ def _build_report(directory, config, excel, runtime_summary, progress):
                         item.update(sheet='Parameter Importance', anchor='I2')
                 writer.book.remove(temporary)
             write_json(output/'chart_manifest.json', getattr(writer.book,'_chart_manifest',[]))
+            write_json(output/'chart_coverage.json', writer.book._chart_coverage)
+            pd.DataFrame(writer.book._chart_coverage).to_csv(analysis/'chart_coverage.csv', index=False)
             from report_style import style_report
             if progress:
                 progress.phase('Formatting workbook and charts')
@@ -626,8 +634,17 @@ def _build_report(directory, config, excel, runtime_summary, progress):
             xlsx_sheets=len(writer.book.worksheets),
             xlsx_charts=sum(len(sheet._charts) for sheet in writer.book.worksheets),
             xlsx_tables=sum(len(sheet.tables) for sheet in writer.book.worksheets)))
+    if not excel:
+        from analytics_dashboard import chart_coverage
+        coverage = chart_coverage(None)
+        for row in coverage:
+            row.update(status='DISABLED', reason='Excel generation was disabled for this report job')
+        write_json(output/'chart_coverage.json', coverage)
+        pd.DataFrame(coverage).to_csv(analysis/'chart_coverage.csv', index=False)
     timings['total_reporting_seconds'] = time.perf_counter() - began
     write_json(output / 'report_performance.json', timings)
+    from reporting_job import ReportJob
+    ReportJob(output).publish_index('optimization')
     # Publish pointer only after every artifact succeeds.
     write_json(directory / 'analytics_latest.json', dict(path=str(output.resolve()), generated_at=metadata['generated_at']))
     if progress:

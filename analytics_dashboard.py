@@ -35,7 +35,8 @@ def candidate_months(candidate_id, metrics, scope='Final only; partial months re
     """One selected candidate's recorded months, never overlapping stage sums."""
     months=metrics.get('monthly_results')
     if isinstance(months,list):
-        return [dict(candidate_id=candidate_id,**item) for item in months if isinstance(item,dict)]
+        return [{**item, 'candidate_id': candidate_id, 'evidence_scope': item.get('evidence_scope', scope)}
+                for item in months if isinstance(item,dict)]
     if isinstance(metrics.get('monthly_returns'),list):
         start=metrics.get('backtest_start') or metrics.get('range_start')
         return [dict(candidate_id=candidate_id,
@@ -98,8 +99,8 @@ def build_snapshot(frame, metadata, tables, hall, directory):
     if top.empty:
         top = pd.DataFrame({'Status': ['No persisted optimizer finalists; research rankings are on legacy sheets.']})
     numeric_keys = ('objective_score', 'total_profit_percent', 'maximum_drawdown')
-    values = {key: pd.to_numeric(frame[key], errors='coerce').replace([np.inf, -np.inf], np.nan)
-              for key in numeric_keys if key in frame}
+    values = {key: pd.to_numeric(frame.get(key, pd.Series(np.nan, index=frame.index)),
+              errors='coerce').replace([np.inf, -np.inf], np.nan) for key in numeric_keys}
     progress = []
     for cycle, group in frame.groupby('cycle', sort=True):
         row = dict(cycle=cycle, evaluated=len(group), unique_candidates=group.candidate_id.nunique())
@@ -170,19 +171,19 @@ def build_snapshot(frame, metadata, tables, hall, directory):
     blobs.extend(metadata['optimizer_config'].get('parameter_grid', {}).keys())
     blobs.extend(key for key in frame if frame[key].map(lambda value: isinstance(value, (list, dict, tuple))).any())
     raw = frame.drop(columns=blobs, errors='ignore')
-    if raw.size > 250_000:
-        primary = [key for key in CORE_RESULT_COLUMNS if key in raw]
-        additional = [key for key in raw if key not in primary]
-        packed = [json.dumps({key:cell_value(value) for key,value in zip(additional,row)},
-                           ensure_ascii=False,separators=(',',':'))
-                  for row in raw[additional].itertuples(index=False,name=None)]
-        raw = raw[primary].copy()
-        raw['additional_scalar_metrics_json'] = packed
-    direction_columns = [k for k in ('candidate_id', 'long_trades', 'short_trades', 'long_wins', 'short_wins',
-                                     'long_profit', 'short_profit') if k in top]
-    directions = top[direction_columns] if any(key != 'candidate_id' for key in direction_columns) else pd.DataFrame()
+    # One sortable schema for every plugin. Extension metrics have a fixed
+    # JSON column, while the lossless source still retains every original field.
+    additional = [key for key in raw if key not in CORE_RESULT_COLUMNS]
+    packed = [json.dumps({key:cell_value(value) for key,value in zip(additional,row)},
+                       ensure_ascii=False,separators=(',',':'))
+              for row in raw[additional].itertuples(index=False,name=None)] if additional else ['{}']*len(raw)
+    raw = raw.reindex(columns=CORE_RESULT_COLUMNS).copy()
+    raw['additional_scalar_metrics_json'] = packed
+    from reporting_contract import DIRECTION_COLUMNS, MONTH_COLUMNS, normalize_months
+    directions = top.reindex(columns=DIRECTION_COLUMNS) if 'candidate_id' in top else pd.DataFrame(columns=DIRECTION_COLUMNS)
     return AnalyticsSnapshot(metadata, tables, top, pd.DataFrame(progress), pd.DataFrame(stages),
-                             runtime, diagnostics, raw, pd.DataFrame(monthly), directions)
+                             runtime, diagnostics, raw,
+                             pd.DataFrame(normalize_months(monthly), columns=MONTH_COLUMNS), directions)
 
 
 def cell_value(value):
@@ -197,7 +198,8 @@ def cell_value(value):
 def chart_tables(snapshot):
     """Shared chart sources: full analytical exports, bounded scatter display only."""
     raw = snapshot.all_results
-    risk = pd.DataFrame()
+    risk = pd.DataFrame(columns=['candidate_id','cohort_id','stage','objective_score',
+        'total_profit_percent','maximum_drawdown','closed_trades','drawdown_magnitude_percent','hof','finalist'])
     if {'maximum_drawdown','total_profit_percent','cohort_id','configuration_id','stage'} <= set(raw):
         final = raw[raw.stage.eq('final')]
         population = final if not final.empty else raw
@@ -213,7 +215,8 @@ def chart_tables(snapshot):
             ids = set(snapshot.top_candidates.get('candidate_id', []))
             risk['hof'] = risk.candidate_id.isin(ids) if 'candidate_id' in risk else False
             risk['finalist'] = risk.stage.eq('final')
-    runtime = pd.DataFrame(snapshot.runtime.get('stages', []))
+    runtime = pd.DataFrame(snapshot.runtime.get('stages', [])).reindex(columns=[
+        'stage','cycle','wall_seconds','evaluations','evaluations_per_second'])
     summaries = []
     if {'stage','wall_seconds'} <= set(runtime):
         total = pd.to_numeric(runtime.wall_seconds,errors='coerce').sum(min_count=1)
@@ -225,10 +228,12 @@ def chart_tables(snapshot):
                 summaries.append(dict(grain=grain,component=label,seconds=seconds,
                     share_percent=100*seconds/total if total else None,evaluations=evaluations,
                     eval_per_second=evaluations/seconds if evaluations is not None and seconds else None))
-    return {'optimization_progress': snapshot.progress, 'stage_funnel': snapshot.stages,
+    return {'job_results': snapshot.all_results,
+            'optimization_progress': snapshot.progress, 'stage_funnel': snapshot.stages,
             'candidate_risk_reward': risk, 'monthly_performance': snapshot.monthly,
             'directional_performance': snapshot.directions,
-            'runtime_stages': runtime, 'runtime_summary': pd.DataFrame(summaries)}
+            'runtime_stages': runtime, 'runtime_summary': pd.DataFrame(summaries,
+                columns=['grain','component','seconds','share_percent','evaluations','eval_per_second'])}
 
 
 def write_table(book, name, table, *, final_formats=False, progress=None):
@@ -241,7 +246,13 @@ def write_table(book, name, table, *, final_formats=False, progress=None):
     began = time.perf_counter()
     sheet = book.create_sheet(name)
     if table.empty:
-        table = pd.DataFrame({'Status': ['NA — no compatible observations recorded.']})
+        if len(table.columns):
+            # Keep the same headers even when a plugin supplies no evidence.
+            table = table.copy()
+            table.loc[0] = [None] * len(table.columns)
+            table.iloc[0, 0] = 'NA — no compatible observations recorded.'
+        else:
+            table = pd.DataFrame({'Status': ['NA — no compatible observations recorded.']})
     headers = [str(key) for key in table.columns]
     canonical = {label:key for key,label in TOP_LABELS.items()}
     keys = [canonical.get(header, header) for header in headers]
@@ -261,6 +272,9 @@ def write_table(book, name, table, *, final_formats=False, progress=None):
         for column, (value, fmt) in enumerate(zip(row, formats), 1):
             value = cell_value(value)
             cell = Cell(sheet, row=index, column=column, value=value)
+            # Plugin text is source data, not an Excel formula.
+            if isinstance(value, str):
+                cell.data_type = 's'
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 cell.number_format = fmt
             cells.append(cell)
@@ -412,7 +426,12 @@ def write_dashboard(book, snapshot, progress=None):
     dash.merge_cells('A16:L16')
     dash['A16'] = f'Winner triage: {first.get("decision", "NA")}. Final long sample: {first.get("long_evidence_status", "NA")}; short sample: {first.get("short_evidence_status", "NA")}.'
     dash['A16'].font = Font(size=10, color='9C5700')
-    views = [('Top Candidates', snapshot.top_candidates.head(20).rename(columns=TOP_LABELS)), ('Optimization Progress', snapshot.progress),
+    top_columns = ['rank','candidate_id','score','HOF','decision',*TOP_METRICS,
+                   'discovery_score','validation_score','stress_score','walk_forward_score','final_score']
+    top_view = snapshot.top_candidates.head(20).reindex(columns=top_columns).copy()
+    if 'candidate_id' not in snapshot.top_candidates:
+        top_view['candidate_id'] = 'No persisted optimizer finalists'
+    views = [('Top Candidates', top_view.rename(columns=TOP_LABELS)), ('Optimization Progress', snapshot.progress),
              ('Stage Funnel', snapshot.stages), ('Parameter Analysis', snapshot.tables['parameter_stability']),
              ('Monthly Performance', snapshot.monthly), ('Long vs Short', snapshot.directions),
              ('Runtime Performance', pd.DataFrame([(key, value) for key, value in run.items()
@@ -494,12 +513,15 @@ def write_dashboard(book, snapshot, progress=None):
             chart(book, target, evidence, list(shown).index('parameter')+1, list(shown).index('importance')+1,
                   f'{stage}: research-score importance', 'A2', 'horizontal')
             evidence.sheet_state = 'hidden'
-    if not snapshot.monthly.empty and 'return_fraction' in snapshot.monthly:
-        center = snapshot.monthly.candidate_id.iloc[0]
-        monthly = write_table(book, 'Monthly Chart Data', snapshot.monthly[snapshot.monthly.candidate_id.eq(center)])
+    if not snapshot.monthly.empty:
+        center = first.get('candidate_id')
+        observations = snapshot.monthly[snapshot.monthly.candidate_id.eq(center)]
+        monthly = write_table(book, 'Monthly Chart Data', observations)
         headers = [c.value for c in monthly[1]]
-        chart(book, sheets['Monthly Performance'], monthly, headers.index('month')+1, headers.index('return_fraction')+1,
-              f'Best optimizer candidate: {"Selected" if selected_scope else "Final"} monthly returns (fraction)', 'J2')
+        metric = ('return_fraction' if pd.to_numeric(observations.return_fraction, errors='coerce').notna().any()
+                  else 'net_return_percent')
+        chart(book, sheets['Monthly Performance'], monthly, headers.index('month')+1, headers.index(metric)+1,
+              f'Best optimizer candidate: {"Selected" if selected_scope else "Final"} monthly returns ({"fraction" if metric == "return_fraction" else "percent"})', 'J2')
         monthly.sheet_state = 'hidden'
     for metric, title, anchor in [('best_objective_score','Best stage objective score by cycle','U2'),
                                   ('best_total_profit_percent','Best observed profit by cycle (%)','U17')]:
@@ -525,4 +547,37 @@ def write_dashboard(book, snapshot, progress=None):
     dash.page_setup.orientation = 'landscape'
     dash.page_setup.paperSize = dash.PAPERSIZE_A3
     dash.page_setup.fitToWidth = 1
+    coverage = chart_coverage(book)
+    write_table(book, 'Chart Coverage', pd.DataFrame(coverage))
+    book._chart_coverage = coverage
     return time.perf_counter()-started
+
+
+def chart_coverage(book):
+    """A stable registry: missing charts remain explicit rather than disappearing."""
+    specifications = [
+        ('retained_best', 'Dashboard', 'best score by cycle', 'Persisted HOF or stage objective scores'),
+        ('top_candidates', 'Dashboard', 'Top optimizer candidates', 'Persisted optimizer winner/ranking'),
+        ('stage_funnel', 'Dashboard', 'Candidate funnel', 'Recorded stage entries'),
+        ('risk_reward', 'Dashboard', 'Profit vs drawdown', 'Finite profit and drawdown in one comparable cohort'),
+        ('runtime_stage', 'Runtime Performance', 'Recorded runtime by stage', 'Recorded stage wall time'),
+        ('runtime_cycle', 'Optimization Progress', 'Recorded evaluations per second', 'Recorded cycle evaluations and wall time'),
+        ('parameter_importance', 'Parameter Importance', 'research-score importance', 'Comparable research-score parameter importance'),
+        ('monthly_returns', 'Monthly Performance', 'monthly returns', 'Selected candidate recorded monthly fraction or percent returns'),
+        ('objective_progress', 'Optimization Progress', 'Best stage objective score', 'Finite stage objective scores'),
+        ('profit_progress', 'Optimization Progress', 'Best observed profit', 'Recorded profit percent'),
+        ('directional_profit', 'Long vs Short', 'directional profit', 'Recorded long/short cash profit'),
+    ]
+    manifest = getattr(book, '_chart_manifest', [])
+    rows = []
+    for key, sheet, fragment, requirement in specifications:
+        matches = [item for item in manifest if fragment.lower() in item['title'].lower()]
+        # The retained view falls back to the explicitly labelled stage objective.
+        if key == 'retained_best' and not matches:
+            matches = [item for item in manifest if item['sheet'] == 'Dashboard'
+                       and 'Best stage objective by cycle' in item['title']]
+        rows.append(dict(chart=key, sheet=sheet, status='GENERATED' if matches else 'UNAVAILABLE',
+                         reason='' if matches else 'Required evidence unavailable: '+requirement,
+                         title=matches[0]['title'] if matches else None,
+                         source=matches[0]['source_range'] if matches else None))
+    return rows

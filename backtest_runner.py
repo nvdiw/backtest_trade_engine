@@ -23,7 +23,23 @@ class BacktestJob:
     finalize: object = None
 
     def run(self, strategy):
-        return self.runner.run(strategy, features=self.features, finalize=self.finalize)
+        result = self.runner.run(strategy, features=self.features, finalize=self.finalize)
+        engine = self.runner.engine
+        if getattr(engine, 'write_trades', False):
+            # Publication happens after finalizers/charts have attached all
+            # outputs. Optimizer workers remain result-only, without disk I/O.
+            from strategy_adapter import _plain_config_values
+            from reporting_job import ReportJob
+            config = getattr(strategy, 'config', None)
+            if config is not None:
+                parameters = _plain_config_values(config)
+            else:
+                from pathlib import Path
+                import json
+                path = Path(engine.output_dir) / 'params.json'
+                parameters = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+            ReportJob(engine.output_dir).publish_result(result, parameters)
+        return result
 
 
 class BacktestRunner:

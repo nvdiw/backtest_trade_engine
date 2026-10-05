@@ -106,7 +106,13 @@ class Phase11Tests(unittest.TestCase):
             evidence=StageProgress(0,None);evidence.observe(record)
             console.completed(record,1,evidence,False,None)
             self.assertIn('probe failure',stderr.getvalue())
-            self.assertEqual(json.loads(events.read_text())['type'],'ERROR')
+            rows=[json.loads(line) for line in events.read_text().splitlines()]
+            errors=[row for row in rows if row['type']=='ERROR']
+            self.assertEqual(len(errors),1)
+            self.assertEqual(errors[0]['candidate_id'],'unseen')
+            self.assertEqual(errors[0]['error'],record['error'])
+            self.assertEqual(sum(row['type']=='EVALUATION_COMPLETED' for row in rows),1)
+            self.assertNotIn('\x1b',events.read_text())
 
     def test_strategy_programming_errors_are_execution_errors(self):
         from strategy_contract import StrategyDecision

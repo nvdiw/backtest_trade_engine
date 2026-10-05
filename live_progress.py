@@ -3,6 +3,8 @@ from contextlib import contextmanager
 from collections import deque
 import json
 import math
+import os
+import shutil
 from pathlib import Path
 import sys
 import threading
@@ -27,7 +29,10 @@ class LiveProgress:
     worker activity. Optional JSONL contains display events only, not results.
     """
     def __init__(self, enabled=True, mode='normal', stream=None, clock=None,
-                 interval=5., heartbeat_interval=15., events_path=None):
+                 interval=5., heartbeat_interval=15., events_path=None, color='auto'):
+        if color not in ('auto', 'always', 'never'):
+            raise ValueError('color must be auto, always or never')
+        self.color = color
         self.enabled, self.mode = enabled, mode
         self.stream = stream if stream is not None else sys.stdout
         self.clock = clock or time.perf_counter
@@ -56,6 +61,16 @@ class LiveProgress:
             self.stream.write(f'\x1b[{self._lines}F\x1b[J')
             self._lines = 0
 
+    def styled(self, text, kind):
+        use_color = self.color == 'always' or (self.color == 'auto' and
+                    'NO_COLOR' not in os.environ and os.environ.get('TERM') != 'dumb' and
+                    bool(getattr(self.stream, 'isatty', lambda: False)()))
+        if not use_color:
+            return text
+        code = ('31' if kind in ('ERROR', 'FAILED', 'INTERRUPTED') else
+                '33' if kind == 'WARNING' else '32' if kind.endswith('COMPLETED') or kind == 'NEW_BEST' else '36')
+        return f'\x1b[{code}m{text}\x1b[0m'
+
     def status(self, text):
         if not self.enabled:
             return
@@ -63,28 +78,32 @@ class LiveProgress:
             self._status = text
             if self.interactive:
                 self.clear_status()
-                self.stream.write(text+'\n')
-                self._lines = len(text.splitlines())
+                # Clip status lines to keep cursor movement correct in narrow
+                # terminals; complete, unabridged text remains in JSONL.
+                width = max(2, shutil.get_terminal_size(fallback=(120, 24)).columns)-1
+                visible = '\n'.join(line[:width] for line in text.splitlines())
+                self.stream.write(self.styled(visible, 'PROGRESS')+'\n')
+                self._lines = len(visible.splitlines())
                 self.stream.flush()
 
     def emit(self, kind, text, **fields):
-        if not self.enabled:
-            return
         with self.lock:
             event = {'type':kind, 'elapsed_seconds':self.clock()-self.started, **fields}
+            self.record_event(event, text)
+            if not self.enabled:
+                return
             transient = kind in ('PROGRESS', 'HEARTBEAT', 'PHASE_STARTED') and self.interactive
             if transient:
                 if kind == 'HEARTBEAT' and self._status:
-                    text = self._status.split('\nStatus:')[0] + '\nStatus: waiting for workers...'
+                    text = self._status.split('\nStatus:')[0] + '\nStatus: '+text
                 self.status(text)
             else:
                 self.clear_status()
-                print(text, file=self.stream, flush=True)
+                print(self.styled(text, kind), file=self.stream, flush=True)
                 if kind.endswith('COMPLETED'):
                     self._status = None
                 elif self.interactive and self._status:
                     self.status(self._status)
-            self.record_event(event, text)
 
     def record_event(self, event, text):
         with self.lock:
@@ -92,7 +111,9 @@ class LiveProgress:
                 try:
                     self.events_path.parent.mkdir(parents=True, exist_ok=True)
                     with self.events_path.open('a', encoding='utf-8') as handle:
-                        handle.write(json.dumps(dict(event, text=text), allow_nan=False, default=str)+'\n')
+                        handle.write(json.dumps({'schema_version': 1,
+                            'log_id': str(self.events_path.resolve()), 'phase': self.label,
+                            **event, 'text': text}, allow_nan=False, default=str)+'\n')
                 except (OSError, ValueError) as error:
                     if not self.failure_reported:
                         print(f'WARNING: runtime event log unavailable: {error}', file=sys.stderr, flush=True)
@@ -112,7 +133,7 @@ class LiveProgress:
             self.emit('PHASE_STARTED', text, phase=label)
 
     def progress(self, label, completed, total=None, force=False, **fields):
-        if not self.enabled:
+        if not self.enabled and not self.events_path:
             return
         now = self.clock()
         with self.lock:
@@ -145,7 +166,7 @@ class LiveProgress:
                         self.emit('HEARTBEAT', f'[{self.label}] working | elapsed {duration(self.clock()-self.phase_started)}',
                                   phase=self.label)
         thread = None
-        if self.enabled:
+        if self.enabled or self.events_path:
             thread = threading.Thread(target=heartbeat, daemon=True, name='reporting-heartbeat')
             thread.start()
         try:
@@ -212,8 +233,14 @@ class StageConsole:
                              f'Workers {workers} configured | Reused {reused} | Errors 0\nStatus: waiting for workers...')
 
     def completed(self, record, count, evidence, is_new_best, score):
-        if not self.live.enabled and not record.get('error'):
+        if not self.live.enabled and not self.live.events_path and not record.get('error'):
             return
+        self.live.record_event(dict(type='EVALUATION_COMPLETED', stage=self.stage,
+            candidate_id=record.get('candidate_id'), evaluation_index=count,
+            score=score if score is not None and math.isfinite(score) else None,
+            error=str(record['error']) if record.get('error') else None,
+            elapsed_seconds=self.clock()-self.live.started),
+            f'Evaluation {count}/{self.total}: {record.get("candidate_id")}')
         now = self.clock()
         self.stage_counts = dict(eligible=evidence.eligible,rejected=evidence.rejected,errors=evidence.errors)
         if score is not None and math.isfinite(score) and not record.get('error'):

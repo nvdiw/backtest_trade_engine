@@ -1,0 +1,100 @@
+# Shared plugin report job
+
+Strategies supply trading decisions and result data. `BacktestJob` submits the
+completed result to `ReportJob`; strategy modules do not implement their own
+CSV/XLSX serializer. Optimizer workers remain result-only: report publication
+is performed by the parent process, never during worker evaluations.
+
+The public presentation contract lives in `reporting_contract.py`, version 1.
+The contract does not change score calculation, optimizer selection or RNG.
+
+## Backtests
+
+Every native plugin with report publication enabled gets:
+
+- `result.json` and `params.json`: complete portable payload and configuration.
+- `run_summary.csv`: the same ordered columns for every strategy, including a
+  fixed `plugin_metrics_json` extension column.
+- `metric_availability.csv`: metric, value, unit, status and reason, in a fixed order.
+- `run_report.xlsx`: Run, Metrics, Parameters, Monthly Performance, Long vs Short,
+  Plugin Data and Chart Coverage, using the shared Excel renderer and palette.
+- `output_contract.json`, `chart_coverage.json`, `job.log`, an artifact manifest
+  and a local `report_index.html` with links to the available outputs.
+
+Existing trade ledgers, chart images and detailed strategy reports remain
+available as evidence. The common workbook and summary are the stable entry
+points; strategy-specific diagnostic values live in their extension section.
+The JSON payload is authoritative for long/nested data that exceeds Excel cell
+limits. No metric is reconstructed from an unrelated proxy.
+
+Legacy/external plugins returning mappings can use the same consumer:
+
+```python
+from reporting_job import ReportJob
+ReportJob(output_dir).publish_result(result, parameters)
+```
+
+Or publish an already produced result without rerunning trading:
+
+```text
+python -m reporting_job --result result.json --params params.json --output-dir outputs/my_report
+```
+
+Missing data is `UNAVAILABLE` with a reason; a genuine zero is `AVAILABLE`.
+Malformed numeric metrics are `INVALID`. Ratios without a finite denominator
+are `UNBOUNDED`. Source values are preserved. Author preflight rejects invalid
+optional standard metrics before accepting a smoke test.
+
+## Optimization reports
+
+`build_report` delegates to `ReportJob` and consumes one `AnalyticsSnapshot`.
+`analysis/job_results.csv` and the workbook's All Results sheet have the same
+fixed core columns, with `additional_scalar_metrics_json` for plugin extensions.
+Original unfiltered/lossless evaluation exports remain available for audits.
+Top Candidates, monthly and direction views use standard headers. Recorded
+fraction and percent monthly returns retain their distinct units.
+
+The eleven registered chart roles always appear in `chart_coverage.json` and
+the Chart Coverage worksheet. A chart is generated only with actual finite
+evidence; otherwise its requirements are stated. With Excel disabled, coverage
+is still exported as `DISABLED`. Existing `chart_manifest.json` describes only
+charts actually generated, preserving its compatibility contract.
+
+## Logging
+
+Console display and JSONL persistence are independent. Disabling progress does
+not discard file events. Every completed evaluation has a correlated stage,
+candidate ID and evaluation index in the runtime event stream; result CSV/JSON
+is the source for the complete economic payload.
+
+TTY output uses cyan progress, green completion/best, amber warnings and red
+errors. Redirected output remains plain; `NO_COLOR` disables automatic color.
+Library consumers can choose `color='auto'`, `'always'` or `'never'`.
+Heartbeats name the actual running phase. Status lines are clipped to terminal
+width while file events retain their complete text.
+
+## Verification
+
+`tests/test_reporting_job.py` creates its own inputs in temporary directories.
+It checks unknown, minimal, long-only and short-only payloads, layout parity,
+JSON preservation, monthly units, absent/invalid metrics, chart coverage, quiet
+logging, colors, narrow terminals, the public CLI and failed workbook writes.
+Clean-environment analytics checks do not depend on ignored benchmark outputs.
+
+Each individual artifact is atomically replaced. A failed report publication
+propagates an exception and publishes no new index; the files of a report set
+are not a multi-file transaction. Consumers requiring a completed set should
+use the manifest/index published last, and immutable analytics report directories.
+
+Verification on 2026-10-05:
+
+- Main discovery: 714 tests passed (484.846 seconds).
+- Explicit `.pyw` research/runtime/reporting suites: 135 tests passed (56.345 seconds).
+- Final affected integration suites: 37 tests passed; final job unit suite: 8 passed.
+- Actual native Example workbook: all seven common worksheets rendered and
+  reviewed, including integer counts, monthly fraction formatting and charts.
+- Minimal unknown-plugin workbook: unavailable-chart reasons rendered and
+  reviewed; no synthetic profit or monthly return was inserted.
+
+Local evidence is under `outputs/report_job_*.log` and
+`outputs/report_job_demo/`; generated outputs are intentionally Git-ignored.

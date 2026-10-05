@@ -1,0 +1,177 @@
+"""Shared report consumer for native jobs and external result-producing plugins.
+
+Plugins supply data; this parent-side job owns schemas, presentation and artifacts.
+No strategy registry, optimization decisions or RNG are consulted here.
+"""
+from dataclasses import dataclass
+import html
+import json
+from pathlib import Path
+from urllib.parse import quote
+
+from analytics_export import atomic_export_path
+from reporting_contract import SCHEMA_VERSION, SUMMARY_COLUMNS, metric_rows, summary_row
+from strategy_output import atomic_csv, portable
+
+
+def write_json(path, value):
+    with atomic_export_path(Path(path)) as temporary:
+        temporary.write_text(json.dumps(portable(value), ensure_ascii=False, indent=2,
+                                       allow_nan=False) + '\n', encoding='utf-8')
+
+
+@dataclass
+class ReportJob:
+    directory: Path
+    progress: object = None
+
+    def __post_init__(self):
+        self.directory = Path(self.directory)
+        self.directory.mkdir(parents=True, exist_ok=True)
+
+    def publish_result(self, result, parameters, *, excel=True):
+        """Accept any result mapping; preserve the complete payload alongside a fixed view."""
+        from collections.abc import Mapping
+        if not isinstance(result, Mapping) or not isinstance(parameters, Mapping):
+            raise TypeError('ReportJob requires result and parameters mappings')
+        rows = metric_rows(result)
+        # Serialize/validate everything before replacing any existing artifact.
+        payload, params = portable(result), portable(parameters)
+        summary = portable(summary_row(result))
+        # An older completion index must not advertise a partially refreshed set.
+        for name in ('artifact_manifest.json', 'report_index.html'):
+            (self.directory / name).unlink(missing_ok=True)
+        write_json(self.directory / 'result.json', payload)
+        write_json(self.directory / 'params.json', params)
+        atomic_csv(self.directory / 'run_summary.csv', SUMMARY_COLUMNS, [summary])
+        atomic_csv(self.directory / 'metric_availability.csv',
+                   ('metric', 'value', 'unit', 'status', 'reason'), portable(rows))
+        write_json(self.directory / 'output_contract.json', dict(schema_version=SCHEMA_VERSION,
+                   report_kind='backtest', columns=list(SUMMARY_COLUMNS), metrics=rows))
+        log = '\n'.join(['REPORT JOB | backtest | schema '+str(SCHEMA_VERSION),
+            *[f"{row['metric']}: {row['value'] if row['status'] == 'AVAILABLE' else row['status']} "
+              f"[{row['unit']}]" + (f" | {row['reason']}" if row['reason'] else '') for row in rows]])+'\n'
+        with atomic_export_path(self.directory / 'job.log') as temporary:
+            temporary.write_text(log, encoding='utf-8')
+        if excel:
+            self._result_workbook(summary, rows, payload, params)
+        else:
+            (self.directory / 'run_report.xlsx').unlink(missing_ok=True)
+            coverage = [dict(chart=key, status='DISABLED', reason='Excel generation was disabled for this report job')
+                        for key in ('monthly_returns','directional_profit')]
+            write_json(self.directory / 'chart_coverage.json', coverage)
+        self.publish_index('backtest')
+
+    def _result_workbook(self, summary, rows, result, parameters):
+        """Use the project's shared Excel renderer and palette, including for minimal plugins."""
+        import pandas as pd
+        from openpyxl import Workbook
+        from analytics_dashboard import write_table, chart, candidate_months
+        from reporting_contract import MONTH_COLUMNS, normalize_months
+        from report_style import style_report
+        book = Workbook()
+        book.remove(book.active)
+        metrics = pd.DataFrame(portable(rows))
+        write_table(book, 'Run', pd.DataFrame([{'Field': key, 'Value': summary[key]} for key in
+                    ('output_schema_version', 'strategy_name', 'symbol', 'timeframe',
+                     'backtest_start', 'backtest_end_exclusive', 'chart_file', 'data_file')]), final_formats=True)
+        metric_sheet = write_table(book, 'Metrics', metrics, final_formats=True)
+        write_table(book, 'Parameters', pd.DataFrame([{'Parameter': key, 'Value': value}
+                    for key, value in sorted(parameters.items())], columns=['Parameter', 'Value']))
+        months = pd.DataFrame(normalize_months(candidate_months(None, result,
+            'Backtest window only; partial months retained')), columns=MONTH_COLUMNS)
+        monthly = write_table(book, 'Monthly Performance', months, final_formats=True)
+        sides = pd.DataFrame([dict(direction=side.title(), profit=result.get(side+'_profit'),
+                    trades=result.get(side+'_trades')) for side in ('long', 'short')])
+        direction = write_table(book, 'Long vs Short', sides, final_formats=True)
+        extensions = json.loads(summary['plugin_metrics_json'])
+        extra_rows = []
+        for key, value in extensions.items():
+            text = json.dumps(value, ensure_ascii=False) if isinstance(value, (list, dict)) else value
+            if isinstance(text, str) and len(text) > 2000:
+                text = 'Full value available in result.json: '+key
+            extra_rows.append({'Field': key, 'Value': text})
+        write_table(book, 'Plugin Data', pd.DataFrame(extra_rows, columns=['Field', 'Value']))
+        coverage = []
+        for key, title, sheet, frame, x, y in (
+                ('monthly_returns', 'Recorded monthly returns', monthly, months, 'month',
+                 'return_fraction' if months.return_fraction.notna().any() else 'net_return_percent'),
+                ('directional_profit', 'Recorded directional profit (cash)', direction, sides, 'direction', 'profit')):
+            prior = len(getattr(book, '_chart_manifest', []))
+            chart(book, sheet, sheet, list(frame).index(x)+1, list(frame).index(y)+1, title, 'J2')
+            made = len(getattr(book, '_chart_manifest', [])) > prior
+            coverage.append(dict(chart=key, status='GENERATED' if made else 'UNAVAILABLE',
+                                 reason='' if made else 'No finite recorded observations for '+y))
+        write_table(book, 'Chart Coverage', pd.DataFrame(coverage))
+        style_report(book)
+        from openpyxl.styles import Font, Alignment
+        import math
+        for name in ('Run', 'Parameters', 'Plugin Data'):
+            sheet = book[name]
+            width = sheet.column_dimensions['B'].width
+            for cells in sheet.iter_rows(min_row=2):
+                cell = cells[1]
+                if isinstance(cell.value, str):
+                    cell.alignment = Alignment(wrap_text=True, vertical='center')
+                    lines = sum(max(1, math.ceil(len(line)/max(1, width-3)))
+                                for line in cell.value.splitlines())
+                    sheet.row_dimensions[cell.row].height = min(409, max(20, lines*16))
+                elif isinstance(cell.value, int) and not isinstance(cell.value, bool):
+                    cell.number_format = '#,##0'
+        for cell in direction['C'][1:]:
+            cell.number_format = '#,##0'
+        coverage_sheet = book['Chart Coverage']
+        for cells in coverage_sheet.iter_rows(min_row=2):
+            cells[1].font = Font(color='217346' if cells[1].value=='GENERATED' else '9C5700')
+            cells[2].alignment = Alignment(wrap_text=True, vertical='center')
+            coverage_sheet.row_dimensions[cells[0].row].height = 32
+        for index, row in enumerate(rows, 2):
+            metric_sheet.cell(index, 2).number_format = ('#,##0' if row['unit'] == 'count' else
+                '0.00"%";[Red]-0.00"%"' if row['unit'] == 'percent' else '#,##0.00;[Red]-#,##0.00')
+            metric_sheet.cell(index, 4).font = Font(color='217346' if row['status']=='AVAILABLE' else
+                '9C0006' if row['status']=='INVALID' else '9C5700')
+            metric_sheet.cell(index, 5).alignment = Alignment(wrap_text=True, vertical='center')
+            metric_sheet.row_dimensions[index].height = 30
+        with atomic_export_path(self.directory / 'run_report.xlsx') as temporary:
+            book.save(temporary)
+        write_json(self.directory / 'chart_coverage.json', coverage)
+
+    def publish_analytics(self, config, excel=True, runtime_summary=None):
+        from optimization_analytics import _build_report
+        return _build_report(self.directory, config, excel, runtime_summary, self.progress)
+
+    def publish_index(self, kind):
+        """Publish navigation last; raw evidence stays in its original artifact."""
+        artifacts = [dict(path=path.relative_to(self.directory).as_posix(), bytes=path.stat().st_size)
+                     for path in sorted(self.directory.rglob('*')) if path.is_file()
+                     and path.name not in ('report_index.html', 'artifact_manifest.json')
+                     and '.tmp' not in path.name]
+        write_json(self.directory / 'artifact_manifest.json',
+                   dict(schema_version=SCHEMA_VERSION, report_kind=kind, artifacts=artifacts))
+        links = ''.join('<li><a href="'+quote(item['path'], safe='/')+'">'+html.escape(item['path'])+
+                        '</a> <span>'+f"{item['bytes']:,}"+' bytes</span></li>' for item in artifacts)
+        page = ('<!doctype html><html lang="en"><meta charset="utf-8"><title>Report outputs</title>'
+                '<style>body{font:16px system-ui;max-width:1000px;margin:40px auto;padding:20px;'
+                'color:#183153}a{color:#1463a5}li{padding:7px}span{color:#53677c}</style>'
+                '<h1>Report outputs</h1><p>'+html.escape(kind)+' | schema '+str(SCHEMA_VERSION)+
+                '</p><ul>'+links+'</ul></html>')
+        with atomic_export_path(self.directory / 'report_index.html') as temporary:
+            temporary.write_text(page, encoding='utf-8')
+
+
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--result', required=True, type=Path)
+    parser.add_argument('--params', type=Path)
+    parser.add_argument('--output-dir', required=True, type=Path)
+    parser.add_argument('--no-excel', action='store_true')
+    args = parser.parse_args(argv)
+    result = json.loads(args.result.read_text(encoding='utf-8'))
+    params = json.loads(args.params.read_text(encoding='utf-8')) if args.params else {}
+    ReportJob(args.output_dir).publish_result(result, params, excel=not args.no_excel)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

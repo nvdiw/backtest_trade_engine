@@ -18,17 +18,9 @@ def market_metadata(market, strategy, symbol=None):
 
 
 def write_metadata(directory, result, parameters):
-    directory = Path(directory)
-    directory.mkdir(parents=True, exist_ok=True)
-    for name, payload in (('result.json', result), ('params.json', parameters)):
-        temporary = directory / (name + '.tmp')
-        temporary.write_text(json.dumps(_portable_numbers(payload), indent=2, allow_nan=False,
-            default=lambda value: value.item() if isinstance(value, np.generic) else str(value)) + '\n', encoding='utf-8')
-        temporary.replace(directory / name)
-    from strategy_output import flatten, atomic_csv
-    numeric = flatten(result)
-    summary_path = directory / 'run_summary.csv'
-    atomic_csv(summary_path, numeric.keys(), [numeric])
+    from reporting_job import ReportJob
+    # The engine supplies accounting; one job presents it for every plugin.
+    ReportJob(directory).publish_result(_portable_numbers(result), _portable_numbers(parameters))
 
 
 def serialize_result(result):
