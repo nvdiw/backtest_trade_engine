@@ -104,7 +104,7 @@ def pareto_frontier(frame):
     return frame.loc[output].copy()
 
 
-def parameter_analysis(frame, keys, config, progress=None):
+def parameter_analysis(frame, keys, config, progress=None, parameter_base=None):
     importance, regions = [], []
     processed = 0
     progress_total = frame.cohort_id.nunique() * len(keys)
@@ -174,7 +174,7 @@ def parameter_analysis(frame, keys, config, progress=None):
             processed += 1
             if progress:
                 progress.progress('Parameter analysis', processed-1, progress_total)
-            values = params.map(lambda p: p.get(key))
+            values = params.map(lambda p: p.get(key, (parameter_base or {}).get(key)))
             identity = tuple(json.dumps(p.get(key), sort_keys=True) for p in params)
             if identity in parameter_cache:
                 cached_importance, cached_regions = parameter_cache[identity]
@@ -280,7 +280,7 @@ def window_analysis(frame):
     return result
 
 
-def recommendations(frame, leaders):
+def recommendations(frame, leaders, base_parameters=None):
     output = []
     for cohort, group in frame.groupby('cohort_id'):
         safe = group[group.research_safe & group.eligible]
@@ -303,7 +303,7 @@ def recommendations(frame, leaders):
                 continue
             row = pool.sort_values('_sort', ascending=ascending).iloc[0]
             entries[role] = dict(candidate_id=row.candidate_id, evaluation_id=row.evaluation_id,
-                                 parameters=json.loads(row.parameters_json),
+                                 parameters={**(base_parameters or {}), **json.loads(row.parameters_json)},
                                  metrics={key: row.get(key) for key in ('total_profit_percent', 'maximum_drawdown', 'closed_trades', 'profit_factor')},
                                  research_robust_score=row.research_robust_score, sample_confidence=row.sample_confidence,
                                  stage_eligible=bool(row.eligible), status='research_candidate',
@@ -312,31 +312,38 @@ def recommendations(frame, leaders):
     return output
 
 
-def build_report(directory, config=AnalysisConfig(), excel=True, runtime_summary=None, progress=None):
+def build_report(directory, config=AnalysisConfig(), excel=True, runtime_summary=None, progress=None, options=None):
     """Library calls remain quiet; CLI callers opt into parent-only live UX."""
     from reporting_job import ReportJob
     job = ReportJob(directory, progress)
     if progress is None:
-        return job.publish_analytics(config, excel, runtime_summary)
+        return job.publish_analytics(config, excel, runtime_summary, options)
     with progress.watch():
         try:
-            return job.publish_analytics(config, excel, runtime_summary)
+            return job.publish_analytics(config, excel, runtime_summary, options)
         except KeyboardInterrupt:
             progress.emit('INTERRUPTED', 'Analytics interrupted. Optimizer state was not changed; partial report artifacts may remain.')
             raise
 
 
-def _build_report(directory, config, excel, runtime_summary, progress):
+def _build_report(directory, config, excel, runtime_summary, progress, options=None):
     began = time.perf_counter()
     timings = {}
     debug = bool(runtime_summary and runtime_summary.get('report_debug'))
     if debug:
         print('Building analytics model...', flush=True)
     directory = Path(directory)
+    from report_options import ReportOptions
+    options = options or ReportOptions()
+    compact = options.compact(directory)
+    deep = not compact or options.deep_analysis
     if progress:
         progress.phase('Scanning and loading results')
-    frame, metadata, keys = (load_candidates(directory, config, progress=progress)
-                             if progress else load_candidates(directory, config))
+    if compact:
+        frame, metadata, keys = load_candidates(directory, config, progress=progress, compact=True)
+    else:
+        frame, metadata, keys = (load_candidates(directory, config, progress=progress)
+                                 if progress else load_candidates(directory, config))
     timings['raw_result_loading_seconds'] = time.perf_counter() - began
     if frame.empty:
         raise ValueError('No completed evaluation rows found in this campaign')
@@ -350,9 +357,20 @@ def _build_report(directory, config, excel, runtime_summary, progress):
     metadata.update(generated_at=datetime.now(timezone.utc).isoformat(), analysis_config=asdict(config),
                     evaluation_count=len(frame), configuration_count=frame.configuration_id.nunique(),
                     score_version='research_robust_v1', eligibility_scope='stage gate; not approved finalist')
+    metadata['report_policy'] = dict(mode='summary' if compact else 'full',
+        row_limit=options.row_limit if compact else None, deep_analysis=deep,
+        aggregate_scope='All recorded evaluations; detail tables may be bounded',
+        parameter_encoding='base_tune plus per-row delta' if compact else 'complete per-row mapping')
     if progress:
-        progress.phase('Exporting lossless candidate dataset')
-    metadata['dataset_export'] = export_candidates(frame, output)
+        progress.phase('Indexing original result files (no archive copy)' if compact else 'Exporting lossless candidate dataset')
+    if compact:
+        metadata['dataset_export'] = dict(primary=None, fallback=None,
+            mode='source_reference', source_directory=str(directory.resolve()),
+            manifest='source_dataset.json', reason='Original result files retain complete evidence; no duplicate archive')
+        write_json(output/'source_dataset.json', dict(source_directory=str(directory.resolve()),
+            source_files=metadata['source_files'], evaluations=len(frame)))
+    else:
+        metadata['dataset_export'] = export_candidates(frame, output, progress=progress) if progress else export_candidates(frame, output)
     try:
         metadata['report_code_git_commit'] = subprocess.check_output(
             ['git', 'rev-parse', 'HEAD'], cwd=Path(__file__).parent, text=True, stderr=subprocess.DEVNULL).strip()
@@ -373,12 +391,19 @@ def _build_report(directory, config, excel, runtime_summary, progress):
     funnel = rejection_funnel(frame)
     leaders = direction_leaders(valid, config)
     if progress:
-        progress.phase('Parameter analysis')
-    importance, stability = (parameter_analysis(valid, keys, config, progress=progress)
-                             if progress else parameter_analysis(valid, keys, config))
+        progress.phase('Parameter analysis' if deep else 'Skipping expensive parameter analysis (summary)')
+    if deep:
+        if compact:
+            importance, stability = parameter_analysis(valid, keys, config, progress=progress,
+                parameter_base=metadata['optimizer_config'].get('base_tune',{}))
+        else:
+            importance, stability = (parameter_analysis(valid, keys, config, progress=progress)
+                                     if progress else parameter_analysis(valid, keys, config))
+    else:
+        importance, stability = parameter_analysis(valid.iloc[:0], keys, config)
     if progress:
-        progress.phase('Pareto, cohort and window aggregation')
-    pareto = pareto_frontier(valid)
+        progress.phase('Pareto, cohort and window aggregation' if deep else 'Aggregating cohorts and windows (summary)')
+    pareto = pareto_frontier(valid) if deep else valid.iloc[:0]
     cohort_rows, cycle_rows, direction_rows = [], [], []
     for cohort, group in frame.groupby('cohort_id'):
         entry = dict(cohort_id=cohort, strategy=group.strategy.iloc[0], timeframe=group.timeframe.iloc[0],
@@ -405,9 +430,13 @@ def _build_report(directory, config, excel, runtime_summary, progress):
               'parameter_importance': importance, 'parameter_stability': stability,
               'stable_regions': stability[stability.stable.eq(True)], 'pareto_frontier': pareto.reindex(columns=RANK_COLUMNS),
               'window_analysis': window_analysis(frame)}
+    coverage = {}
     for name, table in tables.items():
-        table.to_csv(analysis / (name + '.csv'), index=False)
-    choices = recommendations(valid, leaders)
+        display = table.head(options.row_limit) if compact else table
+        display.to_csv(analysis / (name + '.csv'), index=False)
+        coverage[name] = dict(total_rows=len(table), exported_rows=len(display),
+                             scope='bounded detail' if len(display)<len(table) else 'complete table')
+    choices = recommendations(valid, leaders, metadata['optimizer_config'].get('base_tune',{})) if compact else recommendations(valid, leaders)
     write_json(output / 'best_candidates.json', clean(dict(
         scope='research only; original optimizer decisions remain authoritative',
         cohorts=choices)))
@@ -436,36 +465,49 @@ def _build_report(directory, config, excel, runtime_summary, progress):
         'Historical missing metrics/timestamps cannot be reconstructed; raw source rows are retained.',
         'Current dataset coverage is observed now, not proof of the original dataset contents.',
         'Nested walk-forward/holdout results remain in their original reports; they do not feed research rankings.',
-        'Legacy summary sheets show at most 5000 rows; All Results and lossless export retain full observations.',
+        'Summary reports bound detail sheets/CSVs; aggregate statistics include all evaluations. Full mode retains full detail.',
         'All Results uses a fixed primary schema; plugin scalar extensions remain in typed JSON.',
-        'Nested trade payloads and original source fields remain in the lossless dataset export.',
+        'Nested payloads remain in original source files; full mode also creates a duplicate lossless dataset.',
         'All-reason rejection percentages can sum above 100%; primary reasons form the exclusive funnel.',
         'Gross profit/loss and expectancy retain the engine closed-trade accounting; net profit includes open PnL.',
     ]
+    if not deep:
+        metadata['limitations'].append('Parameter importance/stability and exact Pareto analysis deferred; use --deep-analysis or --full.')
     write_json(output / 'run_metadata.json', clean(metadata))
     from analytics_dashboard import build_snapshot, write_dashboard, chart_tables
     if progress:
         progress.phase('Building AnalyticsSnapshot')
-    snapshot = build_snapshot(frame, metadata, tables, original_hall, directory)
+    snapshot = build_snapshot(frame, metadata, tables, original_hall, directory,
+                              row_limit=options.row_limit if compact else None)
     from reporting_contract import SCHEMA_VERSION, METRICS
     write_json(output / 'output_contract.json', dict(schema_version=SCHEMA_VERSION,
         report_kind='optimization', metrics=METRICS,
+        report_policy=metadata['report_policy'],
+        parameter_base=metadata['optimizer_config'].get('base_tune',{}) if compact else None,
         missing_data_policy='Unavailable evidence is explicit; no synthetic zeroes'))
     if runtime_summary is not None:
         snapshot.runtime = runtime_summary
     sources = chart_tables(snapshot)
     for name, table in sources.items():
         if len(table.columns):
-            table.to_csv(analysis / (name+'.csv'), index=False)
+            display = table.head(options.row_limit) if compact else table
+            display.to_csv(analysis / (name+'.csv'), index=False)
+            coverage[name] = dict(total_rows=len(table), exported_rows=len(display),
+                scope='bounded detail' if len(display)<len(table) else 'complete table')
+            if name=='job_results' and compact:
+                coverage[name].update(total_rows=len(frame), scope='bounded detail' if len(table)<len(frame) else 'complete table')
     inventory = []
     for name, table in {**tables, **sources}.items():
         if not len(table.columns):
             continue
-        inventory.append(dict(filename=name+'.csv', rows=len(table), columns=list(table),
+        inventory.append(dict(filename=name+'.csv', rows=coverage[name]['exported_rows'],
+            total_rows=coverage[name]['total_rows'], scope=coverage[name]['scope'], columns=list(table),
             purpose=name.replace('_',' '), consumer='XLSX and external analysis',
-            usefulness='Chart source' if name in sources else 'Full analytical evidence',
+            usefulness='Chart source' if name in sources else 'Bounded analytical view' if compact else 'Full analytical evidence',
             duplicate_of='parameter_stability.csv subset' if name == 'stable_regions' else None))
     write_json(output/'csv_inventory.json', inventory)
+    metadata['table_coverage'] = coverage
+    write_json(output/'run_metadata.json', clean(metadata))
     timings['analytics_build_seconds'] = time.perf_counter() - began
     json_started = time.perf_counter()
     write_json(output / 'analytics_summary.json', clean(dict(
@@ -521,7 +563,7 @@ def _build_report(directory, config, excel, runtime_summary, progress):
                 if progress:
                     progress.phase('Writing sheet: '+name)
                 # Excel is a bounded summary; complete rows stay in CSV/Parquet.
-                display = table.drop(columns=['raw_result_json', 'parameters_json'], errors='ignore').head(5000)
+                display = table.drop(columns=['raw_result_json', 'parameters_json'], errors='ignore').head(options.row_limit if compact else 5000)
                 if 'cohort_id' in display:
                     display = display.copy()
                     display['cohort'] = display.cohort_id.map(cohort_labels)
@@ -669,13 +711,21 @@ def main():
     parser.add_argument('--no-excel', action='store_true')
     parser.add_argument('--quiet', action='store_true', help='disable live reporting status')
     parser.add_argument('--runtime-events', type=Path, help='optional reporting-only JSONL events')
+    parser.add_argument('--full', action='store_true', help='explicit heavy archive: full dataset and all detail rows')
+    parser.add_argument('--detail-rows', type=int, default=5000, help='maximum rows per summary CSV/detail sheet (default: 5000)')
+    parser.add_argument('--deep-analysis', action='store_true', help='compute expensive parameter/Pareto analysis while keeping files bounded')
     args = parser.parse_args()
+    if args.detail_rows < 1:
+        parser.error('--detail-rows must be positive')
     config = AnalysisConfig(**(read_json(args.config, {}) if args.config else {}))
     from live_progress import LiveProgress
     progress = LiveProgress(enabled=not args.quiet, events_path=args.runtime_events)
     progress.emit('RUN_STARTED', f'MAGNAL ANALYTICS\nLoading optimization: {args.campaign}')
     try:
-        output = build_report(args.campaign, config, excel=not args.no_excel, progress=progress)
+        from report_options import ReportOptions
+        output = build_report(args.campaign, config, excel=not args.no_excel, progress=progress,
+            options=ReportOptions(mode='full' if args.full else 'summary',
+                                  row_limit=args.detail_rows, deep_analysis=args.deep_analysis))
         if args.quiet:
             print(output)
     except KeyboardInterrupt:

@@ -72,7 +72,7 @@ def source_files(directory):
             (path.suffix == '.gz' and str(path)[:-3] not in plain)]
 
 
-def load_candidates(directory, analysis_config, progress=None):
+def load_candidates(directory, analysis_config, progress=None, *, compact=False):
     directory = Path(directory)
     state = read_json(directory / 'auto_state.json', {})
     config = state.get('config', {})
@@ -92,6 +92,21 @@ def load_candidates(directory, analysis_config, progress=None):
     keys = list(config.get('parameter_grid', {}))
     files = source_files(directory)
     records, provenance = [], []
+    if compact:
+        from analytics_dashboard import CORE_RESULT_COLUMNS
+        from reporting_contract import METRICS
+        projected = set(CORE_RESULT_COLUMNS) | set(METRICS) | {
+            'enable_long','enable_short','required_trades','required_directional_trades',
+            'maximum_allowed_drawdown','all_rejection_reasons','research_quality_policy',
+            'evaluation_hard_rejected','evaluation_termination','termination_reason',
+            'termination_status','termination_policy','evaluation_censored','evaluation_status',
+            'backtest_days','range_candles','duration_days','exposure_time_fraction',
+            'estimated_slippage','time_in_market','average_trade','expectancy',
+            'largest_win','largest_loss','gross_profit','gross_loss',
+            'long_gross_profit','short_gross_profit','long_gross_loss','short_gross_loss',
+            'long_breakeven_trades','short_breakeven_trades','long_best_trade','short_best_trade',
+            'long_worst_trade','short_worst_trade','test_index'}
+        projected -= {'parameters_json'}
     # CSVs repeat immutable scalar strings millions of times in long campaigns.
     # This bounded cache lives only for this report. Nested JSON is deliberately
     # decoded separately so no mutable object is shared between observations.
@@ -113,22 +128,27 @@ def load_candidates(directory, analysis_config, progress=None):
                 params.update({key: decode(raw[key]) for key in keys if raw.get(key) not in (None, '')})
                 if raw.get('parameters_json'):
                     params.update(json.loads(raw['parameters_json']))
-                row = {key: decode(value) for key, value in raw.items()}
+                row = {key: decode(value) for key, value in raw.items()
+                       if not compact or key in projected}
                 if raw.get('extra_metrics_json'):
                     row.update({key: value for key, value in json.loads(raw['extra_metrics_json']).items()
-                                if key not in raw})
+                                if key not in raw and (not compact or key in projected)})
                 if raw.get('result_json'):
                     # Keep evaluation identity/gates separate from arbitrary
                     # strategy keys while exposing its metrics to analysis.
                     for key, value in result_from_row(raw, ()).items():
-                        if key not in raw or key in ('score', 'closed_trades', 'total_profit_percent'):
+                        if (not compact or key in projected) and (key not in raw or key in ('score', 'closed_trades', 'total_profit_percent')):
                             row[key] = value
                 # Preserve every original field, including infinities and blanks.
-                row['raw_result_json'] = json.dumps(raw, ensure_ascii=False)
+                if not compact:
+                    row['raw_result_json'] = json.dumps(raw, ensure_ascii=False)
                 row.update(run_id=run_id, strategy=config.get('strategy'),
                            timeframe=config.get('timeframe'), symbol=config.get('symbol') or campaign_config.get('symbol'),
                            random_seed=config.get('seed'), source_file=relative,
-                           source_row=ordinal, parameters_json=json.dumps(params, sort_keys=True),
+                           source_row=ordinal, parameters_json=json.dumps(
+                               {key:value for key,value in params.items() if
+                                key not in config.get('base_tune',{}) or
+                                value != config.get('base_tune',{}).get(key)} if compact else params, sort_keys=True),
                            configuration_id=fingerprint([config.get('strategy'), config.get('timeframe'), params]))
                 row['evaluation_id'] = fingerprint([run_id, relative.removesuffix('.gz'), ordinal])
                 row.setdefault('evaluation_timestamp', None)
@@ -161,10 +181,11 @@ def load_candidates(directory, analysis_config, progress=None):
         progress.phase(f'Creating DataFrame ({len(records):,} rows)')
     return pd.DataFrame(records), dict(schema_version=1, run_id=run_id, source_directory=str(directory.resolve()),
                                       optimizer_config=config, source_state=state, source_files=provenance,
-                                      campaign_config=campaign_config, original_research_manifest=manifest), keys
+                                      campaign_config=campaign_config, original_research_manifest=manifest,
+                                      load_mode='compact' if compact else 'lossless'), keys
 
 
-def export_candidates(frame, directory):
+def export_candidates(frame, directory, progress=None):
     """Prefer Parquet; fall back to losslessly compressed CSV without extra copies.
 
     Nested raw/parameter JSON strings preserve source types even when pandas
@@ -172,14 +193,16 @@ def export_candidates(frame, directory):
     """
     directory = Path(directory)
     try:
-        frame.to_parquet(directory / 'candidates.parquet', index=False)
+        from analytics_export import atomic_export_path
+        with atomic_export_path(directory/'candidates.parquet') as temporary:
+            frame.to_parquet(temporary, index=False)
         return {'primary': 'candidates.parquet', 'fallback': None}
     except (ImportError, ValueError, TypeError) as error:
         # Reporting export only: retain the exact CSV bytes and compression level.
         # Large frames overlap CSV formatting with a bounded gzip consumer.
         if len(frame) >= 2000:
             from analytics_export import export_gzip_csv
-            export_gzip_csv(frame, directory / 'candidates.csv.gz')
+            export_gzip_csv(frame, directory / 'candidates.csv.gz', progress=progress)
         else:
             frame.to_csv(directory / 'candidates.csv.gz', index=False, compression={'method': 'gzip', 'compresslevel': 3})
         return {'primary': 'candidates.csv.gz', 'fallback': str(error)}

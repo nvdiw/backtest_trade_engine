@@ -136,9 +136,9 @@ class ReportJob:
             book.save(temporary)
         write_json(self.directory / 'chart_coverage.json', coverage)
 
-    def publish_analytics(self, config, excel=True, runtime_summary=None):
+    def publish_analytics(self, config, excel=True, runtime_summary=None, options=None):
         from optimization_analytics import _build_report
-        return _build_report(self.directory, config, excel, runtime_summary, self.progress)
+        return _build_report(self.directory, config, excel, runtime_summary, self.progress, options)
 
     def publish_index(self, kind):
         """Publish navigation last; raw evidence stays in its original artifact."""

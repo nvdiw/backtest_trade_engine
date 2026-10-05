@@ -98,3 +98,56 @@ Verification on 2026-10-05:
 
 Local evidence is under `outputs/report_job_*.log` and
 `outputs/report_job_demo/`; generated outputs are intentionally Git-ignored.
+
+## Large campaigns: bounded summary reports (2026-10-06)
+
+The analytics CLI now defaults to summary mode. It scans **all** source rows for
+counts, rejection statistics, cohort summaries and descriptive selections,
+but avoids retaining duplicate raw JSON, repeated constant configuration fields
+and nested diagnostic/trade arrays in the analysis frame. Per-row parameters
+are encoded as a delta over `optimizer_config.base_tune`; selected parameter
+recommendations reconstruct the complete effective mapping.
+
+The default detail bound is 5,000 rows per CSV/detail view. The workbook uses
+`Candidate Details` and shows the displayed/total row counts. Persisted winners
+are protected first, with remaining rows selected across comparable cohorts.
+Export inventories explicitly state total/exported rows and scope. Counts on
+the dashboard and aggregate statistics always describe the entire input.
+
+Instead of rewriting a multi-gigabyte archive, `source_dataset.json` records
+the original complete result file paths, sizes and timestamps. Existing source
+files, checkpoints and optimizer decisions are not changed. Parameter
+importance/stability and exact Pareto computation are deferred by default and
+their absence is explicitly labelled. Source files must remain available for
+the reference to serve as complete evidence; a summary is not a portable full
+archive. No report mode changes the stored strategy results.
+
+```powershell
+python optimization_analytics.py "PATH_TO_CAMPAIGN" --detail-rows 1000
+```
+
+For deep analysis with small output files, add `--deep-analysis`. For the
+explicitly heavy, portable archive and all result rows, add `--full`.
+Library consumers use `ReportOptions`; automatic mode switches campaigns with
+more than 25,000 checkpoint evaluations to summary mode, while preserving the
+existing full-report behavior for small campaigns.
+
+Full compressed CSV export now reports actual serialized row counts in bounded
+chunks; the heartbeat is no longer the only indication of archive progress.
+Existing running Python processes must be restarted to use these changes.
+
+The reproducible bounded real-source benchmark is
+`tools/benchmark_summary_report.py`. It isolates reporting from current market
+coverage reads; its results are not an ETA for an entire live campaign.
+
+Measured on 500 actual MA evaluations (100-row summary detail bound): full
+report 9.05 seconds, summary 2.20 seconds; DataFrame storage 32.14 MB versus
+1.09 MB; total artifacts 21.63 MB versus 1.77 MB; Excel 788 KB versus 212 KB.
+The summary intentionally defers deep analysis and limits detail rows. These
+figures do not establish a time or peak-RAM guarantee for 570,114 evaluations.
+Evidence: `outputs/summary_benchmark/measurements.json`.
+
+Verification: 47 relevant Python regression tests and all 135 explicit `.pyw`
+suites passed. Final summary tests (4) and dashboard tests (16) passed after
+the final layout changes. The bounded candidate sheet, total/displayed row
+labels and deferred-chart reasons were visually checked using the actual XLSX.

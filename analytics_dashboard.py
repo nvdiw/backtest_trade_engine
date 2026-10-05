@@ -61,7 +61,7 @@ class AnalyticsSnapshot:
     directions: pd.DataFrame
 
 
-def build_snapshot(frame, metadata, tables, hall, directory):
+def build_snapshot(frame, metadata, tables, hall, directory, row_limit=None):
     from optimizer_selection import _auto_candidate_rank_key
     # Exactly the production comparator; stable ties retain persisted HOF order.
     ordered = sorted(hall, key=_auto_candidate_rank_key, reverse=True)
@@ -165,12 +165,24 @@ def build_snapshot(frame, metadata, tables, hall, directory):
     ], columns=['Metric', 'Value'])
     # Full scalar metrics and parameters remain in Excel. Nested payloads stay
     # in the lossless dataset rather than serializing trade arrays a second time.
-    blobs = [key for key in frame if key.endswith('_json') and key != 'parameters_json']
+    details = frame
+    if row_limit is not None and len(frame) > row_limit:
+        # Protect persisted winner rows first, then cover every comparable
+        # cohort with its strongest descriptive observations within one bound.
+        ids = set(top.get('candidate_id', []))
+        protected = frame[frame.candidate_id.isin(ids)].drop_duplicates('candidate_id', keep='last').head(row_limit)
+        ordered = frame.sort_values('research_robust_score', ascending=False, kind='stable', na_position='last')
+        ordered = ordered.assign(_within_cohort=ordered.groupby('cohort_id', sort=False).cumcount())
+        ordered = ordered.sort_values('_within_cohort', kind='stable').drop(columns='_within_cohort')
+        details = pd.concat([protected, ordered.drop(index=protected.index)]).head(row_limit)
+        metadata['detail_view'] = dict(total_rows=len(frame), displayed_rows=len(details),
+            policy='Persisted winners first, then cohort-balanced descriptive leaders; not trading approval')
+    blobs = [key for key in details if key.endswith('_json') and key != 'parameters_json']
     # Parameter values remain losslessly accessible in parameters_json; avoid
     # duplicating hundreds of the same tune fields as separate Excel columns.
     blobs.extend(metadata['optimizer_config'].get('parameter_grid', {}).keys())
-    blobs.extend(key for key in frame if frame[key].map(lambda value: isinstance(value, (list, dict, tuple))).any())
-    raw = frame.drop(columns=blobs, errors='ignore')
+    blobs.extend(key for key in details if details[key].map(lambda value: isinstance(value, (list, dict, tuple))).any())
+    raw = details.drop(columns=blobs, errors='ignore')
     # One sortable schema for every plugin. Extension metrics have a fixed
     # JSON column, while the lossless source still retains every original field.
     additional = [key for key in raw if key not in CORE_RESULT_COLUMNS]
@@ -402,7 +414,8 @@ def write_dashboard(book, snapshot, progress=None):
             ('Best Candidate ID', first.get('candidate_id')), ('Best Score', first.get('score')),
             (metric_prefix+' Profit %', first.get('total_profit_percent')), (metric_prefix+' Max DD %', first.get('maximum_drawdown')),
             (metric_prefix+' Win Rate %', first.get('win_rate')), (metric_prefix+' Closed Trades', first.get('closed_trades')),
-            ('Unique Configurations', snapshot.metadata['configuration_count']), ('Evaluated Rows', len(snapshot.all_results)),
+            ('Unique Configurations', snapshot.metadata['configuration_count']),
+            ('Evaluated Rows', snapshot.metadata.get('evaluation_count',len(snapshot.all_results))),
             ('HOF Count', len(snapshot.top_candidates) if first.get('HOF') else 0), ('Workers', run.get('workers')),
             ('Elapsed before report (sec)' if 'runtime_scope' in run else 'Total Runtime (seconds)', run.get('total_wall_seconds')),
             ('Evaluations/sec', run.get('evaluations_per_second')),
@@ -449,7 +462,8 @@ def write_dashboard(book, snapshot, progress=None):
         sheets[name] = write_table(book, name, table)
     # Excel's row limit is respected without dropping raw observations.
     for start in range(0, len(snapshot.all_results), 1_048_575):
-        name = 'All Results' if start == 0 else f'All Results {start // 1_048_575 + 1}'
+        base_name = ('Candidate Details' if snapshot.metadata.get('report_policy',{}).get('mode')=='summary' else 'All Results')
+        name = base_name if start == 0 else f'{base_name} {start // 1_048_575 + 1}'
         if progress:
             progress.phase('Writing sheet: '+name)
         write_table(book, name, snapshot.all_results.iloc[start:start+1_048_575])
@@ -542,14 +556,31 @@ def write_dashboard(book, snapshot, progress=None):
     dash['C67'] = first.get('decision', 'NA')
     dash['A68'] = 'Risk chart'
     dash['C68'] = f'{comparable.stage.iloc[0]}: one cohort; {len(points)} plotted; drawdown magnitude on X, profit % on Y' if 'points' in locals() and not comparable.empty else 'NA'
+    if snapshot.metadata.get('detail_view'):
+        view = snapshot.metadata['detail_view']
+        dash['A69'] = 'Detail rows'
+        dash.merge_cells('C69:L69')
+        dash['C69'] = f"{view['displayed_rows']:,} of {view['total_rows']:,}; complete observations remain in source files"
+        dash['C69'].alignment = Alignment(wrap_text=True)
+        dash.row_dimensions[69].height = 30
     dash.freeze_panes = 'A4'
     dash.sheet_properties.pageSetUpPr.fitToPage = True
     dash.page_setup.orientation = 'landscape'
     dash.page_setup.paperSize = dash.PAPERSIZE_A3
     dash.page_setup.fitToWidth = 1
     coverage = chart_coverage(book)
-    write_table(book, 'Chart Coverage', pd.DataFrame(coverage))
+    coverage_sheet = write_table(book, 'Chart Coverage', pd.DataFrame(coverage))
+    for cells in coverage_sheet.iter_rows(min_row=2):
+        cells[3].alignment = Alignment(wrap_text=True, vertical='center')
+        coverage_sheet.row_dimensions[cells[0].row].height = 42
     book._chart_coverage = coverage
+    if snapshot.metadata.get('report_policy',{}).get('deep_analysis') is False:
+        for row in coverage:
+            if row['chart']=='parameter_importance' and row['status']=='UNAVAILABLE':
+                row['reason']='Deferred in summary mode; use --deep-analysis or --full'
+        # Update the rendered coverage as well as the manifest.
+        for index,row in enumerate(coverage,2):
+            coverage_sheet.cell(index,4,row['reason'])
     return time.perf_counter()-started
 
 

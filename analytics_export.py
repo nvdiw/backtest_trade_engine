@@ -103,8 +103,12 @@ class GzipCSVWriter(io.TextIOBase):
         if self.error:raise self.error
 
 
-def export_gzip_csv(frame, path):
+def export_gzip_csv(frame, path, progress=None, chunk_rows=2000):
     """Replace only a successfully completed reporting export."""
     with atomic_export_path(path) as temporary:
         with GzipCSVWriter(temporary) as writer:
-            frame.to_csv(writer,index=False)
+            for start in range(0, max(1,len(frame)),chunk_rows):
+                stop=min(start+chunk_rows,len(frame))
+                frame.iloc[start:stop].to_csv(writer,index=False,header=start==0)
+                if progress:
+                    progress.progress('Serializing archive rows',stop,len(frame),force=stop==len(frame))
