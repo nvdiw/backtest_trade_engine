@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ — chart workspace</title><style>__STYLE__
+__DESIGN__</style></head>
+<body>
+<div id="chart-loading" class="chart-loading" role="status">Loading chart data… / در حال آماده‌سازی داده‌های چارت</div>
+<noscript>برای نمایش چارت، JavaScript مرورگر باید فعال باشد.</noscript>
+<header class="page-header">
+  <div class="heading"><div class="brand-heading"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 5v20M16 10v18M24 3v19" stroke="currentColor" stroke-width="2"/><path d="M5 10h6v10H5zM13 15h6v7h-6zM21 7h6v9h-6z" fill="currentColor"/></svg><div><div class="eyebrow">BACKTEST / CHART WORKSPACE</div><h1 id="title"></h1><p id="run-context" class="run-context"></p></div></div><span class="sync-badge">● Linked time &amp; crosshair</span></div>
+  <div id="stats" class="stats"></div>
+</header>
+<div id="toolbar" class="toolbar" aria-label="Chart workspace controls">
+  <label>Quick view <select id="quick-view"><option value="">Choose…</option><option value="overview">All panels</option><option value="price">Price only</option><option value="performance">Price &amp; equity</option><option value="compare">Compare indicators</option></select></label>
+  <button id="toggle-sidebar" aria-pressed="true">Panels</button>
+  <label>Layout <select id="layout"><option value="stack">Stacked</option><option value="grid">Side by side</option><option value="compare">Overlay comparison</option></select></label>
+  <button id="fit-scales" title="Auto scale every panel and fit the workspace width">Fit charts</button>
+  <button id="undo-view" disabled title="Undo a display change">Undo</button>
+  <button id="toggle-inspector" aria-pressed="true">Inspect</button>
+  <button id="free-pan" aria-pressed="true" title="Drag freely in time and value; allow space at the first and last candles">Free pan</button>
+  <button id="price-volume" aria-pressed="true" title="Show volume bars inside Price with an independent scale">Volume</button>
+  <button id="fullscreen" aria-pressed="false" title="Full screen workspace · Esc to exit">Full screen</button>
+  <button id="theme" aria-pressed="false" aria-label="Switch to light theme">☀ Light</button>
+  <button id="help">راهنما</button>
+  <details id="tools-menu" class="export-menu tools-menu"><summary>Tools ⌁</summary><div>
+    <button id="measure" aria-pressed="false" title="Click two points on Price to measure price, percentage and elapsed time">Measure price</button>
+    <button id="clear-drawings" disabled>Clear measurement</button>
+    <button id="range-stats" aria-pressed="false">Visible range stats</button>
+    <button id="crosshair" aria-pressed="true">Crosshair</button>
+    <button id="best-trade">Best exit</button><button id="worst-trade">Worst exit</button>
+    <button id="focus-selected-trade" disabled>Focus selected trade</button>
+  </div></details>
+  <details class="export-menu"><summary>Export ↓</summary><div><button id="export-png">Visible charts · PNG</button><button id="export-csv">Visible candles · CSV</button></div></details>
+</div>
+<div id="app" class="app">
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-heading"><h2>Panels &amp; display</h2><button id="show-all" class="text-button">Show all</button></div>
+    <p class="muted">Hide panels or move them with ↑ ↓. Drag the ⠿ handle in a panel header to reorder. Settings adjusts size and Y axis.</p>
+    <div id="panel-controls"></div>
+    <div class="setting"><label><input id="markers" type="checkbox" checked> Execution markers</label></div>
+    <div class="setting"><label>Workspace width <select id="workspace-width"><option value="0">Fit to screen</option><option value="900">900 px</option><option value="1200">1200 px</option><option value="1600">1600 px</option><option value="2000">2000 px</option><option value="2400">2400 px</option></select></label></div>
+    <div class="setting"><button id="reset" title="Restore default panels, sizes and time window">Reset view</button><p class="muted">Undo can restore your previous view.</p></div>
+    <div id="compare-controls" class="setting" hidden>
+      <label>Overlay scale <select id="compare-scale"><option value="normalized">Normalized 0–100</option><option value="raw">Raw values · shared axis</option></select></label>
+      <label><input id="compare-price" type="checkbox"> Include price &amp; overlays</label>
+      <p class="muted">Normalization uses each line's visible range. Hover always shows original values.</p>
+    </div>
+    <details class="help"><summary>Mouse &amp; keyboard</summary><p>Wheel: zoom time<br>Drag plot: move all charts<br>Axes: up &amp; left enlarge<br>Outer edges: down / right increase height / width<br>Click marker: full trade details<br>Double-click Y axis: auto scale<br>← / →: previous / next window<br>Home / End: first / last<br>M: measure · R: range stats · C: clear<br>＋ / −: zoom · Esc: unpin</p></details>
+    <div id="save-status" class="muted save-status" role="status">Display preferences saved on this device.</div>
+  </aside>
+  <main>
+    <div class="selection-strip">
+      <span id="selection-brief" class="selection-brief">Move over a chart to inspect a candle.</span>
+      <button id="selection-pin" aria-pressed="false" title="Freeze the selected candle, or follow the mouse">Freeze candle</button>
+      <button id="previous-trade" aria-label="Previous trade" title="Jump all charts to the previous execution">← Trade</button><button id="next-trade" aria-label="Next trade" title="Jump all charts to the next execution">Trade →</button>
+    </div>
+    <div class="timeline">
+      <div class="time-tools"><button id="oldest" title="First candles (Home)">First</button><button id="prev" aria-label="Previous window" title="Earlier candles">←</button><button id="next" aria-label="Next window" title="Later candles">→</button><button id="latest" title="Last candles (End)">Last</button><button id="zoom-in" aria-label="Zoom in">＋</button><button id="zoom-out" aria-label="Zoom out">−</button></div>
+      <label>Candles <input id="window" type="number" min="1" max="4000" step="20"></label>
+      <input id="range" type="range" min="0" aria-label="Linked timeline"><span id="status"></span>
+    </div>
+    <details class="date-jump"><summary>Go to date · UTC</summary><form id="date-form"><label>UTC <input id="jump-date" type="datetime-local" required aria-label="Go to UTC date"></label><button type="submit">Go</button><span class="muted">Selects the nearest candle.</span></form></details>
+    <section id="trade-focus" class="trade-focus card" aria-labelledby="focus-title" hidden>
+      <div class="section-heading"><h2 id="focus-title"></h2><div class="focus-actions"><button id="focus-prev">← Trade</button><button id="focus-next">Trade →</button><button id="focus-refit">Fit trade</button><button id="focus-entry-jump">Entry</button><button id="focus-exit-jump">Exit</button><button id="focus-clear">Return to previous view</button></div></div>
+      <p id="focus-description" class="muted"></p>
+      <div class="focus-values"><div><span id="focus-entry-label">Entry price</span><strong id="focus-entry"></strong></div><div><span>Exit price</span><strong id="focus-exit"></strong></div><div><span>Initial stop</span><strong id="focus-stop"></strong></div><div><span>Recorded target</span><strong id="focus-target"></strong></div><div><span>Fees · exit receipt</span><strong id="focus-fees"></strong></div><div><span>Net realized PnL</span><strong id="focus-pnl"></strong></div></div>
+      <p id="focus-reasons"></p><p id="focus-notes" class="muted"></p>
+    </section>
+    <div id="measurement-summary" class="analysis-summary" role="status" hidden></div>
+    <div id="range-summary" class="analysis-summary" hidden></div>
+    <p class="interaction-hint">Drag plot: move freely · ⠿: reorder panels · Outer edges: down / right increase height / width · Auto: restore Y scale</p>
+    <div class="workspace-scroll"><div id="charts" class="charts" aria-label="Synchronized chart panels"></div><div id="empty" class="empty" hidden><p>All panels are hidden.</p><button id="restore-empty">Restore all panels</button></div></div>
+    <section class="events card">
+      <div class="section-heading"><div><h2>Execution events</h2><span class="muted">Select a row to jump to its candle and pin all charts.</span></div></div>
+      <div class="event-controls"><input id="event-search" type="search" placeholder="Search reason, side or time…" aria-label="Search execution events"><select id="event-kind" aria-label="Event type"><option value="all">All events</option><option value="open">Entries</option><option value="close">Exits</option><option value="penalty">Penalties</option></select><label><input id="visible-events" type="checkbox"> Visible window only</label><span id="event-count" class="muted"></span></div>
+      <div class="tablebox"><table><thead><tr><th>Time · UTC</th><th>Side</th><th>Action</th><th>Price</th><th>Reason</th><th>Net PnL</th></tr></thead><tbody id="trades"></tbody></table></div>
+      <div class="pagination"><button id="events-prev">Previous</button><span id="event-page"></span><button id="events-next">Next</button></div>
+    </section>
+    <details class="run-notes"><summary>Execution policy &amp; full data</summary><p id="notes"></p><p>Every candle, indicator, signal, execution and parameter remains embedded in this offline file and the neighboring .data.json. Display controls do not modify backtest results.</p></details>
+  </main>
+  <aside id="inspector" class="inspector">
+    <div class="section-heading"><h2>Candle inspector</h2><button id="unpin" class="text-button" hidden>Unpin</button></div>
+    <div id="selection-state" class="selection-state"></div><div id="candle-values"></div>
+    <details id="execution-details" open><summary>Executions at candle <span id="execution-count"></span></summary><pre id="candle"></pre></details>
+    <details><summary>Parameters</summary><input id="parameter-search" type="search" placeholder="Find a parameter…" aria-label="Search parameters"><pre id="params"></pre></details>
+    <details><summary>Full metrics &amp; diagnostics</summary><pre id="metrics"></pre></details>
+  </aside>
+</div>
+<div id="tooltip" class="tooltip" role="tooltip" hidden><pre id="tooltip-text" tabindex="0" aria-label="Complete hover details"></pre><div id="tooltip-actions" hidden><button id="tooltip-details">Full trade details ↗</button><span>Scroll to read all text</span></div></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<pre id="font-license" hidden>__FONT_LICENSE__</pre>
+<dialog id="help-dialog" class="export-dialog help-dialog" aria-labelledby="help-title">
+  <div class="section-heading"><h2 id="help-title">راهنمای سریع چارت</h2><button id="close-help">بستن</button></div>
+  <div dir="rtl" lang="fa">
+    <p><b>شروع سریع:</b> از Quick view، «Price only» برای قیمت، «Price &amp; equity» برای بررسی سرمایه یا «Compare indicators» برای مقایسهٔ اندیکاتورها را انتخاب کنید. با Panels هر پنل دلخواه را برگردانید.</p>
+    <p><b>حرکت و زوم:</b> داخل نمودار بکشید تا همهٔ پنل‌ها با هم حرکت کنند؛ چرخ موس اطراف کندل زیر نشانگر زوم می‌کند. روی محور پایین، کشیدن به چپ کندل‌ها را عریض‌تر و به راست باریک‌تر می‌کند. روی محور راست، کشیدن به بالا کندل‌ها را بلندتر و به پایین کوتاه‌تر می‌کند.</p>
+    <p><b>Auto و کنترل مستقل:</b> هر پنل دکمهٔ Auto: on/off مستقل دارد. وقتی روشن است، مقیاس عمودی با داده‌های قابل‌نمایش تنظیم می‌شود و زوم/درگ عمودی دستی غیرفعال است. خاموش‌کردن Auto همان نمای فعلی را ثابت نگه می‌دارد؛ بعد از آن درگ محور راست، +Y/−Y یا Shift+wheel فقط همان پنل را تغییر می‌دهند. تغییر بازهٔ زمانی محور دستی را تنظیم مجدد نمی‌کند. روشن‌کردن دوبارهٔ Auto یا دوبار کلیک روی محور راست، کنترل را به سیستم برمی‌گرداند؛ Fit charts، Auto همهٔ پنل‌ها را روشن می‌کند. اندازهٔ بیرونی پنل با دستگیره‌ها و Settings جداگانه قابل تنظیم است.</p>
+    <p><b>حرکت آزاد:</b> Free pan روشن و Auto همان پنل خاموش باشد، داخل چارت در هر جهت بکشید؛ زمان همهٔ پنل‌ها مشترک است، اما حرکت عمودی فقط محور همان پنل را جابه‌جا می‌کند. در ابتدا و انتهای داده هم فضای خالی در دسترس است. خاموش‌کردن Free pan حرکت را فقط زمانی می‌کند و حالت Auto پنل‌ها را تغییر نمی‌دهد.</p>
+    <p><b>حجم و ترتیب:</b> Volume ستون‌های حجم را با مقیاس مستقل در پایین نمودار قیمت روشن/خاموش می‌کند؛ محور قیمت تغییر نمی‌کند. پنل حجم جداگانه هم در Panels در دسترس است. دستگیرهٔ ⠿ در عنوان هر پنل را روی نیمهٔ بالایی/پایینی پنل مقصد رها کنید تا قبل/بعد آن قرار بگیرد. با ↑/↓ در Panels یا Settings هم ترتیب تغییر می‌کند؛ روی دستگیره، کلیدهای بالا/پایین همین کار را می‌کنند. ترتیب روی همین دستگاه ذخیره می‌شود و Undo آن را برمی‌گرداند.</p>
+    <p><b>Hover معاملات:</b> متن علامت ورود/خروج کامل است؛ موس را روی کادر ببرید و اسکرول کنید. Full trade details یا کلیک روی خود علامت، پنجرهٔ جزئیات کامل را باز می‌کند. اگر چند اجرا در یک کندل باشد، از فهرست داخل پنجره انتخاب کنید؛ Previous و Next میان تمام اجراها جابه‌جا می‌شوند.</p>
+    <p><b>اطلاعات کندل:</b> روی نمودار کلیک کنید یا Freeze candle را بزنید؛ اطلاعات ثابت می‌ماند. Follow mouse نشانگر زنده را برمی‌گرداند. Inspect همهٔ مقادیر اصلی را نشان می‌دهد، حتی خطوط مخفی.</p>
+    <p><b>اندازه و خطوط:</b> لبهٔ بیرونی پایین برای ارتفاع، راست برای عرض و گوشه برای هر دو است. کشیدن لبهٔ پایین یا گوشه به پایین، ارتفاع پنل را بیشتر و به بالا کمتر می‌کند؛ کلیدهای پایین/بالا روی دستگیرهٔ ارتفاع همین رفتار را دارند. برای عرض، درگ به راست بزرگ‌تر و به چپ کوچک‌تر می‌کند؛ کلیدهای راست/چپ روی دستگیرهٔ عرض همین رفتار را دارند. محورهای داخل چارت زوم را تغییر می‌دهند. Settings و دکمهٔ ⛶ نیز در دسترس‌اند.</p>
+    <p><b>Tools:</b> Measure price یا M را بزنید و دو نقطهٔ نمودار قیمت را انتخاب کنید؛ اختلاف قیمت، درصد، تعداد کندل و زمان واقعی UTC نمایش داده می‌شود. Clear measurement یا C آن را پاک می‌کند. Visible range stats یا R، سقف/کف، حجم، تغییر قیمت و سود خالص خروج‌های محدوده را نشان می‌دهد. Best/Worst exit بر اساس سود خالص معامله‌اند؛ درصد بازده کل بازه نیستند. Crosshair نشانگر را خاموش/روشن می‌کند.</p>
+    <p><b>برگشت آسان:</b> Undo تغییرات نمایش را به عقب برمی‌گرداند؛ Fit charts محورهای Y و عرض محیط را تنظیم می‌کند و محدودهٔ زمانی را نگه می‌دارد. Reset view در منوی Panels نمای اولیه را برمی‌گرداند.</p>
+    <p><b>معاملات و تاریخ:</b> دکمه‌های Trade به کندل اجرای قبلی یا بعدی می‌روند. Go to date تاریخ را برحسب UTC می‌گیرد و نزدیک‌ترین کندل را انتخاب می‌کند.</p>
+    <p><b>تمرکز روی معامله:</b> با انتخاب علامت یا ردیف معامله، محدودهٔ ورود تا خروج در همهٔ پنل‌ها مشخص می‌شود؛ پنجرهٔ جزئیات را ببندید یا Focus on chart را بزنید تا چارت دیده شود. قیمت ورود، خروج، حد ضرر اولیه و تارگت ثبت‌شده روی نمودار قیمت مشخص می‌شوند؛ سود خالص و کارمزد رسید خروج در کارت بالای چارت هستند. Trade در این کارت میان معامله‌ها، Entry/Exit میان ابتدا و انتها و Fit trade به نمای کامل معامله می‌روند. Return to previous view چیدمان و محدودهٔ قبل از تمرکز را برمی‌گرداند. معامله‌های بیش از ۴۰۰۰ کندل با Entry/Exit قابل بررسی‌اند. دادهٔ ثبت‌نشده حدس زده نمی‌شود و معاملهٔ باز سود تحقق‌یافتهٔ خروج ندارد.</p>
+    <p><b>مقایسه:</b> Normalized 0–100 شکل حرکت خطوط را مقایسه می‌کند؛ درصد بازده نیست. مقادیر Inspect و CSV همواره اصلی‌اند.</p>
+    <p><b>میانبرها:</b> ← / → حرکت زمانی؛ Home / End ابتدا و انتها؛ + / − زوم؛ Esc خروج از پنل بزرگ‌شده یا تمام‌صفحه. هنگام تایپ، میانبرهای حرکت غیرفعال‌اند.</p>
+  </div>
+</dialog>
+<dialog id="export-dialog" class="export-dialog">
+  <div class="section-heading"><h2 id="export-title">Export preview</h2><button id="close-export">Close</button></div>
+  <p id="export-description" class="muted"></p>
+  <div class="export-actions"><a id="save-export" download>Save file ↓</a><button id="copy-csv" hidden>Copy CSV</button></div>
+  <textarea id="csv-preview" readonly aria-label="CSV export preview" hidden></textarea>
+  <img id="png-preview" alt="Preview of exported visible charts" hidden>
+</dialog>
+<dialog id="trade-dialog" class="export-dialog trade-dialog" aria-labelledby="trade-title">
+  <div class="section-heading"><h2 id="trade-title">Trade details</h2><button id="close-trade">Close</button></div>
+  <div class="trade-navigation"><button id="trade-prev">← Previous execution</button><select id="trade-picker" aria-label="Choose execution at this candle"></select><button id="trade-next">Next execution →</button></div>
+  <button id="trade-focus-chart">Focus on chart ↗</button><p id="trade-context" class="muted"></p><pre id="trade-text"></pre>
+  <details><summary>All execution fields</summary><pre id="trade-json"></pre></details>
+</dialog>
+<script id="chart-data" type="application/json" data-encoding="__ENCODING__">__DATA__</script>
+<script>__MODEL__</script><script>__CODEC__</script><script>__SCRIPT__</script><script>__LOADER__</script>
+</body></html>

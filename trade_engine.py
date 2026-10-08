@@ -397,7 +397,8 @@ class TradeEngine:
 
     def render_strategy_chart(self, *, market, chart_state, account, result,
                               price_overlays, oscillator_values, oscillator_label,
-                              title, show=False, save_path=None, max_candles=500):
+                              title, show=False, save_path=None, max_candles=500,
+                              chart_spec=None, parameters=None):
         """Strategy-neutral bridge to the same interactive renderer used by MA."""
         empty = np.full(len(market['close_prices']), np.nan)
         payload = dict(
@@ -418,7 +419,11 @@ class TradeEngine:
             total_losses=account.total_losses, max_drawdown=account.max_drawdown,
             lst_profit_percent_per_month=[value * 100 for value in result['monthly_returns']],
             chart_show=show, chart_save_path=save_path)
-        return self.render_result_chart(result, None, payload)
+        if chart_spec is not None:
+            payload['chart_spec'] = chart_spec
+        if 'volume_prices' in market:
+            payload['volume_prices'] = market['volume_prices']
+        return self.render_result_chart(result, parameters, payload)
 
     def render_result_chart(self, result, parameters, payload):
         """One chart publication path for the generic and legacy state adapters."""
@@ -427,12 +432,15 @@ class TradeEngine:
             result.get('strategy_name', 'Strategy'), result.get('symbol'), result.get('timeframe')) if value)
         chart_path = payload.get('chart_save_path') or str(Path(self.output_dir) / 'chart.png')
         payload['chart_save_path'] = chart_path
+        if parameters is None:
+            path = Path(self.output_dir) / 'params.json'
+            parameters = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+        payload.update(result=result, parameters=parameters)
         chart_result = render_backtest_chart(**payload)
         result['chart_file'] = str(chart_path)
+        if isinstance(chart_result, dict):
+            result.update(chart_result)
         if self.write_trades:
-            if parameters is None:
-                path = Path(self.output_dir) / 'params.json'
-                parameters = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
             self.save_run_metadata(result, parameters)
         return chart_result
 

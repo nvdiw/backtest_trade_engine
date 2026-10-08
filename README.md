@@ -60,6 +60,8 @@ flowchart LR
 | `ma_strategy.py` | Configurable MA research strategy | `ma` |
 | `pulse_strategy.py` | Pulse strategy and dedicated research workflow | `pulse` |
 
+The offline chart workspace supports linked navigation, panel and line visibility, per-panel resizing and Y scales, grid layouts, normalized overlays, searchable execution events and CSV/PNG previews. See [the chart controls guide](docs/CHART_WORKSPACE_FA.md). Refresh existing bundles with `python tools/refresh_chart_views.py --directory <chart-directory>`.
+
 Backtests use shared trade CSV, summary, monthly and Excel reporting. Optimization writes candidate results, selection metadata and parameter JSON. Inspect winner status before replaying parameters. See [outputs](docs/UNIFIED_OUTPUTS_FA.md) and [tutorial output reference](docs/STRATEGY_AUTHORING.md).
 
 ## Development
@@ -73,6 +75,7 @@ python -m unittest discover -s tests -t . -v
 |---|---|
 | Repository root | Engine, strategy plugins and command entry points |
 | `param_grids/` | JSON search profiles |
+| `chart_ui/` | Offline chart template, canvas UI and pure view calculations |
 | `docs/` | Current guides and explicitly identified historical reports |
 | `tests/` | Unit, integration and regression tests |
 | `tools/` | Audit and benchmark utilities |

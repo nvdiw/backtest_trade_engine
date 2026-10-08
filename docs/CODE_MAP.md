@@ -20,6 +20,7 @@ previous public and private entry points for existing scripts and tests.
 | Auto execution, checkpoints, resume, research orchestration | `optimize.py` |
 | Campaign status and rejection summaries | `campaign_reporting.py` |
 | Compact candidate comparison | `optimize_overview.py` |
+| Chart requests and rendering | `chart_contract.py`, `chart_renderer.py`, `chart_ui/` |
 | Pulse configuration and search grids | `pulse_strategy_config.py` |
 | Pulse indicators and entry filters | `pulse_features.py` |
 | Pulse event loop and entry/exit timing | `pulse_strategy.py` |
