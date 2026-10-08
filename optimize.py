@@ -588,10 +588,15 @@ def _rolling_date_protocol(args, coverage=None):
             'dataset is too short for the requested development window plus Stress; '
             'reduce --rolling-development-months or supply more history'
         )
-    validation_start = development_start
-    discovery_start = _shift_calendar_months(
-        validation_start, int(args.rolling_validation_months)
+    discovery_start = development_start
+    validation_start = _shift_calendar_months(
+        development_end, -int(args.rolling_validation_months)
     )
+    walk_months = int(args.rolling_walk_forward_months)
+    if walk_months <= 0:
+        raise ValueError('--rolling-walk-forward-months must be greater than zero')
+    requested_walk_start = _shift_calendar_months(data_end, -walk_months)
+    walk_start = max(data_start, requested_walk_start)
 
     # These bounds remain available to the separate research/holdout workflow.
     # Auto candidate search itself ends at development_end (the newest candle).
@@ -601,13 +606,14 @@ def _rolling_date_protocol(args, coverage=None):
     research_end = _shift_calendar_months(
         holdout_start, -int(args.rolling_embargo_months)
     )
-    if not stability_start < validation_start < discovery_start < development_end:
+    if not stability_start < discovery_start < validation_start < development_end:
         raise ValueError(
             "rolling date policy leaves no recent Discovery range; reduce validation "
             "months or increase development months"
         )
     return {
         "policy": "auto",
+        "selection_scope": "recent_chronological",
         "dataset_first_candle": coverage["first_candle"],
         "stress_clipped_to_data": stability_start != requested_stability_start,
         "dataset_last_candle": coverage["last_candle"],
@@ -617,8 +623,14 @@ def _rolling_date_protocol(args, coverage=None):
         "stability_end": _date_bound(development_start),
         "validation_start": _date_bound(validation_start),
         "discovery_start": _date_bound(discovery_start),
+        "discovery_end": _date_bound(validation_start),
+        "validation_end": _date_bound(development_end),
+        "walk_forward_start": _date_bound(walk_start),
+        "walk_forward_end": _date_bound(data_end),
+        "walk_forward_clipped_to_data": walk_start != requested_walk_start,
         "development_end": _date_bound(development_end),
         "research_end": _date_bound(research_end),
+        "research_start": _date_bound(data_start),
         "embargo_start": _date_bound(research_end),
         "holdout_start": _date_bound(holdout_start),
         "holdout_end": _date_bound(data_end),
@@ -629,6 +641,7 @@ def _rolling_date_protocol(args, coverage=None):
             "holdout": int(args.rolling_holdout_months),
             "historical_stability": int(args.rolling_stress_months),
             "validation": int(args.rolling_validation_months),
+            "walk_forward": walk_months,
         },
     }
 
@@ -660,7 +673,7 @@ def _apply_date_policy(args, coverage=None):
         args.auto_end = protocol["development_end"]
         args.random_audit_earliest = protocol["development_start"]
         args.random_audit_recent_start = protocol["discovery_start"]
-        args.wf_start = protocol["development_start"]
+        args.wf_start = protocol["research_start"]
         args.wf_end = protocol["research_end"]
         args.holdout_start = protocol["holdout_start"]
         args.holdout_end = "latest"
@@ -680,6 +693,7 @@ def _restore_frozen_date_protocol(args, protocol):
         "discovery_start": ("auto_discovery_start", "random_audit_recent_start"),
         "development_end": ("end", "auto_end"),
         "research_end": ("wf_end",),
+        "research_start": ("wf_start",),
         "holdout_start": ("holdout_start",),
     }
     for protocol_key, argument_names in mappings.items():
@@ -1513,6 +1527,16 @@ def _validate_top_candidates(records, args, workers, chunksize):
 
 def _auto_ranges(args, resolved_end):
     stress_end = getattr(args, "auto_stress_end", None) or args.auto_validation_start
+    protocol = getattr(args, '_date_protocol', {}) or {}
+    if protocol.get('selection_scope') == 'recent_chronological':
+        return {
+            **({'walk_forward': [protocol['walk_forward_start'], protocol['walk_forward_end']]}
+               if protocol.get('walk_forward_start') and protocol.get('walk_forward_end') else {}),
+            'discovery': [protocol['discovery_start'], protocol['discovery_end']],
+            'validation': [protocol['validation_start'], resolved_end],
+            'stress': [args.auto_stress_start, stress_end],
+            'final': [protocol['development_start'], resolved_end],
+        }
     return {
         "discovery": [args.auto_discovery_start, resolved_end],
         "validation": [args.auto_validation_start, args.auto_discovery_start],
@@ -1572,6 +1596,11 @@ def _validate_auto_ranges(ranges):
     stress_end = _bound_index(ranges["stress"][1])
     final_start = _bound_index(ranges["final"][0])
     final_end = _bound_index(ranges["final"][1])
+    discovery_end = _bound_index(ranges['discovery'][1])
+    validation_end = _bound_index(ranges['validation'][1])
+    if (stress_start < stress_end <= discovery_start == final_start
+            < discovery_end == validation_start < validation_end == final_end):
+        return
     if not (
         stress_start < stress_end <= validation_start
         and final_start == validation_start < discovery_start < final_end
@@ -2321,14 +2350,27 @@ def _expanding_discovery_ranges(range_start, range_end, rung_count):
 
 
 def _walk_forward_ranges(ranges, fold_count):
-    # The historical slice is only a Stress sanity check; walk-forward belongs
-    # to the main recent optimization window.
-    start_index = _bound_index(ranges["final"][0])
-    end_index = _bound_index(ranges["discovery"][0])
+    # New Auto campaigns use their frozen recent fold pool. Fixed and legacy
+    # campaigns retain their original Validation pool for exact resume.
+    # All these folds are selection evidence, not independent OOS tests.
+    pool = ranges.get('walk_forward', ranges['validation'])
+    start_index = _bound_index(pool[0])
+    end_index = _bound_index(pool[1])
     width = end_index - start_index
     fold_count = min(max(0, fold_count), max(0, width))
     if fold_count < 2:
         return []
+    if 'walk_forward' in ranges:
+        start, end = (datetime.fromisoformat(str(value)) for value in pool)
+        months = (end.year - start.year) * 12 + end.month - start.month
+        if months > 0 and months % fold_count == 0 and _shift_calendar_months(end, -months) == start:
+            # Equal calendar durations: e.g. Mar-May, May-Jul, Jul-Sep.
+            # Anchor every boundary to the end to avoid month-end drift.
+            boundaries = [
+                _bound_index(_date_bound(_shift_calendar_months(end, -months + months * index // fold_count)))
+                for index in range(fold_count + 1)
+            ]
+            return [(a, b) for a, b in zip(boundaries, boundaries[1:]) if a < b]
     boundaries = [
         start_index + round(width * index / fold_count)
         for index in range(fold_count + 1)
@@ -2960,6 +3002,9 @@ def _run_auto_stage(args, cycle, stage, candidates, range_start, range_end, base
             if not (state.get('optimizer_features') or {}).get('rung_sample_uncertainty', False):
                 for row in expanded:
                     row['sample_uncertainty_observed'] = row.pop('sample_uncertain')
+    if (state.get('date_protocol') or {}).get('selection_scope') == 'recent_chronological':
+        for row in expanded:
+            row['selection_scope'] = 'recent_chronological'
     return expanded, interrupted
 
 
@@ -3026,8 +3071,10 @@ def _run_auto_stage_observations(
         restored_best = _auto_stage_best(existing)
         restored_score = _record_comparable_score(restored_best) if restored_best else None
         restored_text = f' | Best {restored_best.get("candidate_id")} | score {restored_score if restored_score is not None else "NA"}' if restored_best else ''
-        print(f"{stage.upper()} | COMPLETE (restored from checkpoint) | 0 new evaluations | "
-              f"{len(existing):,} compatible results reused | Run end: {log_time(_timestamp_now())} UTC"+restored_text, flush=True)
+        from live_progress import LiveProgress
+        restored_message = (f"{stage.upper()} COMPLETE (restored from checkpoint) | 0 new evaluations | "
+                            f"{len(existing):,} compatible results reused | Run end: {log_time(_timestamp_now())} UTC"+restored_text)
+        print(LiveProgress().styled(restored_message, 'STAGE_COMPLETED'), flush=True)
         return existing, False
 
     from strategy_output import upgrade_csv
@@ -8135,6 +8182,7 @@ def _main(argv=None):
         args.rolling_holdout_months,
         args.rolling_stress_months,
         args.rolling_validation_months,
+        args.rolling_walk_forward_months,
     )
     if min(rolling_counts) <= 0:
         raise SystemExit("all rolling date-policy month counts must be greater than zero")
@@ -8472,7 +8520,8 @@ def _main(argv=None):
             for index, fold in enumerate(
                 _walk_forward_ranges(ranges, args.auto_walk_forward_folds), start=1
             ):
-                print(f"Walk-forward fold {index}: {fold[0]} -> {fold[1]}")
+                print(f"Walk-forward fold {index}: {_format_range_bound(fold[0])} -> "
+                      f"{_format_range_bound(fold[1])} (exclusive)")
             return
         planned = (
             min(args.tests, grid_size(selected_grid))

@@ -245,6 +245,7 @@ class TradeEngine:
     ):
         self.market_metadata = market_metadata(market, strategy_name or 'Strategy', os.environ.get('BTE_SYMBOL') or symbol) if market else {}
         self.write_trades = bool(write_trades) and not bool(optimize)
+        self.write_excel = bool(write_excel)
         self.output_dir = os.fspath(output_dir)
         self.csv_logger = csv_logger or TradeCSVLogger(
             optimize=not self.write_trades,
@@ -446,7 +447,7 @@ class TradeEngine:
 
     def save_run_metadata(self, result, parameters):
         """Shared JSON sidecars; callers hold their strategy workspace lock."""
-        write_metadata(self.output_dir, result, parameters)
+        write_metadata(self.output_dir, result, parameters, excel=self.write_excel)
 
     @staticmethod
     def _safe_percent(value, base):

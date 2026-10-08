@@ -198,6 +198,6 @@ Pulse: `pulse_strategy.py`، `pulse_logic.py`، `pulse_backtest.py`، `pulse_str
 
 `git diff --check` بدون خطای whitespace عبور کرد. Git صرفاً هشدار تبدیل LF/CRLF در ویندوز می‌دهد. تغییرات commit یا منتشر نشده‌اند.
 
-شواهد کم‌حجم شامل هش داده، سورس قبل، نسخهٔ Python، همهٔ اعداد baseline و benchmark در [pulse_migration_evidence.json](pulse_migration_evidence.json) ثبت است. خروجی کامل مقایسه در comparison.json (`../outputs/pulse/contract_migration/comparison.json`; local generated artifact) و آرشیو محلی در `outputs/pulse/contract_migration` قرار دارد.
+شواهد کم‌حجم شامل هش داده، سورس قبل، نسخهٔ Python، همهٔ اعداد baseline و benchmark در [pulse_migration_evidence.json](measurements/pulse_migration_evidence.json) ثبت است. خروجی کامل مقایسه در comparison.json (`../outputs/pulse/contract_migration/comparison.json`; local generated artifact) و آرشیو محلی در `outputs/pulse/contract_migration` قرار دارد.
 
 بازتولید: `python tools/pulse_contract_report.py` و `python -m unittest discover -s tests -q`.

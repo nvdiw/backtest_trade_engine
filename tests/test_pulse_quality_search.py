@@ -171,7 +171,7 @@ class CampaignLauncherTests(unittest.TestCase):
         import pulse_strategy_config as config
         before = copy.deepcopy((config.CANONICAL_PARAMETER_DOMAINS, config.FULL_PARAM_GRID))
         adapter = resolve_strategy('pulse')
-        path = Path(__file__).resolve().parents[1] / 'param_grids/pulse_quality_1m.json'
+        path = Path(__file__).resolve().parents[1] / 'strategies/pulse/profiles/pulse_quality_1m.json'
         profiles = load_grid_source(path, strategy_adapter=adapter)
         self.assertEqual(profiles['full'], pulse.PARAMETER_PROFILES['quality'])
         profiles['full']['long_leverage'].append(3.)

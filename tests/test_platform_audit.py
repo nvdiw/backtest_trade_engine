@@ -40,9 +40,9 @@ class PlatformAuditTests(unittest.TestCase):
         before={p:hashlib.sha256((ROOT/f'{p}.py').read_bytes()).hexdigest() for p in CORE}
         with tempfile.TemporaryDirectory() as temp,contextlib.redirect_stdout(io.StringIO()):
             root=Path(temp);(root/'param_grids').mkdir()
-            strategy=(ROOT/'example_strategy.py').read_text().replace('example_strategy_config','audit_copy_config')
+            strategy=(ROOT/'strategies/example/strategy.py').read_text().replace('strategies.example.config','audit_copy_config')
             strategy=strategy.replace('context.index == 5:','context.index == 6:').replace('5 + self.config.period','6 + self.config.period')
-            config=(ROOT/'example_strategy_config.py').read_text().replace('period: int = 3','period: int = 7')
+            config=(ROOT/'strategies/example/config.py').read_text().replace('period: int = 3','period: int = 7').replace('profiles/','param_grids/')
             config=config.replace('[2, 3, 4, 5]','[6, 7]').replace('example_focused.json','audit_focused.json')
             (root/'audit_copy.py').write_text(strategy);(root/'audit_copy_config.py').write_text(config)
             (root/'param_grids/audit_focused.json').write_text(json.dumps({'period':[6,7]}))
@@ -85,8 +85,12 @@ class PlatformAuditTests(unittest.TestCase):
                                          for n in [node.left,*node.comparators]),(name,node.lineno))
 
     def test_native_signal_classes_cannot_assign_account_or_execute_ledger(self):
-        for file,class_name in [('ma_strategy.py','MAStrategy'),('pulse_logic.py','PulseStrategy'),
-                                ('example_strategy.py','ExampleStrategy')]:
+        for file,class_name in [('strategies/ma/strategy.py','MAStrategy'),('strategies/pulse/logic.py','PulseStrategy'),
+                                ('strategies/example/strategy.py','ExampleStrategy'),
+                                ('strategies/_shared/lifecycle.py','ResearchStrategy'),
+                                ('strategies/trend_pullback/strategy.py','TrendPullbackStrategy'),
+                                ('strategies/bb_reversion/strategy.py','BBReversionStrategy'),
+                                ('strategies/squeeze_breakout/strategy.py','SqueezeBreakoutStrategy')]:
             tree=ast.parse((ROOT/file).read_text(encoding='utf-8'))
             cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name==class_name)
             for node in ast.walk(cls):

@@ -81,7 +81,7 @@ Volume با مقیاس مستقل و رنگ جهت کندل در پایین هم
 برای خروجی تازه، نمایشگر جدید خودکار استفاده می‌شود. چارت قبلی را از روی فایل کامل `.data.json` می‌توان بدون اجرای دوبارهٔ بک‌تست تازه کرد:
 
 ```powershell
-python tools/refresh_chart_views.py --directory outputs/architecture_migration/charts
+python tools/refresh_chart_views.py --directory outputs/ma/backtest
 ```
 
 هر HTML تمام CSS، JavaScript، فونت و داده‌ها را همراه خود دارد؛ کتابخانهٔ آنلاین یا سرور لازم ندارد. فایل‌ها داخل `chart_ui/` فقط منبع توسعه‌اند و در HTML نهایی embed می‌شوند. رنگ‌های محیط و canvas از متغیرهای مشترک `design.css` خوانده می‌شوند. لایهٔ خط‌کش و hover از رسم اصلی جداست تا حرکت موس، کل تاریخچه را دوباره رسم نکند.

@@ -1,3 +1,9 @@
+"""Shared indicator calculations.
+
+Indicator preserves the historical MA rounding and seed contract. The array
+functions below explicitly use unrounded values; moving callers never changes
+the selected calculation method.
+"""
 import pandas as pd
 import numpy as np
 from math import isnan
@@ -260,3 +266,126 @@ class Indicator:
             rsi_lst.append(_round_2(rsi))
         
         return rsi_lst
+
+
+def wilder(values, period):
+    """Unrounded Wilder smoothing, seeded by the first full simple average."""
+    values = pd.Series(values, dtype=float)
+    result = pd.Series(np.nan, index=values.index)
+    valid = np.flatnonzero(values.notna())
+    if len(valid) >= period:
+        first = valid[period - 1]
+        seeded = values.iloc[first:].copy()
+        seeded.iloc[0] = values.iloc[valid[0]:first + 1].mean()
+        result.iloc[first:] = seeded.ewm(alpha=1 / period, adjust=False).mean()
+    return result
+
+
+def ema_unrounded(close, period):
+    """First-price EMA seed; emit only after period candles, without rounding."""
+    return pd.Series(close, dtype=float).ewm(span=period, adjust=False, min_periods=period).mean().to_numpy()
+
+
+def true_range(high, low, close):
+    high, low, close = (np.asarray(values, dtype=float) for values in (high, low, close))
+    previous = np.r_[np.nan, close[:-1]]
+    return np.maximum.reduce((high - low, np.abs(high - previous), np.abs(low - previous)))
+
+
+def atr_wilder(high, low, close, period=14):
+    return wilder(true_range(high, low, close), period).to_numpy()
+
+
+def atr_sma(high, low, close, period=20):
+    """SMA of true range; this is the historical Pulse ATR method."""
+    return pd.Series(true_range(high, low, close)).rolling(period, min_periods=period).mean().to_numpy()
+
+
+def rsi_wilder(close, period=14):
+    delta = pd.Series(close, dtype=float).diff()
+    gain, loss = wilder(delta.clip(lower=0), period), wilder(-delta.clip(upper=0), period)
+    values = 100 - 100 / (1 + gain / loss.replace(0, np.nan))
+    return values.mask((loss == 0) & (gain > 0), 100).mask((loss == 0) & (gain == 0), 50).to_numpy()
+
+
+def adx_wilder(high, low, close, period=14):
+    high, low = pd.Series(high, dtype=float), pd.Series(low, dtype=float)
+    up, down = high.diff(), -low.diff()
+    plus = up.where((up > down) & (up > 0), 0.)
+    minus = down.where((down > up) & (down > 0), 0.)
+    plus.iloc[0] = minus.iloc[0] = np.nan
+    atr = wilder(true_range(high, low, close), period)
+    plus_di, minus_di = 100 * wilder(plus, period) / atr, 100 * wilder(minus, period) / atr
+    denom = plus_di + minus_di
+    dx = (100 * (plus_di - minus_di).abs() / denom.replace(0, np.nan)).mask(denom == 0, 0.)
+    return wilder(dx, period).to_numpy()
+
+
+def bollinger(close, period=20, multiplier=2.):
+    series = pd.Series(close, dtype=float)
+    middle = series.rolling(period).mean()
+    deviation = series.rolling(period).std(ddof=0) * multiplier
+    return middle.to_numpy(), (middle + deviation).to_numpy(), (middle - deviation).to_numpy()
+
+
+def keltner(close, atr, period=20, multiplier=1.5):
+    middle = ema_unrounded(close, period)
+    return middle, middle + multiplier * atr, middle - multiplier * atr
+
+
+def squeeze_state(bb_upper, bb_lower, kc_upper, kc_lower):
+    upper, lower, ku, kl = map(pd.Series, (bb_upper, bb_lower, kc_upper, kc_lower))
+    ready = upper.notna() & ku.notna()
+    state = ready & (upper < ku) & (lower > kl)
+    duration = state.groupby((~state).cumsum()).cumsum().astype(float).where(ready)
+    return state.astype(float).where(ready).to_numpy(), duration.to_numpy()
+
+
+def rolling_extreme(values, period, *, maximum=True, prior=True):
+    series = pd.Series(values, dtype=float)
+    if prior:
+        series = series.shift()
+    rolling = series.rolling(period, min_periods=period)
+    return (rolling.max() if maximum else rolling.min()).to_numpy()
+
+
+def prior_volume_ratio(volume, period=20, *, zero_value=np.nan):
+    volume = np.asarray(volume, dtype=float)
+    average = pd.Series(volume).shift(1).rolling(period, min_periods=period).mean().to_numpy()
+    return np.divide(volume, average, out=np.full(len(volume), zero_value), where=average > 0)
+
+
+def contiguous_bars(times_ns, interval_ns):
+    length = len(times_ns)
+    starts = np.maximum.accumulate(np.where(np.r_[True, np.diff(times_ns) != interval_ns], np.arange(length), 0))
+    return np.arange(length) - starts + 1
+
+
+def prior_average_ratio(values, period=60):
+    values = np.asarray(values, dtype=float)
+    average = pd.Series(values).shift(1).rolling(period, min_periods=period).mean().to_numpy()
+    return np.divide(values, average, out=np.full(len(values), np.nan), where=average > 0)
+
+
+def efficiency_ratio(close, period=20):
+    series = pd.Series(close)
+    path = series.diff().abs().rolling(period, min_periods=period).sum().to_numpy()
+    displacement = series.diff(period).abs().to_numpy()
+    return np.divide(displacement, path, out=np.zeros(len(close)), where=path > 0)
+
+
+def gap_sma(close, period, times_ns, interval_ns):
+    count = contiguous_bars(times_ns, interval_ns)
+    average = (pd.Series(close).rolling(period, min_periods=period).mean().to_numpy(copy=True)
+               if period else np.full(len(close), np.nan))
+    previous = np.r_[np.nan, average[:-1]]
+    average[count < period + 1] = np.nan
+    previous[count < period + 1] = np.nan
+    return average, previous
+
+
+def segmented_ema(close, period, times_ns, interval_ns):
+    segments = np.cumsum(np.r_[True, np.diff(times_ns) != interval_ns])
+    series = pd.Series(close)
+    return series.groupby(segments, sort=False).transform(
+        lambda part: part.ewm(span=period, adjust=False, min_periods=period).mean()).to_numpy()

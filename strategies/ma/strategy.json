@@ -1,0 +1,5 @@
+{
+  "name": "ma",
+  "entrypoint": "strategies.ma.strategy:ma_strategy",
+  "legacy_entrypoint": "ma_strategy:ma_strategy"
+}

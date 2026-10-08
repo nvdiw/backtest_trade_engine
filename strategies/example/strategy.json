@@ -1,0 +1,5 @@
+{
+  "name": "example",
+  "entrypoint": "strategies.example.strategy:run",
+  "legacy_entrypoint": "example_strategy:run"
+}

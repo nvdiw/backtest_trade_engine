@@ -226,7 +226,7 @@ class BacktestRunnerTests(unittest.TestCase):
             self.assertLess(result['total_profit'], 0)
 
     def test_strategy_has_no_canonical_account_mutation_or_engine_calls(self):
-        tree = ast.parse(Path('ma_strategy.py').read_text(encoding='utf-8'))
+        tree = ast.parse(Path(resolve_strategy('ma').module.__file__).read_text(encoding='utf-8'))
         prohibited = {'balance', 'balance_without_fee', 'margin', 'save_money', 'realized_pnl', 'fees', 'equity'}
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):

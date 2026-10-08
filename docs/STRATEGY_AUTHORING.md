@@ -1,17 +1,23 @@
 # Strategy authoring
 
-The supported built-in/reference strategies are **MA**, **Pulse**, and **Example**.
+The supported built-in/reference strategies are **MA**, **Pulse**, **Example**,
+**Trend Pullback**, **BB Reversion**, and **Squeeze Breakout**. The three research
+plugins use 15m data; see [their guide](RESEARCH_STRATEGIES_15M_FA.md).
 Example is the canonical teaching template: one long OPEN at candle 5, one CLOSE
 after `period` candles, and HOLD otherwise. Indices start at zero in the selected
 window. The runner fills at the next open; a terminal signal cannot force a fill.
 
 ## Copy the three files
 
-1. Copy `example_strategy.py` to `my_strategy.py`.
-2. Copy `example_strategy_config.py` to `my_strategy_config.py`, and change the
+1. Copy `strategies/example/strategy.py` to `my_strategy.py`.
+2. Copy `strategies/example/config.py` to `my_strategy_config.py`, and change the
    config import in the strategy module.
-3. Copy `param_grids/example_focused.json` to `param_grids/my_focused.json`, and
+3. Copy `strategies/example/profiles/example_focused.json` to `param_grids/my_focused.json`, and
    update the profile paths in your config.
+
+The root `example_strategy.py` is a compatibility import, not the template.
+For a folder package with automatic short-name discovery, follow the
+[package architecture guide](STRATEGY_ARCHITECTURE_FA.md).
 
 Replace the signal rules in `on_candle`; change defaults, canonical domains and
 the JSON search values. The `period` domain is `[2, 3, 4, 5]`, with default 3.
@@ -28,6 +34,34 @@ No registry, alias or generic production file edit is required: **zero** generic
 edits per ordinary strategy. The module must be importable by worker processes.
 The template derives its workspace identifier from its module name, so renaming
 it also gives it a separate output identity.
+
+## Shared standalone CLI and presentation
+
+The template also runs directly with `python my_strategy.py`. Its `main` delegates
+to `strategies._shared.cli`, the same CLI used by MA, Pulse and the research
+strategies. Do not copy a strategy-specific parser or build another logger/report
+renderer. A package can use this entry point in its `__main__.py`:
+
+```python
+from strategies._shared.cli import main
+main('strategies.my_strategy.strategy:run')
+```
+
+All entry points use the same start/parameters/execution/reports/completion log,
+metric summary, colors, JSONL event types and `ReportJob` artifacts. Normal mode
+prints a short run log; `--verbose` includes trade details; `--quiet` suppresses
+console logs. Common controls include `--params-file`, `--params-source`, `--set`,
+`--list-params`, `--no-chart`, `--no-show-chart`, `--no-excel`, `--no-trade-log`,
+`--print-result`, `--result-json`, `--runtime-events` and `--color`.
+Charts are shown and saved by default; `--no-show-chart` saves without opening.
+Keep the template's `BacktestJob`: it publishes the same reports after chart
+finalization, respects Excel controls, and avoids report writes in optimizer mode.
+
+Optional `CLI_DEFAULTS` supplies strategy-specific date defaults. Extra input
+capabilities can use `add_cli_arguments(parser)`, `prepare_cli(args, tune)` and
+`finish_cli(args, result, state, console)`; they must keep shared presentation and
+reporting. Pulse uses these hooks for campaign replay. A new strategy does not
+need these hooks or a change to the shared CLI.
 
 ## Minimum native contract
 

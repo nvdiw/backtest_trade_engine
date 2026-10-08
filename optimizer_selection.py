@@ -24,7 +24,7 @@ def _record_percentiles(records, average_ties=False):
     }
 
 def _combine_auto_stage_records(stage_records, average_ties=False):
-    """Rank candidates across every completed, non-overlapping market regime."""
+    """Combine stage evidence; recent campaigns exclude historical performance."""
     completed_stages = [stage for stage in AUTO_STAGE_ORDER if stage in stage_records]
     if not completed_stages:
         return []
@@ -37,7 +37,12 @@ def _combine_auto_stage_records(stage_records, average_ties=False):
         stage: _record_percentiles(records, average_ties) for stage, records in stage_records.items()
     }
     stage_weights = AUTO_STAGE_WEIGHTS
-    if "walk_forward" not in completed_stages:
+    recent_selection = any(r.get('selection_scope') == 'recent_chronological'
+                           for rows in stage_records.values() for r in rows)
+    if recent_selection:
+        stage_weights = {'discovery': .35, 'validation': .40, 'stress': 0.,
+                         'walk_forward': .15, 'final': .10}
+    elif "walk_forward" not in completed_stages:
         # Preserve the ranking contract used by version-1 campaigns while an
         # interrupted legacy cycle is being finished.
         stage_weights = {
@@ -60,6 +65,18 @@ def _combine_auto_stage_records(stage_records, average_ties=False):
             score = _finite_number(record.get("objective_score"))
             normalized_score = _record_comparable_score(record)
             percentile = percentiles[stage].get(candidate_id)
+            if recent_selection and stage == 'stress':
+                # Historical performance is confidence/risk evidence only.
+                stage_metrics[stage] = {**record['result'],
+                    'range_start': record.get('range_start'),
+                    'range_end': record.get('range_end'),
+                    'range_candles': record.get('range_candles'),
+                    'duration_s': record.get('duration'),
+                    'time_normalized_score': normalized_score}
+                stage_scores[stage] = score
+                if record.get('error') or hard_rejected(record):
+                    qualified = False
+                continue
             if score is None or normalized_score is None or percentile is None:
                 qualified = False
                 break
@@ -88,6 +105,7 @@ def _combine_auto_stage_records(stage_records, average_ties=False):
                     stage_metrics[stage]["time_normalized_score"],
                 )
                 for stage in completed_stages
+                if stage_weights[stage] > 0
             ) / weight_total
             robust_score = (
                 50.0 * weighted_rank
@@ -95,13 +113,14 @@ def _combine_auto_stage_records(stage_records, average_ties=False):
                 - 10.0 * dispersion
                 + 10.0 * transformed_quality
             )
+        recency_stage = 'validation' if recent_selection and 'validation' in completed_stages else 'discovery'
         combined_record = {
             "candidate_id": candidate_id,
             "params": latest["params"],
             "robust_score": robust_score,
             "recency_score": (
-                100.0 * percentiles.get("discovery", {}).get(candidate_id)
-                if percentiles.get("discovery", {}).get(candidate_id) is not None
+                100.0 * percentiles.get(recency_stage, {}).get(candidate_id)
+                if percentiles.get(recency_stage, {}).get(candidate_id) is not None
                 else None
             ),
             "stage_consistency_score": (
@@ -111,6 +130,11 @@ def _combine_auto_stage_records(stage_records, average_ties=False):
             "stage_scores": stage_scores,
             "stage_metrics": stage_metrics,
         }
+        if recent_selection:
+            combined_record['selection_scope'] = 'recent_chronological'
+            recent_return = _finite_number((stage_metrics.get('validation') or {}).get('total_profit_percent'))
+            if 'validation' in completed_stages and (recent_return is None or recent_return <= 0):
+                combined_record['robust_score'] = -math.inf
         if latest.get('sample_policy'):
             combined_record['sample_policy'] = latest['sample_policy']
         combined_record.update(_auto_candidate_decision(combined_record))
@@ -141,6 +165,11 @@ def _auto_candidate_decision(record):
     liquidation_values = [_finite_number((metrics or {}).get('liquidations', 0)) for metrics in stages.values()]
     liquidations = sum(value for value in liquidation_values if value is not None)
     reject_reasons = []
+    recent_selection = record.get('selection_scope') == 'recent_chronological'
+    if recent_selection and 'validation' in stages:
+        recent_return = _finite_number(stages['validation'].get('total_profit_percent'))
+        if recent_return is None or recent_return <= 0:
+            reject_reasons.append('non-positive or missing latest-month validation return')
     if hard_rejected(record):
         reject_reasons.append('evaluation hard-risk termination')
     if any(value is None for value in liquidation_values):
@@ -159,7 +188,8 @@ def _auto_candidate_decision(record):
     if worst is not None and worst < 0.10:
         reject_reasons.append("worst stage below 10th percentile")
     if recency is not None and recency < 10:
-        reject_reasons.append("recent Discovery below 10th percentile")
+        reject_reasons.append("recent Validation below 10th percentile" if recent_selection
+                              else "recent Discovery below 10th percentile")
     complete = all(stage in stages for stage in AUTO_STAGE_ORDER)
     if reject_reasons:
         decision = "REJECT"
@@ -173,8 +203,8 @@ def _auto_candidate_decision(record):
     ):
         decision = "ACCEPT"
         reasons = [
-            "stable across every Auto stage",
-            "strong recent Discovery rank",
+            "stable across recent Auto stages" if recent_selection else "stable across every Auto stage",
+            "strong recent Validation rank" if recent_selection else "strong recent Discovery rank",
             "positive full-development return",
             "eligible for independent Research validation",
         ]
@@ -186,7 +216,8 @@ def _auto_candidate_decision(record):
         if worst is None or worst < 0.50:
             reasons.append("worst-stage rank is below ACCEPT threshold")
         if recency is None or recency < 60:
-            reasons.append("recent Discovery rank is below ACCEPT threshold")
+            reasons.append("recent Validation rank is below ACCEPT threshold" if recent_selection
+                           else "recent Discovery rank is below ACCEPT threshold")
         if consistency is None or consistency < 75:
             reasons.append("cross-stage consistency is below ACCEPT threshold")
         if final_return is None:

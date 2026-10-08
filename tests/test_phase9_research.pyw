@@ -7,7 +7,7 @@ import unittest
 import runpy
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-runpy.run_path(str(Path(__file__).resolve().parents[1]/'phase9_research/bootstrap.pyw'))
+runpy.run_path(str(Path(__file__).resolve().parents[1]/'tools/research/phase9_research/bootstrap.pyw'))
 
 from optimizer_learning import _apply_funnel_learning_scores
 from phase9_research.evidence import (classify_stage,target_comparison,rejected_sample,

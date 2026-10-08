@@ -31,5 +31,5 @@ def audit(directory, limit=36):
 
 if __name__ == '__main__':
     result = {name: audit(name) for name in sys.argv[1:]}
-    Path('docs/optimizer_activity_audit.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
+    Path('docs/measurements/optimizer_activity_audit.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
     print(json.dumps(result, indent=2))

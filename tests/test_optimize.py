@@ -62,25 +62,25 @@ class OptimizerSearchTests(unittest.TestCase):
             "interval_seconds": 900.0,
         })
 
-        self.assertEqual(protocol["development_start"], "2024-08-01")
-        self.assertEqual(protocol["stability_start"], "2024-05-01")
-        self.assertEqual(protocol["stability_end"], "2024-08-01")
-        self.assertEqual(protocol["validation_start"], "2024-08-01")
-        self.assertEqual(protocol["discovery_start"], "2025-02-01")
+        self.assertEqual(protocol["development_start"], "2026-04-01")
+        self.assertEqual(protocol["stability_start"], "2026-01-01")
+        self.assertEqual(protocol["stability_end"], "2026-04-01")
+        self.assertEqual(protocol["validation_start"], "2026-07-01")
+        self.assertEqual(protocol["discovery_start"], "2026-04-01")
         self.assertEqual(protocol["development_end"], "2026-08-01")
         self.assertEqual(protocol["research_end"], "2026-02-01")
         self.assertEqual(protocol["holdout_start"], "2026-03-01")
         self.assertEqual(protocol["holdout_end"], "2026-08-01")
-        self.assertEqual(args.auto_stress_end, "2024-08-01")
+        self.assertEqual(args.auto_stress_end, "2026-04-01")
         self.assertEqual(args.auto_end, "2026-08-01")
         self.assertEqual(args.wf_end, "2026-02-01")
         self.assertEqual(args.holdout_start, "2026-03-01")
 
         ranges = _auto_ranges(args, args.auto_end)
-        self.assertEqual(ranges["stress"], ["2024-05-01", "2024-08-01"])
-        self.assertEqual(ranges["validation"], ["2024-08-01", "2025-02-01"])
-        self.assertEqual(ranges["discovery"], ["2025-02-01", "2026-08-01"])
-        self.assertEqual(ranges["final"], ["2024-08-01", "2026-08-01"])
+        self.assertEqual(ranges["stress"], ["2026-01-01", "2026-04-01"])
+        self.assertEqual(ranges["validation"], ["2026-07-01", "2026-08-01"])
+        self.assertEqual(ranges["discovery"], ["2026-04-01", "2026-07-01"])
+        self.assertEqual(ranges["final"], ["2026-04-01", "2026-08-01"])
 
     def test_fixed_date_policy_preserves_manual_boundaries(self):
         args = build_parser().parse_args([
@@ -600,7 +600,8 @@ class OptimizerSearchTests(unittest.TestCase):
             self.assertIn(getattr(defaults, key), values, key)
 
     def test_every_config_value_used_by_ma_strategy_is_in_grid(self):
-        strategy_source = Path("ma_strategy.py").read_text(encoding="utf-8-sig")
+        from strategy_adapter import resolve_strategy
+        strategy_source = Path(resolve_strategy('ma').module.__file__).read_text(encoding="utf-8-sig")
         used_config_keys = set(re.findall(r"cfg\.([A-Za-z_]\w*)", strategy_source))
         self.assertEqual(used_config_keys - set(param_grid), set())
 

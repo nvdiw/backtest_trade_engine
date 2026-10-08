@@ -16,7 +16,7 @@ Thirty trades means 10/month over three months and 3.33/month over nine. The old
 
 New temporal campaigns use protocol version 2, `sample_mode=duration`. Required total trades = ceil(actual elapsed days × minimum/month ÷ 30.4375); minimum one. The generic reference is 30/year (2.5/month), with 15/year per enabled side. It is a modest, explicit activity floor, not a statistically calibrated confidence threshold. At nominal three/nine months the total requirements are 8/23; actual calendar days control the final rounding.
 
-The choice follows an activity audit, not the example value of five/month: MA sampled median 7.84/month, p10 2.60; Pulse sampled median 2.12/month, p10 zero. These are selected and overlapping observations, not an unbiased calibration population. See [activity measurements](optimizer_activity_audit.json).
+The choice follows an activity audit, not the example value of five/month: MA sampled median 7.84/month, p10 2.60; Pulse sampled median 2.12/month, p10 zero. These are selected and overlapping observations, not an unbiased calibration population. See [activity measurements](measurements/optimizer_activity_audit.json).
 
 CandidateEvidence now reports SUFFICIENT (all requirements met), MARGINAL (at least half of every measured requirement), or INSUFFICIENT, with duration, monthly/daily activity, required/actual total and directional counts. Missing observations remain null. Final uses its own window, never summed overlapping stages. Rungs expose sparse sample evidence. Existing explicit Auto count gates are not silently replaced.
 
@@ -58,7 +58,7 @@ Each arm/seed gets 1,024 proposals, 128 fixed observations, 32 selected candidat
 | 29 | 13/11 | 34/4 | 15 | 26 | 19 |
 | 47 | 9/15 | 37/0 | 9 | 24 | 23 |
 
-This demonstrates better audit prioritization and reduced exploitation of unstable B, with B still explored. Total A candidates stayed 63/59/58 respectively because other allocation channels and diversity constraints offset exploitation. Thus it does not demonstrate improved overall robust-region discovery; default remains off. See [machine-readable experiments](adaptive_evidence.json).
+This demonstrates better audit prioritization and reduced exploitation of unstable B, with B still explored. Total A candidates stayed 63/59/58 respectively because other allocation channels and diversity constraints offset exploitation. Thus it does not demonstrate improved overall robust-region discovery; default remains off. See [machine-readable experiments](measurements/adaptive_evidence.json).
 
 ## 9. Missing/censored evidence
 
@@ -66,7 +66,7 @@ No audit → NOT_OBSERVED/null; incomplete matrix → INCOMPLETE; insufficient s
 
 ## 10. Discovery compute breakdown
 
-The previous recorded campaign artifact remains [available](optimizer_campaign_measurements.json): rung1 35.11%, rung2 19.80%, Discovery 28.74%, total83.65% of summed worker elapsed service time. Its original directory has moved/is unavailable under that name, so it was not re-derived.
+The previous recorded campaign artifact remains [available](measurements/optimizer_campaign_measurements.json): rung1 35.11%, rung2 19.80%, Discovery 28.74%, total83.65% of summed worker elapsed service time. Its original directory has moved/is unavailable under that name, so it was not re-derived.
 
 A fresh read-only audit of the first four complete cycles in `outputs/ma/optimize/2026_09_24_no_monthly` covers 17,225 evaluations and 8,341.551 worker service seconds. This is not CPU time or parallel wall time. No historical labels were imported into current training.
 
@@ -100,7 +100,7 @@ Read-only historical source attribution below; blank downstream counts mean zero
 | Uncertainty | 402 | 4 | 4 | 0 |
 | Random | 383 | 10 | 10 | 0 |
 
-Do not infer causal source superiority: transfer/focus start with selected prior information. New per-cycle `funnel_yield.json` separates generation provenance (including mutation when supplied) from allocation provenance and adds temporal acceptance. See [historical funnel measurements](optimizer_discovery_measurements.json).
+Do not infer causal source superiority: transfer/focus start with selected prior information. New per-cycle `funnel_yield.json` separates generation provenance (including mutation when supplied) from allocation provenance and adds temporal acceptance. See [historical funnel measurements](measurements/optimizer_discovery_measurements.json).
 
 ## 14. Duplicate compute
 

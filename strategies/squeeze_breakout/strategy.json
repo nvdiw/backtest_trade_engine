@@ -1,0 +1,5 @@
+{
+  "name": "squeeze_breakout",
+  "entrypoint": "strategies.squeeze_breakout.strategy:run",
+  "legacy_entrypoint": "squeeze_breakout_strategy:run"
+}

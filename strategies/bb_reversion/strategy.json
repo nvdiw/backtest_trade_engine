@@ -1,0 +1,5 @@
+{
+  "name": "bb_reversion",
+  "entrypoint": "strategies.bb_reversion.strategy:run",
+  "legacy_entrypoint": "bb_reversion_strategy:run"
+}

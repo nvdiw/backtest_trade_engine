@@ -1,0 +1,25 @@
+{
+  "bb_period": [
+    20,
+    30
+  ],
+  "bb_std_mult": [
+    1.5,
+    2.0
+  ],
+  "rsi_extreme": [
+    35.0,
+    40.0
+  ],
+  "max_adx": [
+    25.0,
+    30.0
+  ],
+  "stop_atr_mult": [
+    2.0,
+    2.5
+  ],
+  "take_profit_r": [
+    0.0
+  ]
+}

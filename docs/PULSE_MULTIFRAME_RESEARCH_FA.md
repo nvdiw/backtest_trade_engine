@@ -34,7 +34,7 @@
 
 ## فایل‌ها و تنظیمات
 
-فایل قابل‌ویرایش: `param_presets/pulse_mtf_breakout.json`؛ تنظیمات آن کامل ذخیره شده‌اند تا پیش‌فرض‌های بعدی نتیجه را عوض نکنند.
+فایل قابل‌ویرایش: `strategies/pulse/presets/pulse_mtf_breakout.json`؛ تنظیمات آن کامل ذخیره شده‌اند تا پیش‌فرض‌های بعدی نتیجه را عوض نکنند.
 
 | پارامتر | مقدار آزمایش | واحد |
 | --- | ---: | --- |
@@ -50,20 +50,20 @@
 | `max_gross_exposure` | ۳ | سقف ارزش معامله / equity |
 | `trade_amount_percent` | ۰٫۵ | سقف تخصیص مارجین |
 
-پروفایل `mtf_breakout` در `param_grids/pulse_mtf_breakout.json` فقط چند پارامتر مرتبط را جست‌وجو می‌کند.
+پروفایل `mtf_breakout` در `strategies/pulse/profiles/pulse_mtf_breakout.json` فقط چند پارامتر مرتبط را جست‌وجو می‌کند.
 **برای این حالت، preset را همراه پروفایل بدهید؛ انتخاب پروفایل به‌تنهایی حالت سیگنال را فعال نمی‌کند.**
 از ترکیب preset جدید با پروفایل full قدیمی که گزینه‌های ناسازگار دارد استفاده نکنید.
 
 اجرای یک بک‌تست و همه گزارش‌ها:
 
 ```powershell
-python optimize.py backtest param_presets/pulse_mtf_breakout.json --strategy pulse --data-file data_candle/btc_1m_data_2025_to_2026.csv --timeframe 1m --start 2026-02-01 --end 2026-03-01 --output-dir outputs/pulse/my_mtf_test
+python optimize.py backtest strategies/pulse/presets/pulse_mtf_breakout.json --strategy pulse --data-file data_candle/btc_1m_data_2025_to_2026.csv --timeframe 1m --start 2026-02-01 --end 2026-03-01 --output-dir outputs/pulse/my_mtf_test
 ```
 
 فرمان تحقیق مستقل برای توسعه‌های بعدی، نه بازتولید جدول زیر:
 
 ```powershell
-python optimize.py pulse --profile mtf_breakout --params-file param_presets/pulse_mtf_breakout.json --auto-min-trades-per-day 0 --cycles 4 --output-dir outputs/pulse/mtf_search
+python optimize.py pulse --profile mtf_breakout --params-file strategies/pulse/presets/pulse_mtf_breakout.json --auto-min-trades-per-day 0 --cycles 4 --output-dir outputs/pulse/mtf_search
 ```
 
 در CSV/Excel جست‌وجو، `timeframe` مربوط به اجرا و `signal_timeframe` مربوط به سیگنال است؛ مدل خروج نیز در `target_execution` ثبت می‌شود.

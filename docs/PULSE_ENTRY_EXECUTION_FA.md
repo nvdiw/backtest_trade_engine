@@ -24,7 +24,7 @@ python optimize.py pulse
 برای تحقیق با preset آزمایشی این تغییر:
 
 ```powershell
-python optimize.py pulse --profile entries --params-file param_presets/pulse_entry_quality_v3.json --cycles 4 --output-dir outputs/pulse/entry_search_v3
+python optimize.py pulse --profile entries --params-file strategies/pulse/presets/pulse_entry_quality_v3.json --cycles 4 --output-dir outputs/pulse/entry_search_v3
 ```
 
 این preset پیش‌فرض نشده و سودآوری آن تأیید نشده است. فایل کامل است تا تغییر پیش‌فرض‌ها نتیجه آن را تغییر ندهد.
@@ -34,7 +34,7 @@ python optimize.py pulse --profile entries --params-file param_presets/pulse_ent
 برای دیدن گزارش کامل یک فایل پارامتر:
 
 ```powershell
-python optimize.py backtest param_presets/pulse_entry_quality_v3.json --strategy pulse --start 2026-03-01 --end 2026-04-01 --output-dir outputs/pulse/entry_backtest_v3
+python optimize.py backtest strategies/pulse/presets/pulse_entry_quality_v3.json --strategy pulse --start 2026-03-01 --end 2026-04-01 --output-dir outputs/pulse/entry_backtest_v3
 ```
 
 در diagnostics، علت‌های `entry_boundary_filter`، `entry_gap_filter`، `entry_extension_filter`، `entry_cost_filter` و `entry_reward_cost_filter` ثبت می‌شوند.

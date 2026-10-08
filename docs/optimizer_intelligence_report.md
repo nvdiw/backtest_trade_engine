@@ -69,7 +69,7 @@ benchmark is insufficient to justify replacing the production target.
 
 Read-only scan: `outputs/optimize/ma_focused_new`, 19 completed cycles plus partial
 cycle 20, 84,288 recorded evaluations. Full measurement and source outcomes are in
-[optimizer_campaign_measurements.json](optimizer_campaign_measurements.json).
+[optimizer_campaign_measurements.json](measurements/optimizer_campaign_measurements.json).
 
 | Stage | Evaluations | Summed worker seconds | Share |
 |---|---:|---:|---:|
@@ -146,7 +146,7 @@ and a general historical evaluation cache need stronger evidence.
 
 Seeds 11, 29, 47; 128 unique candidate evaluations per arm. Each synthetic candidate
 receives one fixed-window and 12 temporal observations: 1,664 synthetic backtests per
-arm/seed. Results in [optimizer_intelligence_benchmark.json](optimizer_intelligence_benchmark.json).
+arm/seed. Results in [optimizer_intelligence_benchmark.json](measurements/optimizer_intelligence_benchmark.json).
 
 | Method | Qualified, seed 11 / 29 / 47 | Mean |
 |---|---|---:|

@@ -12,7 +12,7 @@ import importlib.util
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-loader=importlib.machinery.SourceFileLoader('phase9b1_cli',str(ROOT/'tools/research_phase9b1.pyw'))
+loader=importlib.machinery.SourceFileLoader('phase9b1_cli',str(ROOT/'tools/history/research_phase9b1.pyw'))
 spec=importlib.util.spec_from_loader('phase9b1_cli',loader)
 b=importlib.util.module_from_spec(spec);sys.modules['phase9b1_cli']=b;loader.exec_module(b)
 a=b.a
@@ -26,7 +26,7 @@ def row(identifier,profit=-1,**kw):
 class AccumulationTests(unittest.TestCase):
     def test_public_output_guard_prevents_production_writes(self):
         import runpy
-        guard=runpy.run_path(str(ROOT/'tools/run_phase9b1.pyw'))['ensure_output_isolation']
+        guard=runpy.run_path(str(ROOT/'tools/history/run_phase9b1.pyw'))['ensure_output_isolation']
         with tempfile.TemporaryDirectory() as folder:
             source=Path(folder)/'campaign';source.mkdir()
             before=list(source.iterdir())
@@ -37,7 +37,7 @@ class AccumulationTests(unittest.TestCase):
 
     def test_unobserved_strata_and_selected_regions_keep_unknown_bounds(self):
         import runpy
-        publisher=runpy.run_path(str(ROOT/'tools/report_phase9b1.pyw'))
+        publisher=runpy.run_path(str(ROOT/'tools/history/report_phase9b1.pyw'))
         bounds=publisher['safe_region_bounds']
         self.assertEqual(bounds(2,5,32),[2/32,29/32])
         with self.assertRaises(ValueError):bounds(6,5,32)
@@ -49,7 +49,7 @@ class AccumulationTests(unittest.TestCase):
 
     def test_exploratory_broad_label_cannot_override_invalid_center(self):
         import runpy
-        qualify=runpy.run_path(str(ROOT/'tools/report_phase9b1.pyw'))['qualified_stable_count']
+        qualify=runpy.run_path(str(ROOT/'tools/history/report_phase9b1.pyw'))['qualified_stable_count']
         regions=[dict(interpretation='BROAD_REGION',viability=dict(viable=False)),
                  dict(interpretation='BROAD_REGION',viability=dict(viable=True)),
                  dict(interpretation='MIXED',viability=dict(viable=True))]

@@ -12,7 +12,7 @@ already been compacted.
 925 retained cycle directories, through cycle 1,090. The initial entire `outputs/` inventory was
 43,387,107,223 bytes in 48,394 files; that includes unrelated review workspaces.
 Detailed extensions and largest files/directories are in
-[optimizer_storage_inventory.json](optimizer_storage_inventory.json).
+[optimizer_storage_inventory.json](measurements/optimizer_storage_inventory.json).
 
 | Category (exclusive) | Bytes before | Classification |
 | --- | ---: | --- |
@@ -97,7 +97,7 @@ by SHA-256, including arbitrary arrays, Unicode, rejected rows and source links.
 | File count | 37 | 37 |
 | Export wall time | 18.24 s | 20.81 s |
 
-See [optimizer_storage_real_sample.json](optimizer_storage_real_sample.json).
+See [optimizer_storage_real_sample.json](measurements/optimizer_storage_real_sample.json).
 These are actual copied-file measurements, not a projected whole-campaign saving.
 Compression has CPU cost; no general runtime speedup is claimed.
 
@@ -128,7 +128,7 @@ Sequential runs of the saved pre-change writer/optimizer and updated code gave:
 | Entire campaign wall time | 9.94 s | 10.86 s |
 
 All semantic checks match. See
-[optimizer_storage_benchmark.json](optimizer_storage_benchmark.json) for category
+[optimizer_storage_benchmark.json](measurements/optimizer_storage_benchmark.json) for category
 sizes, cycle growth, measurements and comparison digest. Atomic byte counts are
 the sizes actually published by successful replacements; they exclude append
 writes/non-atomic reports and are not OS physical-I/O measurements. Timings are

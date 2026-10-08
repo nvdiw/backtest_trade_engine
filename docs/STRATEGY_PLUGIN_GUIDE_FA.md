@@ -5,7 +5,7 @@ Example قالب آموزشی قابل کپی است: ورود Long در کند�
 کندل؛ سایر کندل‌ها HOLD هستند. اجرای سفارش و حسابداری در موتور مشترک انجام می‌شود.
 
 سه فایل `example_strategy.py`، `example_strategy_config.py` و
-`param_grids/example_focused.json` را کپی و تغییر نام دهید. import تنظیمات و مسیر
+`strategies/example/profiles/example_focused.json` را کپی و تغییر نام دهید. import تنظیمات و مسیر
 JSON را اصلاح کنید؛ منطق سیگنال، مقدار پیش‌فرض و دامنهٔ پارامتر را تغییر دهید.
 برای استراتژی عادی هیچ فایل عمومی نیاز به تغییر ندارد.
 

@@ -2,12 +2,26 @@
 import json
 import math
 from pathlib import Path
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import numpy as np
 import pandas as pd
 
 from check_monthly_data import write_monthly_summary
 from market_data import MarketDataSource
+
+_defer_reports = ContextVar('backtest_defer_reports', default=False)
+
+
+@contextmanager
+def metadata_session():
+    """Native jobs publish full reports once, after all finalizers and charts."""
+    token = _defer_reports.set(True)
+    try:
+        yield
+    finally:
+        _defer_reports.reset(token)
 
 
 def market_metadata(market, strategy, symbol=None):
@@ -17,10 +31,18 @@ def market_metadata(market, strategy, symbol=None):
             'timeframe': coverage['timeframe'], 'data_file': str(source.data_file)}
 
 
-def write_metadata(directory, result, parameters):
-    from reporting_job import ReportJob
+def write_metadata(directory, result, parameters, *, excel=True):
+    from reporting_job import ReportJob, write_json
+    if _defer_reports.get():
+        # Charts can read the sidecars before opening; completion artifacts wait
+        # for BacktestJob to receive the final result with all chart paths.
+        for name in ('artifact_manifest.json', 'report_index.html'):
+            (Path(directory) / name).unlink(missing_ok=True)
+        write_json(Path(directory) / 'result.json', _portable_numbers(result))
+        write_json(Path(directory) / 'params.json', _portable_numbers(parameters))
+        return
     # The engine supplies accounting; one job presents it for every plugin.
-    ReportJob(directory).publish_result(_portable_numbers(result), _portable_numbers(parameters))
+    ReportJob(directory).publish_result(_portable_numbers(result), _portable_numbers(parameters), excel=excel)
 
 
 def serialize_result(result):
@@ -171,6 +193,6 @@ def publish_backtest(engine, result, parameters, start, end, first_balance, mont
         file_name=path, monthly_report=monthly, run_metadata=engine.market_metadata)
     write_monthly_summary(in_file=path, out_file=str(directory / 'monthly/monthly_data_orders.csv'), quiet=True)
     (directory / 'run.log').write_text(log, encoding='utf-8')
-    write_metadata(directory, result, parameters)
+    write_metadata(directory, result, parameters, excel=engine.write_excel)
     if engine.verbose:
         print('Trade reports saved.', flush=True)

@@ -67,8 +67,18 @@ class LiveProgress:
                     bool(getattr(self.stream, 'isatty', lambda: False)()))
         if not use_color:
             return text
-        code = ('31' if kind in ('ERROR', 'FAILED', 'INTERRUPTED') else
-                '33' if kind == 'WARNING' else '32' if kind.endswith('COMPLETED') or kind == 'NEW_BEST' else '36')
+        # Milestones stand out from best candidates; keep their metric tail plain.
+        codes = {
+            'ERROR': '1;91', 'FAILED': '1;91', 'INTERRUPTED': '1;91',
+            'WARNING': '1;93', 'NEW_BEST': '1;92',
+            'STAGE_STARTED': '1;94', 'RUN_STARTED': '1;94',
+            'PHASE_STARTED': '94', 'WORKER_INITIALIZATION': '94',
+            'HEARTBEAT': '90', 'SAMPLE': '0', 'PROGRESS': '36',
+        }
+        code = codes.get(kind, '1;95' if kind.endswith('COMPLETED') else '0')
+        if kind.endswith('COMPLETED') or kind in ('STAGE_STARTED', 'RUN_STARTED'):
+            heading, separator, details = text.partition(' | ')
+            return f'\x1b[{code}m{heading}\x1b[0m{separator}{details}'
         return f'\x1b[{code}m{text}\x1b[0m'
 
     def status(self, text):
@@ -99,7 +109,8 @@ class LiveProgress:
                 self.status(text)
             else:
                 self.clear_status()
-                print(self.styled(text, kind), file=self.stream, flush=True)
+                display_kind = 'INTERRUPTED' if fields.get('interrupted') else kind
+                print(self.styled(text, display_kind), file=self.stream, flush=True)
                 if kind.endswith('COMPLETED'):
                     self._status = None
                 elif self.interactive and self._status:

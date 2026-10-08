@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-loader=importlib.machinery.SourceFileLoader('phase9b2_cli_test',str(ROOT/'tools/research_phase9b2.pyw'))
+loader=importlib.machinery.SourceFileLoader('phase9b2_cli_test',str(ROOT/'tools/history/research_phase9b2.pyw'))
 spec=importlib.util.spec_from_loader(loader.name,loader)
 t=importlib.util.module_from_spec(spec);sys.modules[spec.name]=t;loader.exec_module(t)
 p=t.p

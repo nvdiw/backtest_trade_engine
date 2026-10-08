@@ -139,7 +139,7 @@ def build_parser():
     ranges.add_argument(
         "--rolling-development-months", type=int,
         default=DEFAULT_ROLLING_DEVELOPMENT_MONTHS, metavar="N",
-        help="recent history ending at latest candle; automatic defaults: 1m=12, 15m=36 months; 15m including Stress <=48",
+        help="recent selection history ending at latest candle (default: 4 calendar months)",
     )
     ranges.add_argument(
         "--rolling-oos-months", type=int, default=DEFAULT_ROLLING_OOS_MONTHS,
@@ -163,7 +163,11 @@ def build_parser():
     ranges.add_argument(
         "--rolling-validation-months", type=int,
         default=DEFAULT_ROLLING_VALIDATION_MONTHS, metavar="N",
-        help="rolling Validation duration after Stress and before Discovery",
+        help="latest months for validation after Discovery (default: 1)",
+    )
+    ranges.add_argument(
+        "--rolling-walk-forward-months", type=int, default=6, metavar="N",
+        help="recent Auto fold history ending at latest candle (default: 6 calendar months)",
     )
     ranges.add_argument(
         "--start", default=DEFAULT_DEVELOPMENT_START, metavar="DATE|INDEX",
@@ -479,7 +483,7 @@ def build_parser():
                       help='duration scales the trade gate to each stage relative to Discovery')
     auto.add_argument(
         "--auto-walk-forward-folds", type=int, default=3, metavar="N",
-        help="disjoint pre-Discovery time folds (0 disables; minimum enabled value is 2)",
+        help="disjoint Validation time folds; Auto selection evidence, not independent OOS (0 disables; minimum enabled value is 2)",
     )
     auto.add_argument(
         "--auto-walk-forward-top", type=int, default=150, metavar="N",

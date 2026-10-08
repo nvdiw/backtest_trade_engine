@@ -1,0 +1,5 @@
+{
+  "name": "pulse",
+  "entrypoint": "strategies.pulse.strategy:pulse_strategy",
+  "legacy_entrypoint": "pulse_strategy:pulse_strategy"
+}

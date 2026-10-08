@@ -23,7 +23,13 @@ class BacktestJob:
     finalize: object = None
 
     def run(self, strategy):
-        result = self.runner.run(strategy, features=self.features, finalize=self.finalize)
+        from run_reporting import metadata_session
+        with metadata_session():
+            result = self.runner.run(strategy, features=self.features, finalize=self.finalize)
+        if self.runner.trace is not None:
+            result['decision_trace'] = [dict(candle_index=index, timestamp=timestamp,
+                action=decision.action, side=decision.side, reason=decision.reason,
+                position_id=decision.position_id) for index, timestamp, decision in self.runner.trace]
         engine = self.runner.engine
         if getattr(engine, 'write_trades', False):
             # Publication happens after finalizers/charts have attached all
@@ -38,7 +44,10 @@ class BacktestJob:
                 import json
                 path = Path(engine.output_dir) / 'params.json'
                 parameters = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
-            ReportJob(engine.output_dir).publish_result(result, parameters)
+            from strategy_console import report_phase
+            report_phase(engine.output_dir)
+            ReportJob(engine.output_dir).publish_result(result, parameters,
+                                                       excel=getattr(engine, 'write_excel', True))
         return result
 
 

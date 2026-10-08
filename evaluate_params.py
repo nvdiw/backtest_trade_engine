@@ -279,7 +279,8 @@ def main(argv=None, *, integrated=False):
     claim_output(output, adapter.identifier, 'evaluate')
     audit = audit_market_data(source.data_file, AuditConfig(expected_interval=source.interval()))
     audit.raise_for_errors()
-    fingerprints = build_run_fingerprints(source.data_file, list(Path(__file__).parent.glob('*.py')),
+    fingerprints = build_run_fingerprints(source.data_file, [*Path(__file__).parent.glob('*.py'),
+                                                          Path(__file__).parent / 'strategies'],
                                           plan).to_dict()
     manifest = dict(plan=plan, fingerprints=fingerprints)
     if args.resume:

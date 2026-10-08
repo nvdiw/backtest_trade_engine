@@ -43,7 +43,7 @@ class EntryExecutionTests(unittest.TestCase):
             self.assertIn(side+'_entry_retest_bars', grid)
             self.assertNotIn(side+'_leverage', grid)
             self.assertNotIn(side+'_stop_atr_mult', grid)
-        preset = json.loads((Path(__file__).resolve().parents[1]/'param_presets/pulse_entry_quality_v3.json').read_text())
+        preset = json.loads((Path(__file__).resolve().parents[1]/'strategies/pulse/presets/pulse_entry_quality_v3.json').read_text())
         self.assertEqual(set(preset), set(asdict(build_strategy_config())))
         build_strategy_config(preset)
 

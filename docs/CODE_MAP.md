@@ -1,7 +1,7 @@
 # Code map
 
-Start with `example_strategy.py`, `example_strategy_config.py`, and
-`param_grids/example_focused.json`. The [authoring guide](STRATEGY_AUTHORING.md)
+Start with `strategies/example/strategy.py`, `strategies/example/config.py`, and
+`strategies/example/profiles/example_focused.json`. The [authoring guide](STRATEGY_AUTHORING.md)
 explains the native execution contract.
 
 Start with the module owning the behavior below. Use `rg -n '^def |^class '`
@@ -20,14 +20,18 @@ previous public and private entry points for existing scripts and tests.
 | Auto execution, checkpoints, resume, research orchestration | `optimize.py` |
 | Campaign status and rejection summaries | `campaign_reporting.py` |
 | Compact candidate comparison | `optimize_overview.py` |
+| Strategy package discovery | `strategies/registry.py` and `strategies/*/strategy.json` |
+| Shared standalone CLI and log formatting | `strategies/_shared/cli.py`, `strategy_console.py`, `live_progress.py` |
+| Shared backtest report publication | `backtest_runner.py`, `run_reporting.py`, `reporting_job.py` |
+| Shared indicator calculations | `indicators.py` |
 | Chart requests and rendering | `chart_contract.py`, `chart_renderer.py`, `chart_ui/` |
-| Pulse configuration and search grids | `pulse_strategy_config.py` |
-| Pulse indicators and entry filters | `pulse_features.py` |
-| Pulse event loop and entry/exit timing | `pulse_strategy.py` |
+| Pulse configuration and search grids | `strategies/pulse/config.py` |
+| Pulse feature selection and entry filters | `strategies/pulse/features.py` |
+| Pulse event loop and entry/exit timing | `strategies/pulse/logic.py` |
 | Risk-budgeted quantity caps | `risk_sizing.py` |
 | Shared fills, fees, margin and liquidation | `trade_engine.py` |
-| Pulse sizing diagnostics | `pulse_diagnostics.py` |
-| Chart explanations | `pulse_reason_text.py` |
+| Pulse sizing diagnostics | `strategies/pulse/diagnostics.py` |
+| Pulse chart explanations | `strategies/pulse/reason_text.py` |
 
 ## Selection versus strategy
 

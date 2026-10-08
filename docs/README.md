@@ -7,6 +7,8 @@
 ## شروع و اجرای روزمره
 
 - [آموزش کامل استراتژی ساده، بک‌تست، grid و بازپخش برنده](STRATEGY_AUTHORING.md)
+- [سه استراتژی ۱۵ دقیقه، چارت کامل و optimize](RESEARCH_STRATEGIES_15M_FA.md)
+- [معماری پوشه‌ای شش استراتژی، اندیکاتورها و چارت مشترک](STRATEGY_ARCHITECTURE_FA.md)
 - [کنترل پنل‌ها، تغییر اندازه، مقایسه و خروجی چارت تعاملی](CHART_WORKSPACE_FA.md)
 
 - [دستورهای مستقیم ترمینال و انتقال کمپین](COMMANDS_FA.md)
@@ -44,8 +46,12 @@
 |---|---|
 | ریشهٔ پروژه | موتور، استراتژی‌ها و ورودی‌های اصلی اجرا |
 | `docs/` | راهنماها |
+| `docs/history/` | گزارش‌ها و اندازه‌گیری‌های تاریخی فازهای قبلی |
+| `docs/measurements/` | خلاصه‌های ماشینی audit و benchmark |
 | `tests/` | تست‌های واحد و یکپارچه |
-| `param_grids/` | شبکه‌های پارامتر |
+| `strategies/*/profiles/` | پروفایل‌های پارامتر هر استراتژی |
+| `tools/` | ابزارهای قابل استفادهٔ مجدد |
+| `tools/history/` و `tools/research/` | ابزارها و کتابخانه‌های تحقیق تاریخی |
 | `data_candle/` | داده‌های بازار محلی |
 | `outputs/` | نتایج، گزارش‌ها و checkpointها |
 | `local_notes/` | یادداشت‌ها و نسخه‌های پشتیبان شخصی؛ خارج از Git |
@@ -84,7 +90,8 @@ python -m unittest tests.test_pulse_strategy -v
 
 These files describe completed audits or migrations, not current setup instructions. Use the manuals above and current CLI help for commands and defaults. They are retained as implementation evidence.
 
-- [EXAMPLE STRATEGY REFERENCE REPORT](EXAMPLE_STRATEGY_REFERENCE_REPORT.md)
+- [Historical phase reports](history/README.md)
+- [Audit and benchmark measurement records](measurements/README.md)
 - [FINANCIAL ACCOUNTING AUDIT](FINANCIAL_ACCOUNTING_AUDIT.md)
 - [MA ARCHITECTURE REFACTOR REPORT](MA_ARCHITECTURE_REFACTOR_REPORT.md)
 - [OPTIMIZER ANALYTICS PROGRESS](OPTIMIZER_ANALYTICS_PROGRESS.md)

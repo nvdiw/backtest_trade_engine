@@ -13,8 +13,9 @@ Optional attributes may live beside the strategy callable::
     def is_valid_candidate(params): ...
     def canonicalize_candidate(params, baseline): ...
 
-CLI specifications use ``module:function``. Built-in names are ``ma``, ``pulse``
-and ``example``; ordinary plugins need no registry entry.
+CLI specifications use ``module:function``. Built-in names include ``ma``,
+``pulse``, ``example`` and the three 15m research plugins; ordinary plugins
+need no registry entry.
 """
 
 from __future__ import annotations
@@ -404,14 +405,8 @@ def _optional_callable(module: ModuleType, *names: str) -> Callable[..., Any] | 
 def resolve_strategy(specification: str | None = None) -> StrategyAdapter:
     """Resolve a built-in name or an importable ``module:function`` plugin."""
     specification = (specification or "ma").strip()
-    aliases = {
-        "ma": "ma_strategy:ma_strategy",
-        "ma_strategy": "ma_strategy:ma_strategy",
-        "pulse": "pulse_strategy:pulse_strategy",
-        "pulse_strategy": "pulse_strategy:pulse_strategy",
-        "example": "example_strategy:run",
-    }
-    resolved = aliases.get(specification, specification)
+    from strategies.registry import resolve_registered
+    resolved, identity = resolve_registered(specification)
     if ":" in resolved:
         module_name, function_name = resolved.rsplit(":", 1)
     else:
@@ -428,10 +423,12 @@ def resolve_strategy(specification: str | None = None) -> StrategyAdapter:
     )
     tune_loader = _optional_callable(module, "load_strategy_tune", "load_tune")
 
+    # Old workspaces and exported tunes retain their original ownership IDs.
+    identity_module, identity_function = identity.rsplit(':', 1) if ':' in identity else (module_name, function_name)
     return StrategyAdapter(
         name=specification,
-        module_name=module_name,
-        function_name=function_name,
+        module_name=identity_module,
+        function_name=identity_function,
         function=function,
         module=module,
         config_builder=config_builder,

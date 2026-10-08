@@ -1,0 +1,5 @@
+{
+  "name": "trend_pullback",
+  "entrypoint": "strategies.trend_pullback.strategy:run",
+  "legacy_entrypoint": "trend_pullback_strategy:run"
+}

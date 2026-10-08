@@ -48,6 +48,23 @@ rerunning that evaluation. Rebuilding reports does not rerun trades or relax gat
 
 ## Trade and backtest reports
 
+Standalone strategy scripts share one CLI and one backtest output contract.
+Their normal console output includes `BACKTEST START`, parameter source,
+execution/report phases, `BACKTEST COMPLETE`, the same five-metric summary and
+output paths. `--verbose` adds trade details, `--quiet` suppresses console logs,
+and `--color auto|always|never` controls the shared palette. Optional
+`--runtime-events FILE` records plain structured JSONL events, including in quiet
+mode. Strategy-specific extra diagnostics remain in the complete result.
+
+Every native `BacktestJob` publishes `result.json`, `params.json`,
+`run_summary.csv`, `metric_availability.csv`, `output_contract.json`, `job.log`,
+`artifact_manifest.json` and `report_index.html`. `run_report.xlsx` uses the same
+worksheets and formatting for every strategy; `--no-excel` disables it and the
+trade workbook while retaining CSV/JSON reports. `--no-trade-log` disables trade
+and result reports; explicit `--result-json FILE` can still save the result.
+Chart files use the shared renderer; overlays follow each strategy's signals.
+Pulse's daily and replay diagnostics remain additional artifacts.
+
 `run_summary.csv` includes all returned metrics, including nested diagnostics.
 `TradeCSVLogger.log_trade(..., metadata={...})` accepts optional strategy-specific
 trade details. Unknown row fields and nested metadata are preserved in trade CSVs.

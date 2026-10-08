@@ -39,7 +39,7 @@ MA روی داده پیش‌فرض ۱۵m و Pulse روی داده پیش‌فر�
 
 ```powershell
 python optimize.py ma --profile focused --cycles 4 --output-dir outputs/ma/run15m
-python optimize.py pulse --profile intraday --params-file param_presets/pulse_intraday_v2.json --auto-min-trades-per-day 0 --cycles 4 --output-dir outputs/pulse/run1m
+python optimize.py pulse --profile intraday --params-file strategies/pulse/presets/pulse_intraday_v2.json --auto-min-trades-per-day 0 --cycles 4 --output-dir outputs/pulse/run1m
 ```
 
 داده و تایم‌فریم دلخواه؛ فایل نمونه را با مسیر CSV واقعی خود جایگزین کنید:
@@ -53,7 +53,7 @@ python optimize.py ma --data-file data_candle/my_1h.csv --timeframe 1h --profile
 یک مثال جست‌وجوی محدود با تاریخ ثابت:
 
 ```powershell
-python optimize.py --strategy pulse --mode smart --profile intraday --params-file param_presets/pulse_intraday_v2.json --data-file data_candle/my_5m.csv --timeframe auto --date-policy fixed --start 2025-01-01 --end 2025-04-01 --tests 100 --output-dir outputs/pulse/search5m
+python optimize.py --strategy pulse --mode smart --profile intraday --params-file strategies/pulse/presets/pulse_intraday_v2.json --data-file data_candle/my_5m.csv --timeframe auto --date-policy fixed --start 2025-01-01 --end 2025-04-01 --tests 100 --output-dir outputs/pulse/search5m
 ```
 
 برای استراتژی جدید از `--strategy module:function` و پروفایل آن استراتژی یا `--param-grid grid.json` استفاده کنید.
@@ -72,7 +72,7 @@ python optimize.py backtest outputs/ma/run15m
 برای بررسی فرمان بدون نوشتن فایل `--dry-run` بدهید. برای فایل پارامتر مستقل:
 
 ```powershell
-python optimize.py backtest param_presets/pulse_intraday_v2.json --strategy pulse --data-file data_candle/btc_1m_data_2025_to_2026.csv --timeframe 1m --start 2025-01-08 --end 2025-01-15 --output-dir outputs/pulse/replay1m
+python optimize.py backtest strategies/pulse/presets/pulse_intraday_v2.json --strategy pulse --data-file data_candle/btc_1m_data_2025_to_2026.csv --timeframe 1m --start 2025-01-08 --end 2025-01-15 --output-dir outputs/pulse/replay1m
 ```
 
 `--set leverage=10` و `--set enable_long=false` هم قابل استفاده‌اند. تغییر این تنظیمات، اجرای تازه است و دیگر بازتولید دقیق winner قبلی نیست.

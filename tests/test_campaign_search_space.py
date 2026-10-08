@@ -15,8 +15,14 @@ class CampaignSearchSpaceTests(unittest.TestCase):
     def test_requested_periods_are_independent_and_search_uses_configured_ranges(self):
         adapter = resolve_strategy('ma')
         grid = adapter.discovered_profiles()['directional']
-        self.assertEqual(grid['short_ema_16_period'], FULL_PARAM_GRID['ema_16_period'])
-        self.assertEqual(grid['short_ma_50_period'], FULL_PARAM_GRID['ma_50_period'])
+        # Registered search profiles may intentionally narrow legal domains.
+        # The JSON profile, rather than FULL_PARAM_GRID, owns the search range.
+        from parameter_profiles import read_profile
+        configured = read_profile(adapter.profile_sources(), 'directional', adapter.timeframe)
+        self.assertEqual(grid['short_ema_16_period'], configured['short_ema_16_period'])
+        self.assertEqual(grid['short_ma_50_period'], configured['short_ma_50_period'])
+        self.assertTrue(set(grid['short_ema_16_period']).issubset(FULL_PARAM_GRID['ema_16_period']))
+        self.assertTrue(set(grid['short_ma_50_period']).issubset(FULL_PARAM_GRID['ma_50_period']))
         tune = dict(long_ema_16_period=16, long_ma_50_period=50,
                     short_ema_16_period=25, short_ma_50_period=65)
         cfg = build_ma_strategy_config(tune)

@@ -177,7 +177,7 @@ DataFrame construction and indicator generation are not per-candle hotspots.
 These instrumented times are diagnostic and are not mixed into benchmark medians.
 
 Checked-in measurements, all warm samples and baseline source hashes:
-[MA_ARCHITECTURE_PERFORMANCE.json](MA_ARCHITECTURE_PERFORMANCE.json).
+[MA_ARCHITECTURE_PERFORMANCE.json](measurements/MA_ARCHITECTURE_PERFORMANCE.json).
 Raw run logs/results are in `outputs/architecture_audit/verified_performance_final`;
 profile output is in `outputs/architecture_audit/verified_warm_profile`.
 

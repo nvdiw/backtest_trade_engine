@@ -14,7 +14,7 @@ python tools/benchmark_discovery.py windows --strategy ma --data-file data_candl
 python tools/benchmark_discovery.py windows --strategy pulse --data-file data_candle/btc_1m_data_2025_to_2026.csv --timeframe 1m --output-dir outputs/phase6/pulse_windows_release --count 24
 ```
 
-[Recorded aggregates](discovery_efficiency_measurements.json) include stage counts,
+[Recorded aggregates](measurements/discovery_efficiency_measurements.json) include stage counts,
 worker durations, wall time where saved, score distributions, provenance yield,
 selection pressure, bounded coverage, near-duplicate analytics and experiment
 results. Missing uncertainty, parent, generator-origin or temporal evidence is

@@ -15,7 +15,13 @@ LOCK_FILE = '.run.lock'
 def strategy_slug(identifier):
     known = {'ma_strategy:ma_strategy': 'ma', 'pulse_strategy:pulse_strategy': 'pulse',
              'example_strategy:run': 'example'}
-    return known.get(identifier, re.sub(r'[^a-zA-Z0-9_.-]', '_', identifier))
+    if identifier in known:
+        return known[identifier]
+    from strategies.registry import discover_strategies
+    for name, plugin in discover_strategies().items():
+        if identifier in (plugin['entrypoint'], plugin.get('legacy_entrypoint')):
+            return name
+    return re.sub(r'[^a-zA-Z0-9_.-]', '_', identifier)
 
 
 def output_path(identifier, workflow):

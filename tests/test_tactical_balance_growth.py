@@ -73,7 +73,7 @@ class TacticalBalanceGrowthTests(unittest.TestCase):
         for profile in ('risk', 'risk_core', 'portfolio', 'directional', 'full'):
             # JSON ranges are authoritative optimizer ranges, not a copy of
             # the entire canonical legal domain.
-            source = Path(__file__).resolve().parents[1] / 'param_grids' / f'ma_{profile}.json'
+            source = Path(adapter.module.__file__).parent / 'profiles' / f'ma_{profile}.json'
             declared = json.loads(source.read_text(encoding='utf-8'))[KEY]
             self.assertEqual(profiles[profile][KEY], declared)
             self.assertTrue(declared)

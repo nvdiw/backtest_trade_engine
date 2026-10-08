@@ -139,6 +139,17 @@ def eligible_pool(state, coverage, policy):
     protocol = state.get('date_protocol') or {}
     def date(value):
         return datetime.fromisoformat(_format_range_bound(value))
+    if protocol.get('selection_scope') == 'recent_chronological':
+        # Auto already uses the latest candles for selection. Its periodic
+        # audit is also selection evidence, not the separate sealed holdout.
+        end = min(date(coverage['end_exclusive']), date(protocol['development_end']))
+        requested = max(date(protocol['development_start']),
+                        _shift_calendar_months(end, -policy.recent_months))
+        start = max(date(coverage['first_candle']), requested)
+        if start >= end:
+            raise ValueError('No recent Auto temporal history')
+        return dict(start=start.isoformat(sep=' '), end=end.isoformat(sep=' '),
+                    history_clipped=start > requested, holdout_start=None)
     boundaries = [date(protocol[key]) for key in ('research_end', 'holdout_start', 'sealed_holdout_start')
                   if protocol.get(key) is not None]
     # A fixed Final range may be older than explicitly eligible research data.

@@ -31,7 +31,7 @@ work. This refactor preserves those changes and all existing profile-file edits.
 | 22 | Files changed | Listed below; pre-existing optimizer-intelligence edits were retained, not attributed to this refactor. |
 | 23 | Documentation | [Developer contract and CLI examples](parameter_profiles.md), pre-refactor map, migration fingerprints, stale audit, this report; existing domain/plugin/research guides updated. |
 | 24 | Tests | See final verification below. Baseline 608 tests plus 8 new tests, many with strategy/profile/domain subcases. Intentional off-grid expectations were updated; synthetic executor tests explicitly mock config validation. |
-| 25 | Performance | [Read-count sample](parameter_profiles_performance.json): each distinct source read once per setup; zero profile reads during generation for all four built-ins. No surrogate/selection/sample-policy/temporal threshold retuning. |
+| 25 | Performance | [Read-count sample](measurements/parameter_profiles_performance.json): each distinct source read once per setup; zero profile reads during generation for all four built-ins. No surrogate/selection/sample-policy/temporal threshold retuning. |
 | 26 | Remaining debt | Public compatibility aliases and legacy external-plugin discovery remain. Old checkpoints without a source fingerprint cannot prove historical source contents; they retain embedded grids and code/data checks. Exact canonical effective-space counting is not attempted. Runtime tune builders retain legacy range/coercion semantics for saved results. |
 | 27 | Whitespace check | `git diff --check` passes; final confirmation recorded below. |
 
@@ -47,7 +47,7 @@ work. This refactor preserves those changes and all existing profile-file edits.
   `directional_focus_campaign.py`.
 - Profiles: 33 new JSON files under `param_grids/` (24 MA, 6 Pulse including
   quality 15m, 1 Example, 2 RSI). All seven pre-existing JSON files are untouched.
-  [Migration fingerprints](parameter_profiles_migration.json) establish exact
+  [Migration fingerprints](measurements/parameter_profiles_migration.json) establish exact
   preservation of the 42 existing MA/Pulse/Example profiles; Pulse 15m was also
   compared to its former generated result.
 - Tests: new `tests/test_parameter_profiles.py`; updated

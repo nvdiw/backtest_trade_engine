@@ -104,7 +104,7 @@ surrogate targets. Equality at 45 continues. Legacy missing metadata stays off.
 
 ## Independent performance regression baseline
 
-[Measured baseline](performance_regression_baseline.json) uses BTC 15m January
+[Measured baseline](measurements/performance_regression_baseline.json) uses BTC 15m January
 15–April 15 2026, seed 88123, eight MA/full and Pulse/quality candidates. This is
 independent of the Phase 7C seed/window/kernel periods. Market data is warmed;
 feature caches are cleared for each cold pass, followed by a warm pass. Five
@@ -146,11 +146,11 @@ Eight-worker summed peak working sets: MA 1,120.84 MiB; Pulse 1,117.38 MiB, abou
 This shorter window is not an apples-to-apples memory reduction versus Phase 7C.
 No runtime optimization or cache was added in Phase 8. Existing Phase 7C paired
 full-window MA gain (17.50%, spawned worker time 22.10%) is retained in
-[its evidence](runtime_hot_path_measurements.json); no Pulse speedup is claimed.
+[its evidence](measurements/runtime_hot_path_measurements.json); no Pulse speedup is claimed.
 
 ## Closure and remaining work
 
-Final test counts and hashes live in [audit measurements](platform_audit_measurements.json).
+Final test counts and hashes live in [audit measurements](measurements/platform_audit_measurements.json).
 P1 Pulse resume was fixed and regression-tested; no unresolved P0/P1 or measured
 P2 remains. P3 report compatibility and ignored historical artifacts remain
 explicitly classified. The architecture/performance refactor program can close

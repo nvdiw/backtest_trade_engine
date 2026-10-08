@@ -192,10 +192,10 @@ class TimeframeDateTests(unittest.TestCase):
     def test_defaults_explicit_overrides_and_resume(self):
         args = self.args('1m')
         apply_timeframe_defaults(args, [])
-        self.assertEqual(args.rolling_development_months, 12)
+        self.assertEqual(args.rolling_development_months, 4)
         args = self.args('15m')
         apply_timeframe_defaults(args, [])
-        self.assertEqual(args.rolling_development_months, 36)
+        self.assertEqual(args.rolling_development_months, 4)
         args.rolling_development_months = 42
         apply_timeframe_defaults(args, ['--rolling-development-months=42'])
         self.assertEqual(args.rolling_development_months, 42)

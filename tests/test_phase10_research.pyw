@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-loader=importlib.machinery.SourceFileLoader('phase10_cli_tests',str(ROOT/'tools/research_phase10.pyw'))
+loader=importlib.machinery.SourceFileLoader('phase10_cli_tests',str(ROOT/'tools/history/research_phase10.pyw'))
 spec=importlib.util.spec_from_loader(loader.name,loader);t=importlib.util.module_from_spec(spec)
 sys.modules[spec.name]=t;loader.exec_module(t);a=t.a
 
@@ -166,7 +166,7 @@ class Phase10Tests(unittest.TestCase):
     def test_serial_multiprocessing_provenance_roundtrip(self):
         # Spawn-safe external fixture; tests no backtest worker or market behavior.
         code='''import importlib.machinery,importlib.util,json,multiprocessing,sys
-sys.path.insert(0,str(__import__('pathlib').Path(LIBRARY).resolve().parents[1]))
+sys.path.insert(0,str(__import__('pathlib').Path(LIBRARY).resolve().parents[3]))
 loader=importlib.machinery.SourceFileLoader('recording_analysis',LIBRARY)
 spec=importlib.util.spec_from_loader(loader.name,loader)
 a=importlib.util.module_from_spec(spec);sys.modules[spec.name]=a;loader.exec_module(a)
@@ -177,7 +177,7 @@ if __name__=='__main__':
     with multiprocessing.get_context('spawn').Pool(2) as pool:parallel=pool.map(attribute,payload)
     assert json.loads(json.dumps(serial))==parallel
     print('MATCH')
-'''.replace('LIBRARY',repr(str(ROOT/'phase10_research/analysis.pyw')))
+'''.replace('LIBRARY',repr(str(ROOT/'tools/research/phase10_research/analysis.pyw')))
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'worker_fixture.py';path.write_text(code)
             run=subprocess.run([sys.executable,str(path)],cwd=ROOT,capture_output=True,text=True,timeout=60)

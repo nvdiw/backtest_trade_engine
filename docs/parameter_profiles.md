@@ -112,7 +112,7 @@ candidate is checked against the persisted effective profile before evaluation.
 ```sh
 python optimize.py --auto --strategy pulse --profile focused --output-dir outputs/pulse/v1
 python optimize.py --auto --strategy pulse --profile focused --seed-campaign outputs/pulse/v1 --output-dir outputs/pulse/v2
-python optimize.py --auto --strategy pulse --profile focused --param-grid param_grids/pulse_focused_custom.json --output-dir outputs/pulse/custom
+python optimize.py --auto --strategy pulse --profile focused --param-grid strategies/pulse/profiles/pulse_focused_custom.json --output-dir outputs/pulse/custom
 python optimize.py --resume outputs/pulse/v2
 python optimize.py evolve outputs/pulse/v1 --profile full --output-dir outputs/pulse/v3
 python optimize.py --strategy pulse --profile quality --timeframe 15m --list-params

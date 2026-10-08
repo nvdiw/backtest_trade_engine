@@ -52,7 +52,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('campaign')
     parser.add_argument('--cycles', type=int, default=4)
-    parser.add_argument('--output', default='docs/optimizer_discovery_measurements.json')
+    parser.add_argument('--output', default='docs/measurements/optimizer_discovery_measurements.json')
     args = parser.parse_args()
     result = audit(args.campaign, args.cycles)
     Path(args.output).write_text(json.dumps(result, indent=2), encoding='utf-8')

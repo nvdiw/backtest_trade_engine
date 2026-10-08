@@ -23,14 +23,14 @@ class StrategyAuthoringTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
             target = Path(temp)
             (target / 'param_grids').mkdir()
-            strategy = (root / 'example_strategy.py').read_text(encoding='utf-8')
-            config = (root / 'example_strategy_config.py').read_text(encoding='utf-8')
+            strategy = (root / 'strategies/example/strategy.py').read_text(encoding='utf-8')
+            config = (root / 'strategies/example/config.py').read_text(encoding='utf-8')
             (target / 'copied_strategy.py').write_text(
-                strategy.replace('example_strategy_config', 'copied_strategy_config'), encoding='utf-8')
+                strategy.replace('strategies.example.config', 'copied_strategy_config'), encoding='utf-8')
             (target / 'copied_strategy_config.py').write_text(
-                config.replace('example_focused.json', 'copied_focused.json'), encoding='utf-8')
+                config.replace('example_focused.json', 'copied_focused.json').replace('profiles/', 'param_grids/'), encoding='utf-8')
             (target / 'param_grids/copied_focused.json').write_bytes(
-                (root / 'param_grids/example_focused.json').read_bytes())
+                (root / 'strategies/example/profiles/example_focused.json').read_bytes())
             data = target / 'candles.csv'
             write_fixture(data)
             sys.path.insert(0, str(target))

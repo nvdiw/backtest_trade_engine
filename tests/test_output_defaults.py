@@ -22,14 +22,15 @@ class OutputDefaultsTests(unittest.TestCase):
             frame['Close time']=frame['Open time']+pd.Timedelta(minutes=minutes)-pd.Timedelta(milliseconds=1)
             frame.to_csv(data,index=False)
         output=root/'run'
-        def at_show():
+        def at_show(url):
+            self.assertEqual(url, (output/'chart.html').resolve().as_uri())
             if check_at_show:
-                for name in ('params.json','result.json','chart.png','trades/data_orders.csv',
+                for name in ('params.json','result.json','chart.png','chart.html','chart.data.json','trades/data_orders.csv',
                              'trades/data_orders.xlsx','monthly/monthly_data_orders.csv'):
                     self.assertTrue((output/name).is_file(),name)
         argv=['--data-file',str(data),'--start','300','--end','600','--output-dir',str(output),*extra]
         if module is ma_strategy: argv.append('--quiet')
-        with patch('chart_renderer.plt.show',side_effect=at_show) as show, contextlib.redirect_stdout(io.StringIO()):
+        with patch('webbrowser.open',side_effect=at_show) as show, contextlib.redirect_stdout(io.StringIO()):
             module.main(argv)
         return output,show.call_count
     def test_both_cli_defaults_save_all_files_before_showing_chart(self):

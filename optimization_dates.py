@@ -19,11 +19,19 @@ def apply_timeframe_defaults(args, arguments):
     if args.date_policy != 'auto' or getattr(args, '_resume_state', None):
         return
     timeframe = getattr(args, '_detected_timeframe', None)
-    defaults = {'1m': {'rolling_development_months': 12, 'rolling_validation_months': 3},
-                '15m': {'rolling_development_months': 36, 'rolling_validation_months': 6}}
-    for key, value in defaults.get(timeframe, {}).items():
+    defaults = {'1m': {'rolling_development_months': 4, 'rolling_validation_months': 1},
+                '15m': {'rolling_development_months': 4, 'rolling_validation_months': 1}}
+    resolved = dict(defaults.get(timeframe, {}))
+    if getattr(args, 'auto', False):
+        resolved.update(temporal_audit_recent_months=args.rolling_development_months,
+                        temporal_audit_min_months=1, temporal_audit_max_months=3)
+    for key, value in resolved.items():
         flag = '--' + key.replace('_', '-')
         if not any(item == flag or item.startswith(flag + '=') for item in arguments):
             setattr(args, key, value)
+    if getattr(args, 'auto', False) and not any(item.split('=', 1)[0] == '--temporal-audit-recent-months' for item in arguments):
+        args.temporal_audit_recent_months = args.rolling_development_months
+    if getattr(args, 'auto', False) and not any(item.split('=', 1)[0] == '--temporal-audit-max-months' for item in arguments):
+        args.temporal_audit_max_months = min(3, args.rolling_development_months)
     if timeframe == '15m' and args.rolling_development_months + args.rolling_stress_months > 48:
         raise ValueError('15m automatic history (development + Stress) must not exceed 48 months')

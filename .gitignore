@@ -1,5 +1,7 @@
 # Generated reports, checkpoints, charts and run logs
-/outputs/
+/outputs/*
+!/outputs/README.md
+/optimizer_performance.json
 
 # Local market datasets (supply your own OHLCV input)
 /data_candle/*.csv

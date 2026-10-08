@@ -1,0 +1,28 @@
+{
+  "bb_period": [
+    20
+  ],
+  "kc_period": [
+    20
+  ],
+  "kc_atr_mult": [
+    1.5,
+    2.0
+  ],
+  "squeeze_min_bars": [
+    2,
+    4
+  ],
+  "breakout_buffer_atr": [
+    0.0,
+    0.1
+  ],
+  "min_volume_ratio": [
+    0.0,
+    1.0
+  ],
+  "stop_atr_mult": [
+    2.0,
+    2.5
+  ]
+}

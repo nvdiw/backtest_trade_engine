@@ -35,7 +35,7 @@ setup منقضی‌شده، شکسته‌شده یا عبورکرده از شک�
 
 ## اهرم و اندازه معامله
 
-در `param_presets/pulse_intraday_v2.json` اهرم ۵، ریسک هر معامله ۰٫۴٪، سقف ارزش معامله سه برابر equity
+در `strategies/pulse/presets/pulse_intraday_v2.json` اهرم ۵، ریسک هر معامله ۰٫۴٪، سقف ارزش معامله سه برابر equity
 و سقف مارجین ۵۰٪ است. مقدار `risk_per_trade=0.004` کسر است؛ `daily_loss_limit_percent=1.5` درصد است.
 اهرم ۱۰ الزاماً اندازه معامله را دو برابر نمی‌کند: حد ریسک، سقف exposure، مارجین و نقدینگی هم‌زمان اعمال می‌شوند.
 در گزارش، `long_average_entry_leverage` و مشابه short اهرم واقعی ورودها را نشان می‌دهند؛
@@ -49,23 +49,23 @@ setup منقضی‌شده، شکسته‌شده یا عبورکرده از شک�
 از ریشه پروژه، بک‌تست بدون نمودار و Excel:
 
 ```powershell
-python pulse_strategy.py --params-file param_presets/pulse_intraday_v2.json --start 2025-01-08 --end 2025-01-15 --output-dir outputs/pulse/my_intraday_test --no-chart --no-excel --quiet
+python pulse_strategy.py --params-file strategies/pulse/presets/pulse_intraday_v2.json --start 2025-01-08 --end 2025-01-15 --output-dir outputs/pulse/my_intraday_test --no-chart --no-excel --quiet
 ```
 
 اهرم ۱۰ و فقط short:
 
 ```powershell
-python pulse_strategy.py --params-file param_presets/pulse_intraday_v2.json --set leverage=10 --set enable_long=false --set enable_short=true --start 2025-01-08 --end 2025-01-15 --output-dir outputs/pulse/my_short_test --no-chart --no-excel --quiet
+python pulse_strategy.py --params-file strategies/pulse/presets/pulse_intraday_v2.json --set leverage=10 --set enable_long=false --set enable_short=true --start 2025-01-08 --end 2025-01-15 --output-dir outputs/pulse/my_short_test --no-chart --no-excel --quiet
 ```
 
 اگر فایل شما `short_leverage` یا `long_leverage` دارد، همان کلید اختصاصی را تغییر دهید؛ مقدار مشترک آن را بازنویسی نمی‌کند.
-برای آزمایش retest از `param_presets/pulse_retest_v2.json` استفاده کنید؛ این فایل تأیید شکست ۱ کندلی و مهلت retest هشت کندلی دارد.
+برای آزمایش retest از `strategies/pulse/presets/pulse_retest_v2.json` استفاده کنید؛ این فایل تأیید شکست ۱ کندلی و مهلت retest هشت کندلی دارد.
 برای خروج پس از هدف: `--set stop_after_daily_target=true`. این گزینه تضمین نمی‌کند روز دقیقاً با ۱٪ سود بسته شود.
 
 ## optimize
 
 ```powershell
-python optimize.py pulse --profile intraday --params-file param_presets/pulse_intraday_v2.json --auto-block-search --auto-min-trades-per-day 0 --cycles 4 --output-dir outputs/pulse/intraday_research
+python optimize.py pulse --profile intraday --params-file strategies/pulse/presets/pulse_intraday_v2.json --auto-block-search --auto-min-trades-per-day 0 --cycles 4 --output-dir outputs/pulse/intraday_research
 ```
 
 این فرمان یک تحقیق جدید با دوره‌های زمانی پیش‌فرض Auto ایجاد می‌کند، نه بازتولید جدول پایین.
@@ -77,7 +77,7 @@ python optimize.py pulse --profile intraday --params-file param_presets/pulse_in
 ارزیابی یک تنظیم ثابت در پنجره‌های زمانی مختلف از همان optimize:
 
 ```powershell
-python optimize.py audit param_presets/pulse_intraday_v2.json --strategy pulse --data-file data_candle/btc_1m_data_2025_to_2026.csv --timeframe 1m --tests 20 --min-months 1 --max-months 2 --output-dir outputs/pulse/intraday_audit
+python optimize.py audit strategies/pulse/presets/pulse_intraday_v2.json --strategy pulse --data-file data_candle/btc_1m_data_2025_to_2026.csv --timeframe 1m --tests 20 --min-months 1 --max-months 2 --output-dir outputs/pulse/intraday_audit
 ```
 
 پنجره‌های تصادفی ممکن است هم‌پوشانی داشته باشند و این فرمان به‌خودی‌خود آزمون مستقلِ ندیده نیست.
@@ -136,8 +136,8 @@ python optimize.py audit param_presets/pulse_intraday_v2.json --strategy pulse -
 - `pulse_features.py`: فیلتر نسبت هدف به هزینه و سطح مرجع retest.
 - `pulse_daily.py`: کنترل و گزارش روزانه.
 - `pulse_reason_text.py`: توضیح علت ورود و خروج روی نمودار.
-- `param_presets/pulse_intraday_v2.json` و `pulse_retest_v2.json`: تنظیمات قابل‌ویرایش.
-- `param_grids/pulse_intraday.json`: دامنه جست‌وجوی اهرم ۵/۱۰/۱۵؛ quality و full نیز پارامترهای تازه را می‌شناسند.
+- `strategies/pulse/presets/pulse_intraday_v2.json` و `pulse_retest_v2.json`: تنظیمات قابل‌ویرایش.
+- `strategies/pulse/profiles/pulse_intraday.json`: دامنه جست‌وجوی اهرم ۵/۱۰/۱۵؛ quality و full نیز پارامترهای تازه را می‌شناسند.
 - `optimize.py`: ستون‌های خلاصه روزانه.
 - `tests/test_pulse_intraday.py`: آزمون‌های علت‌ومعلولی، تقارن جهت‌ها، محدودیت روزانه و عدم استفاده از آینده.
 - `check_monthly_data.py`: رفع خطای گزارش ماهانه در فایل‌های دارای زمان خروج با دقت‌های متفاوت ثانیه/میکروثانیه؛ خطا در اجرای واقعی preset پیدا شد.

@@ -19,7 +19,7 @@ those are the migration baseline, not Git HEAD. Existing JSON files are preserve
 | pulse_strategy_config.py FOCUSED_PARAM_GRID | Search | Pulse | Derived JSON view | None | focused | Keep derived surface | Existing pulse_focused.json |
 | pulse_strategy_config.py PARAMETER_PROFILES/PHASE_A_GRID/stage loops/sizing_low | Search | Pulse | Mixed JSON and generated grids; full alias | None | 12 named profiles | Public imports | JSON manifest |
 | pulse_strategy_config.py optimizer_parameter_profiles | Timeframe search builder | Pulse | Copies quality JSON then overrides 4 fields per side at 15m | None | optimize calls directly | Tests/tools call hook | Manifest quality default/15m sources |
-| param_grids/pulse_quality_1m.json | Search | Pulse | Base of generated 15m view, not identical | None | quality | Preserve contents | JSON; export actual 15m result separately |
+| strategies/pulse/profiles/pulse_quality_1m.json | Search | Pulse | Base of generated 15m view, not identical | None | quality | Preserve contents | JSON; export actual 15m result separately |
 | param_grids/pulse_entries,intraday,mtf_breakout.json | Search | Pulse | Loaded, not duplicated literals | None | Named profiles | Preserve | JSON |
 | example_strategy_config.py FULL_PARAM_GRID/PARAMETER_PROFILES | Domain/search mixed | Example | Three aliases of same grid | None | focused/full/risk | Example/plugin tests | Config domain + one JSON with manifest aliases |
 | strategy_adapter.py discovered_profiles/load_grid_source | Discovery/loading | Generic | Separate module vs external-source branches | Tune/config bridge | Profiles and domain validation | Legacy module:attribute plugins | One registered JSON loader; explicit legacy fallback |

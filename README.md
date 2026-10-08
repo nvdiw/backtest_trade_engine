@@ -56,9 +56,14 @@ flowchart LR
 
 | Strategy | Purpose | Optimizer identifier |
 |---|---|---|
-| `example_strategy.py` | Minimal copyable teaching strategy | `example` |
-| `ma_strategy.py` | Configurable MA research strategy | `ma` |
-| `pulse_strategy.py` | Pulse strategy and dedicated research workflow | `pulse` |
+| `strategies/example/` | Copyable teaching strategy | `example` |
+| `strategies/ma/` | Configurable MA research strategy | `ma` |
+| `strategies/pulse/` | Pulse strategy and dedicated research workflow | `pulse` |
+| `strategies/trend_pullback/` | EMA pullback continuation with RSI confirmation (15m) | `trend_pullback` |
+| `strategies/bb_reversion/` | Bollinger re-entry with RSI/ADX regime checks (15m) | `bb_reversion` |
+| `strategies/squeeze_breakout/` | BB/Keltner compression release and prior-range breakout (15m) | `squeeze_breakout` |
+
+All six packages use shared indicators and a strategy-supplied chart specification for PNG, offline HTML and complete JSON. Package descriptors supply short names without editing engine aliases. Root strategy modules remain compatibility imports. See [the architecture guide](docs/STRATEGY_ARCHITECTURE_FA.md) and [the 15m strategy guide](docs/RESEARCH_STRATEGIES_15M_FA.md).
 
 The offline chart workspace supports linked navigation, panel and line visibility, per-panel resizing and Y scales, grid layouts, normalized overlays, searchable execution events and CSV/PNG previews. See [the chart controls guide](docs/CHART_WORKSPACE_FA.md). Refresh existing bundles with `python tools/refresh_chart_views.py --directory <chart-directory>`.
 
@@ -74,12 +79,21 @@ python -m unittest discover -s tests -t . -v
 | Directory | Contents |
 |---|---|
 | Repository root | Engine, strategy plugins and command entry points |
-| `param_grids/` | JSON search profiles |
+| `strategies/*/profiles/` | Strategy-owned JSON search profiles |
 | `chart_ui/` | Offline chart template, canvas UI and pure view calculations |
-| `docs/` | Current guides and explicitly identified historical reports |
+| `docs/` | Current guides; historical reports in `docs/history/` and audit data in `docs/measurements/` |
 | `tests/` | Unit, integration and regression tests |
-| `tools/` | Audit and benchmark utilities |
+| `tools/` | Reusable utilities; historical scripts in `tools/history/` and research libraries in `tools/research/` |
 | `data_candle/` | Local market data |
 | `outputs/` | Generated reports and checkpoints |
+
+All strategy scripts share one backtest CLI, console log and report contract.
+Use `--verbose` for trade details, `--quiet` for file-only runs and `--no-excel`
+to skip Excel generation. New strategies copied from Example inherit the same
+presentation without adding another parser or report writer.
+
+Generated logs, profiling captures and temporary verification snapshots are
+ignored by Git. Keep new development outputs under `outputs/verification/`,
+`outputs/benchmarks/` or `outputs/audits/`; see [output layout](outputs/README.md).
 
 The project is a backtesting/research system. A live bot needs a separate exchange adapter and state reconciliation. Backtest results do not establish future performance.

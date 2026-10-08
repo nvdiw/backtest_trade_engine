@@ -104,7 +104,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_focused_grid_loads_user_editable_values(self):
         grid = optimize.FOCUSED_PARAM_GRID
-        path = Path(__file__).resolve().parents[1] / 'param_grids/ma_focused.json'
+        path = Path(__file__).resolve().parents[1] / 'strategies/ma/profiles/ma_focused.json'
         self.assertEqual(grid, json.loads(path.read_text(encoding='utf-8')))
         from strategy_adapter import resolve_strategy
         from ma_strategy_config import OPTIMIZER_PROFILE_SOURCES

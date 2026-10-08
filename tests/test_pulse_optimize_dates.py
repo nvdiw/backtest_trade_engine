@@ -17,31 +17,33 @@ class PulseOptimizeDateTests(unittest.TestCase):
     def test_current_data_and_appended_data(self):
         args, protocol = self.protocol()
         self.assertEqual(optimize._auto_ranges(args, args.auto_end), {
-            'stress': ['2025-02-01', '2025-08-01'],
-            'validation': ['2025-08-01', '2025-11-01'],
-            'discovery': ['2025-11-01', '2026-08-01'],
-            'final': ['2025-08-01', '2026-08-01'],
+            'walk_forward': ['2026-02-01', '2026-08-01'],
+            'stress': ['2025-10-01', '2026-04-01'],
+            'validation': ['2026-07-01', '2026-08-01'],
+            'discovery': ['2026-04-01', '2026-07-01'],
+            'final': ['2026-04-01', '2026-08-01'],
         })
         args, newer = self.protocol(end='2026-10-01')
-        self.assertEqual(newer['development_start'], '2025-10-01')
-        self.assertEqual(newer['stability_start'], '2025-04-01')
+        self.assertEqual(newer['development_start'], '2026-06-01')
+        self.assertEqual(newer['stability_start'], '2025-12-01')
         optimize._restore_frozen_date_protocol(args, protocol)
         self.assertEqual(args.auto_end, '2026-08-01')
 
     def test_explicit_override_and_fixed_dates(self):
         args, protocol = self.protocol(['--rolling-development-months=10', '--rolling-validation-months', '2'])
         self.assertEqual(protocol['development_start'], '2025-10-01')
-        self.assertEqual(protocol['discovery_start'], '2025-12-01')
+        self.assertEqual(protocol['discovery_start'], '2025-10-01')
+        self.assertEqual(protocol['validation_start'], '2026-06-01')
         args, _ = self.protocol(['--date-policy', 'fixed', '--auto-end', '200'])
         self.assertEqual(args.auto_end, '200')
-        self.assertEqual(args.rolling_development_months, 24)
+        self.assertEqual(args.rolling_development_months, 4)
 
     def test_clip_stress_and_reject_insufficient_data(self):
-        _, protocol = self.protocol(first='2025-05-01')
-        self.assertEqual(protocol['stability_start'], '2025-05-01')
+        _, protocol = self.protocol(first='2026-01-01')
+        self.assertEqual(protocol['stability_start'], '2026-01-01')
         self.assertTrue(protocol['stress_clipped_to_data'])
         with self.assertRaisesRegex(ValueError, 'too short'):
-            self.protocol(first='2025-09-01')
+            self.protocol(first='2026-05-01')
 
     def test_phase_a_four_cycles_cover_grid(self):
         generator = optimize.SmartCandidateGenerator(
