@@ -1,0 +1,20 @@
+{
+  "long_atr_period": [5, 7, 10, 14, 20, 28, 40, 56],
+  "long_stop_atr_mult": [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5],
+  "long_take_profit_r": [0, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6],
+  "long_trailing_atr_mult": [0, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5],
+  "long_trailing_activation_r": [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3],
+  "long_max_hold_bars": [8, 16, 24, 32, 48, 64, 96, 144, 192, 288],
+  "long_cooldown_bars": [0, 1, 2, 4, 8, 12, 16, 24, 32],
+  "long_risk_per_trade": [0.001, 0.0025, 0.005, 0.0075, 0.01, 0.015, 0.02, 0.03],
+  "long_max_gross_exposure": [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5],
+  "long_leverage": [1, 2, 3, 5, 8, 10, 20, 30, 50, 75, 100],
+  "long_trade_amount_percent": [0.01, 0.025, 0.05, 0.1, 0.15, 0.2, 0.25, 0.5, 0.75, 1],
+  "long_fast_ema_period": [5, 8, 10, 15, 20, 30, 40, 50, 75],
+  "long_slow_ema_period": [30, 50, 75, 100, 150, 200, 250, 300, 400],
+  "long_rsi_period": [5, 7, 10, 14, 18, 21, 28, 35],
+  "long_rsi_confirmation": [50, 52.5, 55, 57.5, 60, 62.5, 65, 70],
+  "long_pullback_tolerance_atr": [0, 0.1, 0.2, 0.25, 0.35, 0.5, 0.75, 1, 1.5],
+  "enable_long": [true],
+  "enable_short": [false]
+}

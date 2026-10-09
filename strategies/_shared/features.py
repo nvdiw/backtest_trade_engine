@@ -4,6 +4,7 @@ from indicators import (wilder, atr_wilder, ema_unrounded, rsi_wilder, adx_wilde
 from collections import OrderedDict
 from dataclasses import asdict
 from pathlib import Path
+from strategies._shared.directional import directional_config, SIDES
 import numpy as np
 
 _CACHE = OrderedDict()
@@ -30,6 +31,14 @@ def segment_features(high, low, close, volume, cfg):
 
 
 def prepare_features(market, cfg, interval_ns):
+    if hasattr(cfg, 'DIRECTIONAL_FIELDS'):
+        shared = cfg.__shared_config_type__
+        result = prepare_features(market, shared(**{key: getattr(cfg, key)
+                                  for key in shared.__dataclass_fields__}), interval_ns)
+        for side in SIDES:
+            result.update({f'{side}_{key}': values for key, values in
+                           prepare_features(market, directional_config(cfg, side), interval_ns).items()})
+        return result
     indicator_keys = ('atr_period', 'fast_ema_period', 'slow_ema_period', 'rsi_period', 'bb_period',
                       'bb_std_mult', 'adx_period', 'kc_period', 'kc_atr_mult', 'volume_period', 'breakout_lookback')
     stat = Path(market['data_file']).stat()

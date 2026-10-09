@@ -94,10 +94,12 @@ class ResearchTests(unittest.TestCase):
                 adapter = resolve_strategy(name)
                 profiles = adapter.discovered_profiles()
                 domains = adapter.parameter_domains
-                self.assertEqual(profiles['full'], domains)
-                self.assertEqual(set(profiles['focused']), set(domains))
-                defaults = adapter.default_values({})
-                for key, values in domains.items():
+                decisions = {key: values for key, values in domains.items()
+                             if key.startswith(('long_', 'short_', 'enable_'))}
+                self.assertEqual(profiles['full'], decisions)
+                self.assertEqual(set(profiles['focused']), set(decisions))
+                defaults = adapter.candidate_defaults(profiles['full'], {})
+                for key, values in decisions.items():
                     self.assertIn(defaults[key], values, key)
                     self.assertGreaterEqual(len(values), 2 if key.startswith('enable_') else 8, key)
                     self.assertEqual(len(values), len(set(values)), key)
@@ -202,10 +204,13 @@ class ResearchTests(unittest.TestCase):
                 out = root / name
                 optimize.main(['--strategy', name, '--mode', 'smart', '--tests', '4', '--profile', 'focused',
                     '--data-file', str(data), '--timeframe', '15m', '--date-policy', 'fixed',
-                    '--start', '0', '--end', '350', '--workers', '1', '--excel-top', '0', '--output-dir', str(out)])
+                    '--start', '0', '--end', '350', '--workers', '2', '--excel-top', '0', '--output-dir', str(out)])
                 adapter = resolve_strategy(name)
                 params = adapter.load_tune(out / 'best_params.json')
                 self.assertTrue(adapter.validate_candidate(params))
+                for side in ('long', 'short'):
+                    self.assertIsNotNone(params[side + '_leverage'])
+                    self.assertIsNotNone(params[side + '_trade_amount_percent'])
                 with patch.object(adapter.module, 'DATA_FILE', data):
                     result = adapter.evaluate(tune=params, start=0, end=350)
                 self.assertIn('score', result)

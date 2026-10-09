@@ -4,6 +4,11 @@ from strategies._shared.lifecycle import ResearchStrategy
 from strategies._shared.backtest import prepare_research_backtest, indicator_warmup
 from strategy_workspace import output_session
 from strategies.bb_reversion.config import build_strategy_config, CANONICAL_PARAMETER_DOMAINS, OPTIMIZER_PROFILE_SOURCES
+from strategies.bb_reversion.config import (
+    OPTIMIZER_CAPABILITIES, optimizer_inherited_parameter, optimizer_candidate_defaults,
+    optimizer_scope_search, optimizer_materialize_search_space, optimizer_directional_keys,
+    optimizer_auto_search_space,
+)
 
 IDENTIFIER = "bb_reversion_strategy:run"
 OUTPUT_SLUG = "bb_reversion"
@@ -13,27 +18,30 @@ TIMEFRAME = '15m'
 
 
 class BBReversionStrategy(ResearchStrategy):
-    def signal(self, i):
-        if not self.ready(i, ('atr', 'bb_lower', 'bb_upper', 'rsi', 'adx')):
+    def signal_for_side(self, i, side):
+        cfg = self.side_configs[side]
+        if not self.ready(i, ('atr', 'bb_lower', 'bb_upper', 'rsi', 'adx'), side):
             return None
+        value = lambda key, bar: self.value(key, bar, side)
         close = self.market['close_prices']
-        if self.value('adx', i) > self.cfg.max_adx:
+        if value('adx', i) > cfg.max_adx:
             return None
-        inside = self.value('bb_lower', i) <= close[i] <= self.value('bb_upper', i)
-        long = (inside and close[i - 1] < self.value('bb_lower', i - 1)
-                and self.value('rsi', i - 1) <= self.cfg.rsi_extreme)
-        short = (inside and close[i - 1] > self.value('bb_upper', i - 1)
-                 and self.value('rsi', i - 1) >= 100 - self.cfg.rsi_extreme)
-        if long or short:
-            return ('long' if long else 'short', 'bb_reentry', dict(prior_close_outside_band=True,
+        inside = value('bb_lower', i) <= close[i] <= value('bb_upper', i)
+        confirmed = ((inside and close[i - 1] < value('bb_lower', i - 1)
+                      and value('rsi', i - 1) <= cfg.rsi_extreme) if side == 'long' else
+                     (inside and close[i - 1] > value('bb_upper', i - 1)
+                      and value('rsi', i - 1) >= 100 - cfg.rsi_extreme))
+        if confirmed:
+            return (side, 'bb_reentry', dict(prior_close_outside_band=True,
                 close_returned_inside=True, prior_rsi_extreme=True, low_adx=True,
-                prior_rsi=self.value('rsi', i - 1), rsi_extreme=self.cfg.rsi_extreme, max_adx=self.cfg.max_adx))
+                prior_rsi=value('rsi', i - 1), rsi_extreme=cfg.rsi_extreme, max_adx=cfg.max_adx))
 
     def exit_reason(self, i, position):
-        close, middle = self.market['close_prices'][i], self.value('bb_middle', i)
+        cfg = self.side_configs[position.side]
+        close, middle = self.market['close_prices'][i], self.value('bb_middle', i, position.side)
         if (position.side == 'long' and close >= middle) or (position.side == 'short' and close <= middle):
             return 'middle_band_exit'
-        if self.value('adx', i) > self.cfg.max_adx:
+        if self.value('adx', i, position.side) > cfg.max_adx:
             return 'range_regime_exit'
 
 

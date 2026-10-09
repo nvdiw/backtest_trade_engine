@@ -48,6 +48,15 @@ RISK_DOMAINS = dict(
 
 def build_config(cls, tune=None):
     config = cls(**dict(tune or {}))
+    # Resolve each direction through the same legacy validator, including cross-field rules.
+    if hasattr(config, 'DIRECTIONAL_FIELDS'):
+        from strategies._shared.directional import directional_config, SIDES
+        shared = config.__shared_config_type__
+        build_config(shared, {field.name: getattr(config, field.name) for field in fields(shared)})
+        for side in SIDES:
+            effective = directional_config(config, side)
+            build_config(shared, {field.name: getattr(effective, field.name) for field in fields(shared)})
+        return config
     for field in fields(config):
         value = getattr(config, field.name)
         if field.type is bool:

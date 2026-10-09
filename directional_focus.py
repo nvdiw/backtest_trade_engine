@@ -27,14 +27,14 @@ def plan_focus(hall, grid, strategy, previous=None, base=None):
     keys = _adapter(strategy).directional_keys(grid, base)
     result = dict(version=1, side=None, fraction=0.0, evidence=[], reason='insufficient_side_evidence')
     base = base or {}
-    if any(base.get(side + '_enabled') is False for side in keys):
+    if any(base.get('enable_' + side, base.get(side + '_enabled')) is False for side in keys):
         return dict(result, reason='direction_disabled')
     # Distinct Final and Validation estimates, never sum overlapping windows.
     for stage, minimum in (('final', 20), ('validation', 10)):
         gaps = []
         for row in hall[:5]:
             params = row.get('effective_params') or row.get('params') or base
-            if any(params.get(side + '_enabled') is False for side in keys):
+            if any(params.get('enable_' + side, params.get(side + '_enabled')) is False for side in keys):
                 continue
             metrics = row.get('stage_metrics', {}).get(stage, {})
             values = [metrics.get(side + '_profit') for side in keys]

@@ -5,6 +5,11 @@ from strategies._shared.lifecycle import ResearchStrategy
 from strategies._shared.backtest import prepare_research_backtest, indicator_warmup
 from strategy_workspace import output_session
 from strategies.squeeze_breakout.config import build_strategy_config, CANONICAL_PARAMETER_DOMAINS, OPTIMIZER_PROFILE_SOURCES
+from strategies.squeeze_breakout.config import (
+    OPTIMIZER_CAPABILITIES, optimizer_inherited_parameter, optimizer_candidate_defaults,
+    optimizer_scope_search, optimizer_materialize_search_space, optimizer_directional_keys,
+    optimizer_auto_search_space,
+)
 
 IDENTIFIER = "squeeze_breakout_strategy:run"
 OUTPUT_SLUG = "squeeze_breakout"
@@ -14,22 +19,24 @@ TIMEFRAME = '15m'
 
 
 class SqueezeBreakoutStrategy(ResearchStrategy):
-    def signal(self, i):
-        if not self.ready(i, ('atr', 'squeeze', 'squeeze_bars', 'range_upper', 'range_lower')):
+    def signal_for_side(self, i, side):
+        cfg = self.side_configs[side]
+        if not self.ready(i, ('atr', 'squeeze', 'squeeze_bars', 'range_upper', 'range_lower'), side):
             return None
-        if self.value('squeeze', i) or self.value('squeeze_bars', i - 1) < self.cfg.squeeze_min_bars:
+        value = lambda key, bar: self.value(key, bar, side)
+        if value('squeeze', i) or value('squeeze_bars', i - 1) < cfg.squeeze_min_bars:
             return None
-        volume = self.value('volume_ratio', i)
-        if self.cfg.min_volume_ratio and (not math.isfinite(volume) or volume < self.cfg.min_volume_ratio):
+        volume = value('volume_ratio', i)
+        if cfg.min_volume_ratio and (not math.isfinite(volume) or volume < cfg.min_volume_ratio):
             return None
-        close, buffer = self.market['close_prices'][i], self.cfg.breakout_buffer_atr * self.value('atr', i)
-        long = close > self.value('range_upper', i) + buffer
-        short = close < self.value('range_lower', i) - buffer
-        if long or short:
-            return ('long' if long else 'short', 'squeeze_release', dict(squeeze_released=True,
-                prior_squeeze_bars=self.value('squeeze_bars', i - 1), prior_range_broken=True,
-                breakout_buffer_atr=self.cfg.breakout_buffer_atr, volume_ratio=volume,
-                min_volume_ratio=self.cfg.min_volume_ratio))
+        close, buffer = self.market['close_prices'][i], cfg.breakout_buffer_atr * value('atr', i)
+        confirmed = (close > value('range_upper', i) + buffer if side == 'long'
+                     else close < value('range_lower', i) - buffer)
+        if confirmed:
+            return (side, 'squeeze_release', dict(squeeze_released=True,
+                prior_squeeze_bars=value('squeeze_bars', i - 1), prior_range_broken=True,
+                breakout_buffer_atr=cfg.breakout_buffer_atr, volume_ratio=volume,
+                min_volume_ratio=cfg.min_volume_ratio))
 
 
 create_strategy = SqueezeBreakoutStrategy

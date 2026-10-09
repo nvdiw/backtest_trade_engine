@@ -9,11 +9,14 @@ from market_data import MarketDataSource
 from runtime_settings import market_selection
 from strategy_workspace import claim_output
 from strategies._shared.features import prepare_features
+from strategies._shared.directional import directional_config, SIDES
 
 
 def indicator_warmup(config):
-    periods = [getattr(config, name) for name in config.__dataclass_fields__ if name.endswith('_period')]
-    return 5 * max(periods + [getattr(config, 'breakout_lookback', 0)]) + 1
+    effective = [directional_config(config, side) for side in SIDES]
+    periods = [getattr(cfg, name) for cfg in effective for name in cfg.__dataclass_fields__
+               if name.endswith('_period')]
+    return 5 * max(periods + [getattr(cfg, 'breakout_lookback', 0) for cfg in effective]) + 1
 
 
 def prepare_research_backtest(module_name, cfg, start=0, end='latest', *, data_file=None,
@@ -73,7 +76,7 @@ def prepare_research_backtest(module_name, cfg, start=0, end='latest', *, data_f
             from chart_renderer import render_chart
             from strategies._shared.presentation import research_chart_spec
             overlays = {key: values for key, values in indicators.items()
-                        if key in ('fast_ema', 'slow_ema', 'bb_middle', 'bb_upper', 'bb_lower',
+                        if key.removeprefix('long_').removeprefix('short_') in ('fast_ema', 'slow_ema', 'bb_middle', 'bb_upper', 'bb_lower',
                                    'kc', 'kc_upper', 'kc_lower', 'range_upper', 'range_lower')}
             overlays.update(active_stop=runner.strategy.stop_line, profit_target=runner.strategy.target_line)
             path = Path(chart_file) if chart_file else output_dir / 'chart.png'
