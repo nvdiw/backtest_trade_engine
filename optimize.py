@@ -556,21 +556,12 @@ def _date_bound(value):
 
 
 def _apply_strategy_date_defaults(args, module, arguments):
-    """Strategy defaults never override explicit CLI choices or fixed dates."""
-    if args.date_policy != 'auto':
-        return
-    for name, value in getattr(module, 'AUTO_DATE_DEFAULTS', {}).items():
-        flag = '--' + name.replace('_', '-')
-        if not any(a == flag or a.startswith(flag + '=') for a in arguments):
-            setattr(args, name, value)
+    """Compatibility hook: date defaults are shared by all strategies now."""
+    return
 
 
 def _rolling_date_protocol(args, coverage=None):
-    """Anchor optimization to a recent window ending at the latest candle.
-
-    Only Stress uses the short immediately preceding historical slice. It is
-    excluded from Final so older regimes cannot dominate parameter selection.
-    """
+    """Keep long historical stages and independently anchor folds to latest data."""
     coverage = coverage or _market_data_coverage()
     data_start = datetime.fromisoformat(coverage["first_candle"])
     data_end = datetime.fromisoformat(coverage["end_exclusive"])
@@ -588,9 +579,9 @@ def _rolling_date_protocol(args, coverage=None):
             'dataset is too short for the requested development window plus Stress; '
             'reduce --rolling-development-months or supply more history'
         )
-    discovery_start = development_start
-    validation_start = _shift_calendar_months(
-        development_end, -int(args.rolling_validation_months)
+    validation_start = development_start
+    discovery_start = _shift_calendar_months(
+        development_start, int(args.rolling_validation_months)
     )
     walk_months = int(args.rolling_walk_forward_months)
     if walk_months <= 0:
@@ -606,14 +597,14 @@ def _rolling_date_protocol(args, coverage=None):
     research_end = _shift_calendar_months(
         holdout_start, -int(args.rolling_embargo_months)
     )
-    if not stability_start < discovery_start < validation_start < development_end:
+    if not stability_start < validation_start < discovery_start < development_end:
         raise ValueError(
             "rolling date policy leaves no recent Discovery range; reduce validation "
             "months or increase development months"
         )
     return {
         "policy": "auto",
-        "selection_scope": "recent_chronological",
+        "selection_scope": "long_history_recent_folds",
         "dataset_first_candle": coverage["first_candle"],
         "stress_clipped_to_data": stability_start != requested_stability_start,
         "dataset_last_candle": coverage["last_candle"],
@@ -623,8 +614,8 @@ def _rolling_date_protocol(args, coverage=None):
         "stability_end": _date_bound(development_start),
         "validation_start": _date_bound(validation_start),
         "discovery_start": _date_bound(discovery_start),
-        "discovery_end": _date_bound(validation_start),
-        "validation_end": _date_bound(development_end),
+        "discovery_end": _date_bound(development_end),
+        "validation_end": _date_bound(discovery_start),
         "walk_forward_start": _date_bound(walk_start),
         "walk_forward_end": _date_bound(data_end),
         "walk_forward_clipped_to_data": walk_start != requested_walk_start,
@@ -1528,12 +1519,12 @@ def _validate_top_candidates(records, args, workers, chunksize):
 def _auto_ranges(args, resolved_end):
     stress_end = getattr(args, "auto_stress_end", None) or args.auto_validation_start
     protocol = getattr(args, '_date_protocol', {}) or {}
-    if protocol.get('selection_scope') == 'recent_chronological':
+    if protocol.get('selection_scope') in ('recent_chronological', 'long_history_recent_folds'):
         return {
             **({'walk_forward': [protocol['walk_forward_start'], protocol['walk_forward_end']]}
                if protocol.get('walk_forward_start') and protocol.get('walk_forward_end') else {}),
             'discovery': [protocol['discovery_start'], protocol['discovery_end']],
-            'validation': [protocol['validation_start'], resolved_end],
+            'validation': [protocol['validation_start'], protocol.get('validation_end', resolved_end)],
             'stress': [args.auto_stress_start, stress_end],
             'final': [protocol['development_start'], resolved_end],
         }

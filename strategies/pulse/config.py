@@ -6,11 +6,7 @@ from pathlib import Path
 from strategy_workspace import assert_strategy_path
 
 IDENTIFIER = 'pulse_strategy:pulse_strategy'
-AUTO_DATE_DEFAULTS = {
-    'rolling_development_months': 4,
-    'rolling_stress_months': 6,
-    'rolling_validation_months': 1,
-}
+AUTO_DATE_DEFAULTS = {}  # Optimizer dates use shared defaults for every strategy.
 
 @dataclass(frozen=True)
 class PulseConfig:

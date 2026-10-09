@@ -19,9 +19,9 @@ class RecentSelectionTests(unittest.TestCase):
     def test_recent_chronological_ranges_and_new_data(self):
         args, _ = self.args()
         ranges = optimize._auto_ranges(args, args.auto_end)
-        self.assertEqual(ranges['discovery'], ['2026-04-01', '2026-07-01'])
-        self.assertEqual(ranges['validation'], ['2026-07-01', '2026-08-01'])
-        self.assertEqual(ranges['final'], ['2026-04-01', '2026-08-01'])
+        self.assertEqual(ranges['discovery'], ['2024-02-01', '2026-08-01'])
+        self.assertEqual(ranges['validation'], ['2023-08-01', '2024-02-01'])
+        self.assertEqual(ranges['final'], ['2023-08-01', '2026-08-01'])
         with patch('optimize._bound_index', side_effect=lambda x: int(x.replace('-', ''))):
             optimize._validate_auto_ranges(ranges)
             folds = optimize._walk_forward_ranges(ranges, 3)
@@ -30,15 +30,16 @@ class RecentSelectionTests(unittest.TestCase):
         frozen = dict(args._date_protocol)
         newer, _ = self.args(end='2026-09-01')
         self.assertEqual(optimize._auto_ranges(newer, newer.auto_end)['validation'],
-                         ['2026-08-01', '2026-09-01'])
+                         ['2023-09-01', '2024-03-01'])
         optimize._restore_frozen_date_protocol(newer, frozen)
         self.assertEqual(optimize._auto_ranges(newer, newer.auto_end), ranges)
 
     def test_shorter_window_and_temporal_pool(self):
-        args, coverage = self.args(extra=['--rolling-development-months', '3'])
-        self.assertEqual(args.temporal_audit_recent_months, 3)
+        args, coverage = self.args(extra=['--rolling-development-months', '3',
+                                         '--rolling-validation-months', '1'])
+        self.assertEqual(args.temporal_audit_recent_months, 6)
         self.assertEqual(optimize._auto_ranges(args, args.auto_end)['discovery'],
-                         ['2026-05-01', '2026-07-01'])
+                         ['2026-06-01', '2026-08-01'])
         policy = TemporalPolicy(recent_months=3, min_months=1, max_months=3)
         pool = eligible_pool({'date_protocol': args._date_protocol}, coverage, policy)
         self.assertEqual(pool['end'], '2026-08-01 00:00:00')

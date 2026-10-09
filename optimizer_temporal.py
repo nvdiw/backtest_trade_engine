@@ -139,7 +139,7 @@ def eligible_pool(state, coverage, policy):
     protocol = state.get('date_protocol') or {}
     def date(value):
         return datetime.fromisoformat(_format_range_bound(value))
-    if protocol.get('selection_scope') == 'recent_chronological':
+    if protocol.get('selection_scope') in ('recent_chronological', 'long_history_recent_folds'):
         # Auto already uses the latest candles for selection. Its periodic
         # audit is also selection evidence, not the separate sealed holdout.
         end = min(date(coverage['end_exclusive']), date(protocol['development_end']))

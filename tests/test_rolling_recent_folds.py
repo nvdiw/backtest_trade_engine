@@ -4,6 +4,8 @@ import unittest
 from unittest.mock import patch
 
 import optimize
+from optimization_dates import apply_timeframe_defaults
+from strategy_adapter import resolve_strategy
 
 
 class RollingRecentFoldTests(unittest.TestCase):
@@ -49,6 +51,36 @@ class RollingRecentFoldTests(unittest.TestCase):
         optimize._restore_frozen_date_protocol(newer, old._date_protocol)
         self.assertEqual(self.folds(old), self.folds(newer))
 
+    def test_shared_long_history_schedule_for_all_strategies_and_timeframes(self):
+        expected = dict(discovery=['2024-03-01', '2026-09-01'],
+                        validation=['2023-09-01', '2024-03-01'],
+                        stress=['2023-06-01', '2023-09-01'],
+                        final=['2023-09-01', '2026-09-01'],
+                        walk_forward=['2026-03-01', '2026-09-01'])
+        for strategy in ('trend_pullback', 'pulse', 'ma', 'bb_reversion', 'squeeze_breakout'):
+            for timeframe in ('1m', '15m', '1h'):
+                with self.subTest(strategy=strategy, timeframe=timeframe):
+                    argv = ['--strategy', strategy, '--auto']
+                    args = optimize.build_parser().parse_args(argv)
+                    optimize._apply_strategy_date_defaults(args, resolve_strategy(strategy).module, argv)
+                    args._detected_timeframe = timeframe
+                    apply_timeframe_defaults(args, argv)
+                    optimize._apply_date_policy(args, dict(first_candle='2020-01-01',
+                        last_candle='2026-08-31 23:45:00', end_exclusive='2026-09-01'))
+                    self.assertEqual(optimize._auto_ranges(args, args.auto_end), expected)
+
+    def test_short_recent_campaign_resume_retains_its_saved_dates(self):
+        args = self.args('2026-11-01')
+        saved = dict(selection_scope='recent_chronological', development_start='2026-05-01',
+            development_end='2026-09-01', discovery_start='2026-05-01',
+            discovery_end='2026-08-01', validation_start='2026-08-01',
+            validation_end='2026-09-01', stability_start='2025-11-01', stability_end='2026-05-01',
+            walk_forward_start='2026-03-01', walk_forward_end='2026-09-01')
+        optimize._restore_frozen_date_protocol(args, saved)
+        ranges = optimize._auto_ranges(args, args.auto_end)
+        self.assertEqual(ranges['final'], ['2026-05-01', '2026-09-01'])
+        self.assertEqual(ranges['validation'], ['2026-08-01', '2026-09-01'])
+
     def test_legacy_resume_keeps_original_validation_folds(self):
         old = self.args('2026-09-01')
         protocol = dict(old._date_protocol)
@@ -57,11 +89,12 @@ class RollingRecentFoldTests(unittest.TestCase):
         newer = self.args('2026-11-01')
         optimize._restore_frozen_date_protocol(newer, protocol)
         folds = self.folds(newer)
-        self.assertEqual(folds[0][0], self.index('2026-08-01'))
-        self.assertEqual(folds[-1][1], self.index('2026-09-01'))
+        self.assertEqual(folds[0][0], self.index('2023-09-01'))
+        self.assertEqual(folds[-1][1], self.index('2024-03-01'))
 
     def test_short_history_clips_pool_and_folds_cover_it_without_gaps(self):
-        args = self.args('2026-09-01', first='2026-04-15')
+        args = self.args('2026-09-01', first='2026-04-15',
+                         extra=['--rolling-development-months', '4', '--rolling-validation-months', '1'])
         self.assertTrue(args._date_protocol['walk_forward_clipped_to_data'])
         folds = self.folds(args)
         self.assertEqual(folds[0][0], self.index('2026-04-15'))

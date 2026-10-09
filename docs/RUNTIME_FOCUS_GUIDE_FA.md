@@ -48,4 +48,4 @@
 python optimize.py --auto --profile focused --base-source file --base-params "outputs/optimize/focused_recent_2y_50cycles/snapshots/cycles_000300/best_params.json" --data-file "data_candle/btc_15m_data_2018_to_2026.csv" --timeframe auto --performance normal --auto-cycles 100 --output-dir "outputs/optimize/focused_long_short_from300_100cycles"
 ```
 
-پوشه جدید سیکل‌های ۱ تا ۱۰۰ خودش را دارد. checkpoint کمپین قبلی تغییر نمی‌کند. گزارش‌ها و snapshotهای خودکار در پوشه جدید ذخیره می‌شوند. Auto در اجرای دوباره همان پوشه را ادامه می‌دهد؛ grid ذخیره‌شده در checkpoint حفظ می‌شود، پس برای فوکوس یا فایل داده جدید پوشه کمپین جدید انتخاب کنید. این فرمان از سیاست پیش‌فرض ۲۴ ماه اخیر برای توسعه استفاده می‌کند؛ نتیجه آن آزمون مستقل خارج از نمونه نیست.
+پوشه جدید سیکل‌های ۱ تا ۱۰۰ خودش را دارد. checkpoint کمپین قبلی تغییر نمی‌کند. گزارش‌ها و snapshotهای خودکار در پوشه جدید ذخیره می‌شوند. Auto در اجرای دوباره همان پوشه را ادامه می‌دهد؛ grid ذخیره‌شده در checkpoint حفظ می‌شود، پس برای فوکوس یا فایل داده جدید پوشه کمپین جدید انتخاب کنید. این فرمان از سیاست پیش‌فرض ۳۶ ماه اخیر برای Final و شش ماه اخیر برای Foldها استفاده می‌کند؛ نتیجه آن آزمون مستقل خارج از نمونه نیست.

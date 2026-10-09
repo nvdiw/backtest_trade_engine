@@ -139,7 +139,7 @@ def build_parser():
     ranges.add_argument(
         "--rolling-development-months", type=int,
         default=DEFAULT_ROLLING_DEVELOPMENT_MONTHS, metavar="N",
-        help="recent selection history ending at latest candle (default: 4 calendar months)",
+        help="Final history ending at latest candle, shared by all strategies (default: 36 calendar months)",
     )
     ranges.add_argument(
         "--rolling-oos-months", type=int, default=DEFAULT_ROLLING_OOS_MONTHS,
@@ -163,7 +163,7 @@ def build_parser():
     ranges.add_argument(
         "--rolling-validation-months", type=int,
         default=DEFAULT_ROLLING_VALIDATION_MONTHS, metavar="N",
-        help="latest months for validation after Discovery (default: 1)",
+        help="Validation months at the start of Final history, before Discovery (default: 6)",
     )
     ranges.add_argument(
         "--rolling-walk-forward-months", type=int, default=6, metavar="N",

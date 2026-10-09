@@ -62,25 +62,25 @@ class OptimizerSearchTests(unittest.TestCase):
             "interval_seconds": 900.0,
         })
 
-        self.assertEqual(protocol["development_start"], "2026-04-01")
-        self.assertEqual(protocol["stability_start"], "2026-01-01")
-        self.assertEqual(protocol["stability_end"], "2026-04-01")
-        self.assertEqual(protocol["validation_start"], "2026-07-01")
-        self.assertEqual(protocol["discovery_start"], "2026-04-01")
+        self.assertEqual(protocol["development_start"], "2023-08-01")
+        self.assertEqual(protocol["stability_start"], "2023-05-01")
+        self.assertEqual(protocol["stability_end"], "2023-08-01")
+        self.assertEqual(protocol["validation_start"], "2023-08-01")
+        self.assertEqual(protocol["discovery_start"], "2024-02-01")
         self.assertEqual(protocol["development_end"], "2026-08-01")
         self.assertEqual(protocol["research_end"], "2026-02-01")
         self.assertEqual(protocol["holdout_start"], "2026-03-01")
         self.assertEqual(protocol["holdout_end"], "2026-08-01")
-        self.assertEqual(args.auto_stress_end, "2026-04-01")
+        self.assertEqual(args.auto_stress_end, "2023-08-01")
         self.assertEqual(args.auto_end, "2026-08-01")
         self.assertEqual(args.wf_end, "2026-02-01")
         self.assertEqual(args.holdout_start, "2026-03-01")
 
         ranges = _auto_ranges(args, args.auto_end)
-        self.assertEqual(ranges["stress"], ["2026-01-01", "2026-04-01"])
-        self.assertEqual(ranges["validation"], ["2026-07-01", "2026-08-01"])
-        self.assertEqual(ranges["discovery"], ["2026-04-01", "2026-07-01"])
-        self.assertEqual(ranges["final"], ["2026-04-01", "2026-08-01"])
+        self.assertEqual(ranges["stress"], ["2023-05-01", "2023-08-01"])
+        self.assertEqual(ranges["validation"], ["2023-08-01", "2024-02-01"])
+        self.assertEqual(ranges["discovery"], ["2024-02-01", "2026-08-01"])
+        self.assertEqual(ranges["final"], ["2023-08-01", "2026-08-01"])
 
     def test_fixed_date_policy_preserves_manual_boundaries(self):
         args = build_parser().parse_args([
