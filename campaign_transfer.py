@@ -18,9 +18,52 @@ def read_json(path, default=None):
         return json.load(handle)
 
 
+def standard_search_source(source):
+    """Require a saved standalone search and its exported winner."""
+    source = Path(source)
+    config = read_json(source / 'campaign_config.json', {})
+    if (config.get('mode') not in ('smart', 'grid') or
+            any(config.get(key) for key in ('auto', 'research', 'sealed_holdout', 'staged'))):
+        raise ValueError('Source needs auto_state.json or a standalone smart/grid campaign_config.json')
+    winner = source / 'best_params.json'
+    if not winner.is_file():
+        raise ValueError('Smart/grid source has no best_params.json; finish a search with a valid winner first')
+    return config, winner
+
+
+def _standard_transfer(source, config, grid, adapter):
+    previous, winner = standard_search_source(source)
+    from strategy_adapter import resolve_strategy
+    if resolve_strategy(previous.get('resolved_strategy') or previous['strategy']).identifier != adapter.identifier:
+        raise ValueError('Seed campaign belongs to another strategy')
+    # Evolution freezes the winner (including deliberate direction overrides)
+    # into base_tune. No old objective scores become training or funnel evidence.
+    original = {**previous.get('frozen_base_tune', {}), **adapter.load_tune(winner),
+                **config.get('base_tune', {})}
+    known = adapter.default_values()
+    if known:
+        original = {key: value for key, value in original.items() if key in known}
+    defaults = adapter.candidate_defaults(grid, original)
+    params = {key: defaults[key] for key in grid}
+    fixed = adapter.default_values(config.get('base_tune', {}))
+    effective = {**adapter.default_values(original), **params}
+    if not representable(effective, grid, fixed) or not adapter.validate_candidate(effective):
+        raise ValueError('Smart/grid winner differs from the new grid or fixed baseline; use evolve to preserve its exact values')
+    summary = dict(source=str(source), source_kind=previous['mode'], source_cycles=0,
+                   source_start=previous.get('start'), source_end=previous.get('end'),
+                   source_parameter_file=str(winner), source_hall_candidates=0,
+                   source_history_samples=0, proposal_count=1, training_samples=0,
+                   mode='retest_proposals', exact_seed=True,
+                   explanation='Retest the saved smart/grid winner in Auto; source scores are not Auto evidence.')
+    return dict(summary=summary, proposals=[params], history=[],
+                source_importance={}, source_mutation_guidance={})
+
+
 def prepare_transfer(source, config, features, grid, adapter, fingerprints, limit=256):
     source = Path(source).resolve()
     state = read_json(source / 'auto_state.json', {})
+    if not state:
+        return _standard_transfer(source, config, grid, adapter)
     previous = state.get('config', {})
     if previous.get('strategy') != adapter.identifier:
         raise ValueError('Seed campaign belongs to another strategy')

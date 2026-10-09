@@ -68,6 +68,16 @@ python optimize.py evolve outputs/pulse/run1 --output-dir outputs/pulse/full_v2 
 جست‌وجوی گروهی در آن فعال است. `resume` فضای همان آزمایش ذخیره‌شده را نگه می‌دارد.
 راهنمای اختصاصی: `python optimize.py evolve --help`.
 
+خروجی مستقل Smart یا Grid هم می‌تواند مبدأ `evolve` باشد:
+
+```powershell
+python optimize.py evolve outputs/trend_pullback/smart_2026 --strategy trend_pullback --auto --output-dir outputs/trend_pullback/auto_2026 --cycles 12
+```
+
+در این حالت `best_params.json` مبنای Auto می‌شود و همان برنده دوباره تست می‌شود.
+پارامترهای لانگ و شورت حفظ می‌شوند؛ Auto جدید پنجره‌های زمانی خودش را تا آخرین داده محاسبه می‌کند.
+راهنمای کامل: [انتقال Smart/Grid به Auto](SMART_GRID_EVOLVE_FA.md).
+
 ## دو معنی متفاوت «فقط short»
 
 فقط معامله short باز شود:

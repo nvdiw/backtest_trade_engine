@@ -11,7 +11,7 @@ START HERE (replace OLD_FOLDER / NEW_FOLDER with your campaign paths):
 COMMANDS:
   ma | pulse | module:function   Start Auto for that strategy.
   resume FOLDER                 Continue the saved experiment and parameter space.
-  evolve FOLDER                 Reuse past proposals with current code/full space in a NEW folder.
+  evolve FOLDER                 Start new Auto from Smart/Grid's best_params.json or prior Auto proposals.
   audit FOLDER|PARAMS.json       Test ONE fixed configuration on random time windows; separate reports.
   backtest FOLDER|PARAMS.json    Replay fixed parameters and save trade/Excel/monthly reports.
   status FOLDER | report FOLDER Inspect progress or rebuild reports without new backtests.
@@ -40,6 +40,9 @@ EXAMPLES = """EVERYDAY RECIPES (each command is one line):
   Fixed-budget smart search (not Auto):
     python optimize.py --strategy ma --mode smart --profile focused --tests 500 --output-dir outputs/ma/smart_run
 
+  Continue a Smart/Grid winner in a new Auto campaign:
+    python optimize.py evolve outputs/trend_pullback/smart_2026 --strategy trend_pullback --auto --cycles 12 --output-dir outputs/trend_pullback/auto_2026
+
   Evaluate a winner across time, without training or replacing it:
     python optimize.py audit outputs/pulse/run1 --tests 100 --min-months 1 --max-months 3 --output-dir outputs/pulse/run1_audit
 
@@ -51,6 +54,7 @@ IMPORTANT DISTINCTIONS:
   --trade-side short disables LONG trades. --optimize-side short freezes non-SHORT parameters.
   --auto-block-search rotates groups while retaining global exploration; it is enabled by evolve.
   resume preserves the saved space. Use evolve for focused -> full or changed strategy code.
+  Smart/Grid -> evolve preserves the winner and retests it; Auto uses its own dates through latest data.
   Auto's internal walk-forward and audit windows are development evidence, not sealed Holdout.
   Auto defaults search through the latest data; reserve unseen dates explicitly before research.
   For explicit search dates, use --date-policy fixed. For independent validation: --research,
