@@ -444,6 +444,10 @@ def build_parser():
         help="cheap expanding Discovery rungs before full Discovery (0 disables)",
     )
     auto.add_argument(
+        "--auto-discovery-first-months", type=int, default=12, metavar="N",
+        help="first Auto date-policy rung uses the latest N calendar months (0 restores fractional rungs)",
+    )
+    auto.add_argument(
         "--auto-halving-keep", type=float, default=0.25, metavar="RATIO",
         help="fraction promoted after each cheap Discovery rung",
     )

@@ -1656,6 +1656,8 @@ def _auto_feature_configuration(args):
         "minimum_trades_policy": getattr(args, 'auto_trade_count_policy', 'fixed'),
         "advanced_min_candidates": int(args.auto_advanced_min_candidates),
         "halving_rungs": int(args.auto_halving_rungs),
+        "discovery_first_months": (int(args.auto_discovery_first_months)
+            if (getattr(args, '_date_protocol', {}) or {}).get('policy') == 'auto' else 0),
         "halving_keep": float(args.auto_halving_keep),
         "surrogate_min_samples": int(args.auto_surrogate_min_samples),
         "surrogate_pool_multiplier": int(args.auto_surrogate_pool),
@@ -1755,6 +1757,7 @@ def _restore_auto_resume_args(args, state):
     args.auto_learning_target = features.get('learning_target', 'rank')
     args.auto_min_trades_per_day = features.get('minimum_trades_per_day', 0.0)
     args.auto_trade_count_policy = features.get('minimum_trades_policy', 'fixed')
+    args.auto_discovery_first_months = features.get('discovery_first_months', 0)
     # Version-2 checkpoints predate the configurable history cap. Preserve the
     # exact 1,024-sample behavior they were trained with instead of silently
     # changing their tree model during resume.
@@ -2331,12 +2334,22 @@ def _promote_candidates(records, keep_count):
     ]
 
 
-def _expanding_discovery_ranges(range_start, range_end, rung_count):
+def _expanding_discovery_ranges(range_start, range_end, rung_count, first_months=0):
     start_index = _bound_index(range_start)
     end_index = _bound_index(range_end)
     width = end_index - start_index
-    if width <= rung_count + 1:
+    if rung_count <= 0 or width <= rung_count + 1:
         return []
+    if first_months:
+        end_date = datetime.fromisoformat(_format_range_bound(range_end))
+        first_start = max(start_index, _bound_index(
+            _date_bound(_shift_calendar_months(end_date, -first_months))))
+        if first_start <= start_index:
+            # A Discovery shorter than one screening window is evaluated whole.
+            return []
+        starts = [first_start - round((first_start - start_index) * i / rung_count)
+                  for i in range(rung_count)]
+        return list(dict.fromkeys((start, end_index) for start in starts))
     ranges = []
     for rung in range(1, rung_count + 1):
         fraction = rung / (rung_count + 1)
@@ -4458,6 +4471,7 @@ def run_auto_optimization(args, grid=None):
             )
         saved_features = state.get("optimizer_features")
         if saved_features is not None:
+            saved_features.setdefault('discovery_first_months', 0)
             saved_features.setdefault('exploration_floor', False)
             saved_features.setdefault('block_search', False)
             saved_features.setdefault('direction_focus', False)
@@ -4944,7 +4958,8 @@ def run_auto_optimization(args, grid=None):
             discovery_candidates = discovery_pool
             if advanced and optimizer_features["halving_rungs"]:
                 rung_ranges = _expanding_discovery_ranges(
-                    *ranges["discovery"], optimizer_features["halving_rungs"]
+                    *ranges["discovery"], optimizer_features["halving_rungs"],
+                    optimizer_features.get('discovery_first_months', 0),
                 )
                 previous_records = None
                 for rung_index, rung_range in enumerate(rung_ranges, start=1):
@@ -4969,6 +4984,8 @@ def run_auto_optimization(args, grid=None):
                         rung_candidates = _promote_candidates(
                             previous_records, keep_count
                         )
+                        print(f"Promotion: {len(rung_candidates):,}/{len(previous_records):,} candidates "
+                              f"retained from DISCOVERY_RUNG_{rung_index-1:02d}; parameter values unchanged.")
                         rung_candidates = retain_reference(rung_candidates, focus_reference)
                         _write_candidate_plan(
                             rung_plan_path, cycle, rung_stage, rung_candidates
@@ -5016,7 +5033,7 @@ def run_auto_optimization(args, grid=None):
                     )
                     discovery_candidates = _promote_candidates(
                         previous_records, keep_count
-                    )
+                    ) if previous_records is not None else discovery_pool
                     discovery_candidates = retain_reference(discovery_candidates, focus_reference)
                     _write_candidate_plan(
                         discovery_plan_path, cycle, "discovery", discovery_candidates
@@ -8264,6 +8281,8 @@ def _main(argv=None):
         raise SystemExit("--auto-advanced-min-candidates must be greater than zero")
     if not 0 <= args.auto_halving_rungs <= 4:
         raise SystemExit("--auto-halving-rungs must be between 0 and 4")
+    if args.auto_discovery_first_months < 0:
+        raise SystemExit('--auto-discovery-first-months must be zero or greater')
     if not 0 < args.auto_halving_keep <= 1:
         raise SystemExit("--auto-halving-keep must be greater than 0 and at most 1")
     if args.auto_surrogate_min_samples < 4:
@@ -8507,6 +8526,13 @@ def _main(argv=None):
                 f"Discovery halving: {args.auto_halving_rungs} rung(s), "
                 f"keep {args.auto_halving_keep:.0%} per rung"
             )
+            preview_features = _auto_feature_configuration(args)
+            if args.auto_tests >= preview_features['advanced_min_candidates']:
+                for index, (start, end) in enumerate(_expanding_discovery_ranges(
+                        *ranges['discovery'], args.auto_halving_rungs,
+                        preview_features['discovery_first_months']), start=1):
+                    print(f"Discovery rung {index}: {_format_range_bound(start)} -> "
+                          f"{_format_range_bound(end)} (exclusive)")
             print(
                 f"Surrogate: {args.auto_surrogate_trees} Extra Trees after "
                 f"{args.auto_surrogate_min_samples} historical samples"

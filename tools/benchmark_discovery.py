@@ -273,8 +273,8 @@ class FullPathExperiment:
         write_report(self.campaign/'benchmark_selections.json',self.selections)
         return rows,interrupted
 
-    def _ranges(self,start,end,count):
-        ranges=self.native_ranges(start,end,count)
+    def _ranges(self,start,end,count,first_months=0):
+        ranges=self.native_ranges(start,end,count,first_months)
         if self.policy=='omit_rung2':
             return ranges[:1]  # Preserve the original rung-one boundary.
         if self.policy=='replace_rung2' and len(ranges)>1:

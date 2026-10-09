@@ -164,6 +164,7 @@ class OptimizerSearchTests(unittest.TestCase):
         self.assertEqual(args.auto_hall_size, 20)
         self.assertEqual(args.auto_surrogate_trees, 32)
         self.assertEqual(args.auto_surrogate_max_samples, 1024)
+        self.assertEqual(args.auto_discovery_first_months, 0)
         self.assertEqual(args.auto_end, "2026-06-01")
         self.assertFalse(args._indicator_warmup_enabled)
         self.assertFalse(state["config"]["indicator_warmup"])
@@ -799,6 +800,18 @@ class OptimizerSearchTests(unittest.TestCase):
             self.assertGreaterEqual(second_surrogate["history_samples"], 8)
             self.assertEqual(state["version"], 2)
             self.assertEqual(state["cycles_completed"], 2)
+            cycle_dir = output / 'cycles' / 'cycle_000001'
+            original = {row['candidate_id']: row['params'] for row in _read_candidate_plan(
+                cycle_dir / 'discovery_pool_candidates.json')}
+            for stage in ('discovery_rung_01', 'discovery_rung_02', 'discovery',
+                          'validation', 'stress', 'walk_forward_fold_01',
+                          'walk_forward_fold_02', 'walk_forward_fold_03', 'final'):
+                with _open_csv_text(_resolve_csv_path(cycle_dir / f'{stage}_results.csv')) as journal:
+                    rows = list(csv.DictReader(journal))
+                self.assertTrue(rows, stage)
+                for row in rows:
+                    params = {key: json.loads(row[key]) for key in ('x', 'y')}
+                    self.assertEqual(params, original[row['candidate_id']], stage)
 
     @patch("ma_strategy.validate_parameter_grid", lambda grid: None)  # Synthetic x strategy
     def test_auto_mode_runs_full_funnel_and_writes_resumable_state(self):
