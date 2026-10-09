@@ -743,6 +743,7 @@ def _activate_strategy_market_data(args, adapter=None):
     _ACTIVE_MARKET_DATA_SOURCE = source
     _ACTIVE_CANDLES_PER_YEAR = 365.25 * 24 * 60 * 60 / interval_seconds
     args._market_data_source = source
+    source.report_data_notices()
     return source
 
 

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
-import warnings
+import multiprocessing
 
 import numpy as np
 import pandas as pd
@@ -26,6 +26,33 @@ MARKET_COLUMNS = (
     "Close",
     "Volume",
 )
+
+_REPORTED_CLOSE_TIME_NOTICES = set()
+
+
+def _report_close_time_notice(path_key, timeframe, count):
+    """One short parent-process notice; worker output must not flood progress."""
+    if not count or multiprocessing.current_process().name != 'MainProcess':
+        return
+    key = (path_key, timeframe)
+    if key in _REPORTED_CLOSE_TIME_NOTICES:
+        return
+    _REPORTED_CLOSE_TIME_NOTICES.add(key)
+    print(f'Market data: {count} nonstandard candle close timestamps in {Path(path_key).name}. '
+          f'Test timing uses full {timeframe} candles; prices and volumes are unchanged.', flush=True)
+
+
+@lru_cache(maxsize=16)
+def _close_time_notice_count(path_key, timeframe):
+    """Inspect timestamp columns once, without loading OHLCV or changing the CSV."""
+    frame = pd.read_csv(path_key, usecols=['Open time', 'Close time'])
+    opened = pd.to_datetime(frame['Open time'], utc=True, format='mixed', errors='coerce')
+    closed = pd.to_datetime(frame['Close time'], utc=True, format='mixed', errors='coerce')
+    expected = opened + _timeframe_delta(timeframe)
+    # Invalid timestamps remain errors in the selected backtest window. This
+    # notice concerns only valid early closes which execution already normalizes.
+    early = (closed > opened) & (closed < expected) & (closed != expected - pd.Timedelta(milliseconds=1))
+    return int(early.sum())
 
 
 def _path_key(path: str | Path) -> str:
@@ -67,6 +94,8 @@ def clear_market_data_cache() -> None:
     _open_times.cache_clear()
     _inferred_interval.cache_clear()
     _load_market_window.cache_clear()
+    _close_time_notice_count.cache_clear()
+    _REPORTED_CLOSE_TIME_NOTICES.clear()
 
 
 @lru_cache(maxsize=16)
@@ -144,6 +173,13 @@ class MarketDataSource:
             ),
             "interval_seconds": float(interval.total_seconds()),
         }
+
+    def report_data_notices(self) -> None:
+        """Report source timing quirks once before optimizer workers start."""
+        if multiprocessing.current_process().name == 'MainProcess':
+            timeframe = timeframe_label(self.interval())
+            _report_close_time_notice(self.path_key, timeframe,
+                                      _close_time_notice_count(self.path_key, timeframe))
 
     def resolve_index(self, value: Any) -> int:
         if isinstance(value, (int, np.integer)):
@@ -226,14 +262,7 @@ def _load_market_window(
             f'{frame["Open time"].iloc[row]!r} -> {frame["Close time"].iloc[row]!r}')
     early = close_ns != expected_close - 1_000_000
     if early.any():
-        row = int(np.flatnonzero(early)[0])
-        warnings.warn(
-            f'{int(early.sum())} nonstandard Close time value(s) in {path_key}; '
-            f'first at CSV row {data_start + row + 2} '
-            f'({frame["Open time"].iloc[row]} -> {frame["Close time"].iloc[row]}). '
-            f'Using Open time + {timeframe} as the completed-candle boundary. '
-            'OHLCV and data gaps are unchanged; review the source data.',
-            UserWarning, stacklevel=2)
+        _report_close_time_notice(path_key, timeframe, int(early.sum()))
     # Interrupted historical candles can close early. Never make their OHLC
     # available before the nominal boundary or extend a candle across a gap.
     # NumPy bulk formatting avoids Python strftime per candle.

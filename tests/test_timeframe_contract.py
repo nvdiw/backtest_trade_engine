@@ -90,8 +90,10 @@ class TimeframeContractTests(unittest.TestCase):
                     frame.loc[350, 'Close time'] = frame.loc[350, 'Open time'] + pd.Timedelta(seconds=1.646)
                     frame.to_csv(path, index=False)
                     clear_market_data_cache(); TradeEngine.load_market_data.cache_clear()
-                    with self.assertWarnsRegex(UserWarning, 'nonstandard Close time'):
+                    notice = io.StringIO()
+                    with contextlib.redirect_stdout(notice):
                         actual = MarketDataSource(path, 'auto').load(300, 600)
+                    self.assertIn('1 nonstandard candle close timestamps', notice.getvalue())
                     self.assertEqual(actual['close_times'], expected['close_times'])
                     for key in ('open_time_ns', 'open_prices', 'high_prices', 'low_prices', 'close_prices', 'volume_prices'):
                         np.testing.assert_array_equal(actual[key], expected[key])
