@@ -24,6 +24,9 @@ def restore_campaign(parser, args, arguments):
         return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
     saved = read('campaign_config.json') or read('research_manifest.json').get('resolved_config', {})
     state = read('auto_state.json')
+    if state and not args.resume and not args.auto:
+        raise ValueError('This folder contains an Auto campaign. For smart/grid, choose a new --output-dir; '
+                         'use --auto or resume only when continuing that campaign.')
     if saved.get('frozen_base_tune') is not None:
         args._resume_base_tune = saved['frozen_base_tune']
     if not args.resume and not state:

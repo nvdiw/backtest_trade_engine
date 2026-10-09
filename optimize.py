@@ -639,6 +639,10 @@ def _rolling_date_protocol(args, coverage=None):
 
 def _apply_date_policy(args, coverage=None):
     """Resolve automatic dates once; fixed mode preserves every CLI boundary."""
+    from optimization_dates import standard_search_protocol
+    standard_protocol = standard_search_protocol(args)
+    if standard_protocol is not None:
+        return standard_protocol
     if getattr(args, "date_policy", "auto") == "fixed":
         stress_end = args.auto_stress_end or args.auto_validation_start
         protocol = {
@@ -8151,6 +8155,8 @@ def _main(argv=None):
         from optimization_dates import apply_activity_defaults
         apply_activity_defaults(args, arguments, args._strategy_adapter.identifier)
         print(f'Performance: {args.performance} | workers: {args.workers} | timeframe: {getattr(args, "_detected_timeframe", "unknown")}')
+        from optimization_dates import standard_search_protocol
+        standard_search_protocol(args)
         frozen_protocol = (
             _load_frozen_date_protocol(args.output_dir)
             if args.date_policy == "auto" else None

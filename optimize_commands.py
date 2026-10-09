@@ -23,7 +23,8 @@ def expand_arguments(arguments):
             raise ValueError('Usage: python optimize.py resume FOLDER [--cycles N]')
         return ['--resume', arguments[1], *arguments[2:]]
     if arguments and not arguments[0].startswith('-'):
-        return ['--strategy', arguments[0], '--auto', *arguments[1:]]
+        explicit_mode = any(token.split('=', 1)[0] == '--mode' for token in arguments[1:])
+        return ['--strategy', arguments[0], *([] if explicit_mode else ['--auto']), *arguments[1:]]
     return arguments
 
 

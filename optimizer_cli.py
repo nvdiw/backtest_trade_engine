@@ -66,11 +66,11 @@ def build_parser():
     )
     search.add_argument(
         "--auto", action="store_true",
-        help="run the resumable Auto campaign (overrides --mode); positional ma/pulse enables this automatically",
+        help="run the resumable Auto campaign (overrides --mode); positional strategy enables Auto only without explicit --mode",
     )
     search.add_argument(
         "--mode", choices=("smart", "grid"), default="smart",
-        help="non-auto search algorithm",
+        help="non-auto search algorithm on exactly --start/--end; positional strategy + --mode does not enable Auto",
     )
     search.add_argument(
         "--tests", type=int, default=5000, metavar="N",
@@ -133,7 +133,7 @@ def build_parser():
         "--date-policy", choices=("auto", "fixed"), default="auto",
         help=(
             "auto derives and freezes recent ranges from the latest candle; "
-            "fixed uses the explicit date options below"
+            "fixed uses the explicit date options below; smart/grid always use --start/--end"
         ),
     )
     ranges.add_argument(
@@ -171,11 +171,11 @@ def build_parser():
     )
     ranges.add_argument(
         "--start", default=DEFAULT_DEVELOPMENT_START, metavar="DATE|INDEX",
-        help="inclusive training start",
+        help="inclusive smart/grid search start; used directly without --date-policy fixed",
     )
     ranges.add_argument(
         "--end", default=DEFAULT_DEVELOPMENT_END, metavar="DATE|INDEX",
-        help="exclusive search end; later dates are reserved for walk-forward/holdout",
+        help="exclusive smart/grid search end; no Auto date ranges are applied",
     )
     ranges.add_argument(
         "--validation-start", metavar="DATE|INDEX",

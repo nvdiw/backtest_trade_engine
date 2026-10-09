@@ -1,6 +1,16 @@
 """Shared date defaults and strategy-owned activity gates for new campaigns."""
 
 
+def standard_search_protocol(args):
+    """Smart/grid own one start/end interval, independently of campaign dates."""
+    if any(getattr(args, name, False) for name in ('auto', 'research', 'sealed_holdout')):
+        return None
+    args.date_policy = 'fixed'
+    protocol = {'policy': 'fixed', 'search_start': args.start, 'search_end': args.end}
+    args._date_protocol = protocol
+    return protocol
+
+
 def apply_activity_defaults(args, arguments, strategy_identifier):
     """Resolve activity gates after data inference, never from CLI spelling."""
     if not args.auto or args.resume or getattr(args, '_resume_state', None):
