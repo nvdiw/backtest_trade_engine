@@ -83,6 +83,7 @@ class ResearchStrategy:
             lines += ['RISK / COST SETTINGS',
                       f'Risk per trade: {self.cfg.risk_per_trade * 100}% of equity (before costs/gaps)',
                       f'Exposure cap: {self.cfg.max_gross_exposure}x; leverage: {self.cfg.leverage}x',
+                      f'Margin allocation cap: {self.cfg.trade_amount_percent * 100}% of equity',
                       f'Fee per fill: {self.cfg.fee_rate}; slippage per fill: {self.cfg.slippage_rate}',
                       f'Funding proxy per 8h: {self.cfg.funding_rate_per_8h}',
                       f'Max holding: {self.cfg.max_hold_bars} candles; cooldown: {self.cfg.cooldown_bars} candles']
@@ -130,7 +131,8 @@ class ResearchStrategy:
         if context.positions or context.index < self.next_entry:
             return
         receipt = yield StrategyDecision('open', side=order['side'], reason=order['reason'],
-            leverage=self.cfg.leverage, risk=RiskOrder(order['distance'], self.cfg.risk_per_trade,
+            allocation=self.cfg.trade_amount_percent, leverage=self.cfg.leverage,
+            risk=RiskOrder(order['distance'], self.cfg.risk_per_trade,
                 self.cfg.max_gross_exposure, target_multiple=self.cfg.take_profit_r))
         if receipt.position is None:
             self.diagnostics['entry_rejected_' + receipt.result.get('rejection', 'unknown')] += 1

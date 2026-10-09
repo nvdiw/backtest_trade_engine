@@ -76,13 +76,40 @@ class ResearchTests(unittest.TestCase):
             for profile, grid in adapter.discovered_profiles().items():
                 adapter.validate_profile(grid, profile_name=profile)
             for bad in ({'atr_period': True}, {'balance': float('nan')}, {'fee_rate': -1},
-                        {'risk_per_trade': 2}, {'stop_atr_mult': 0}, {'enable_long': 1}, {'unknown': 1}):
+                        {'risk_per_trade': 2}, {'stop_atr_mult': 0}, {'enable_long': 1},
+                        {'trade_amount_percent': 0}, {'trade_amount_percent': -.1},
+                        {'trade_amount_percent': 1.01}, {'trade_amount_percent': True},
+                        {'trade_amount_percent': float('nan')}, {'trade_amount_percent': float('inf')},
+                        {'unknown': 1}):
                 with self.assertRaises((TypeError, ValueError)):
                     adapter.build_config(bad)
             self.assertTrue(adapter.validate_candidate({}))
             self.assertGreater(adapter.warmup_candles(), 0)
         with self.assertRaises(ValueError):
             resolve_strategy('trend_pullback').build_config({'fast_ema_period': 100, 'slow_ema_period': 50})
+
+    def test_profiles_search_all_signal_exit_sizing_and_direction_decisions(self):
+        for name in NAMES:
+            with self.subTest(strategy=name):
+                adapter = resolve_strategy(name)
+                profiles = adapter.discovered_profiles()
+                domains = adapter.parameter_domains
+                self.assertEqual(profiles['full'], domains)
+                self.assertEqual(set(profiles['focused']), set(domains))
+                defaults = adapter.default_values({})
+                for key, values in domains.items():
+                    self.assertIn(defaults[key], values, key)
+                    self.assertGreaterEqual(len(values), 2 if key.startswith('enable_') else 8, key)
+                    self.assertEqual(len(values), len(set(values)), key)
+                    self.assertGreaterEqual(len(profiles['focused'][key]), 2, key)
+                    # Each endpoint is a valid config when other fields keep defaults.
+                    for value in (values[0], values[-1]):
+                        adapter.build_config({key: value})
+                for key in ('enable_long', 'enable_short'):
+                    self.assertEqual(profiles['focused'][key], [False, True])
+                for switches in ({'enable_long': True, 'enable_short': False},
+                                 {'enable_long': False, 'enable_short': True}):
+                    self.assertTrue(adapter.validate_candidate(switches))
 
     def test_squeeze_long_short_next_open_no_same_signal_bar_fill(self):
         plugin = importlib.import_module('squeeze_breakout_strategy')
@@ -173,7 +200,7 @@ class ResearchTests(unittest.TestCase):
             root = Path(directory); data = root / 'candles.csv'; candles(350).to_csv(data, index=False)
             for name in NAMES:
                 out = root / name
-                optimize.main(['--strategy', name, '--mode', 'grid', '--profile', 'focused',
+                optimize.main(['--strategy', name, '--mode', 'smart', '--tests', '4', '--profile', 'focused',
                     '--data-file', str(data), '--timeframe', '15m', '--date-policy', 'fixed',
                     '--start', '0', '--end', '350', '--workers', '1', '--excel-top', '0', '--output-dir', str(out)])
                 adapter = resolve_strategy(name)
@@ -244,7 +271,7 @@ class ResearchTests(unittest.TestCase):
 
 
 class LifecycleTests(unittest.TestCase):
-    def run_bars(self, *, double_touch=False, gap=False, trailing=False):
+    def run_bars(self, *, double_touch=False, gap=False, trailing=False, config=None, side='long'):
         frame = squeeze_candles().iloc[:70].copy()
         frame[['Open', 'Close']] = 100.
         frame['High'], frame['Low'] = 100.2, 99.8
@@ -256,12 +283,12 @@ class LifecycleTests(unittest.TestCase):
             frame.loc[32:, ['Open', 'Close', 'High', 'Low']] = [103., 104., 104.2, 102.8]
         class Forced(ResearchStrategy):
             def signal(self, i):
-                return ('long', 'fixture', {}) if i == 30 else None
+                return (side, 'fixture', {}) if i == 30 else None
         market = {key + '_prices': frame[label].to_numpy() for key, label in (
             ('open', 'Open'), ('high', 'High'), ('low', 'Low'), ('close', 'Close'), ('volume', 'Volume'))}
         market.update(open_times=frame['Open time'].astype(str).tolist(), close_times=frame['Close time'].astype(str).tolist(),
                       open_time_ns=pd.to_datetime(frame['Open time']).dt.as_unit('ns').array.asi8)
-        cfg = TrendPullbackConfig(optimize=True, take_profit_r=0. if trailing else 2., trailing_atr_mult=1. if trailing else 0., max_hold_bars=4)
+        cfg = config or TrendPullbackConfig(optimize=True, take_profit_r=0. if trailing else 2., trailing_atr_mult=1. if trailing else 0., max_hold_bars=4)
         engine = BacktestExecution(first_balance=1000, optimize=True, verbose=False, fee_rate=0,
                                    slippage_rate=0, funding_rate_per_8h=0)
         engine.start_account(1000)
@@ -271,6 +298,27 @@ class LifecycleTests(unittest.TestCase):
         result = runner.run(strategy, features=dict(indicators={'atr': np.ones(70)}, market=market,
             chart_state=engine.create_chart_state(optimize=False), record=True, trace=True))
         return result, runner, strategy
+
+    def test_margin_allocation_and_leverage_change_actual_fills_for_all_plugins_and_sides(self):
+        for name in NAMES:
+            adapter = resolve_strategy(name)
+            for side in ('long', 'short'):
+                for amount, leverage in ((.01, 1.), (.01, 3.), (.1, 3.)):
+                    with self.subTest(strategy=name, side=side, amount=amount, leverage=leverage):
+                        cfg = adapter.build_config(dict(optimize=True, risk_per_trade=.02,
+                            max_gross_exposure=5., trade_amount_percent=amount, leverage=leverage,
+                            trailing_atr_mult=0., max_hold_bars=4))
+                        result, _, _ = self.run_bars(config=cfg, side=side)
+                        entry = next(e for e in result['events'] if e['kind'] == 'open')
+                        position = entry['position']
+                        self.assertEqual(entry['side'], side)
+                        self.assertEqual(position['leverage'], leverage)
+                        self.assertAlmostEqual(position['margin'], 1000 * amount)
+                        self.assertAlmostEqual(position['position_size'], 1000 * amount * leverage / 100)
+                        self.assertAlmostEqual(entry['result']['sizing']['account_equity'], 1000)
+                disabled = adapter.build_config({'optimize': True, 'enable_' + side: False})
+                result, _, _ = self.run_bars(config=disabled, side=side)
+                self.assertFalse(any(e['kind'] == 'open' for e in result['events']))
 
     def test_stop_wins_collision_and_records_actual_intrabar_fill(self):
         result, _, strategy = self.run_bars(double_touch=True)

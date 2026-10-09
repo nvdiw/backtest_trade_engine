@@ -1,25 +1,20 @@
 {
-  "fast_ema_period": [
-    20,
-    30
-  ],
-  "slow_ema_period": [
-    100
-  ],
-  "rsi_confirmation": [
-    50.0,
-    55.0
-  ],
-  "pullback_tolerance_atr": [
-    0.25,
-    0.5
-  ],
-  "stop_atr_mult": [
-    2.0,
-    2.5
-  ],
-  "take_profit_r": [
-    2.0,
-    3.0
-  ]
+  "atr_period": [10, 14, 20],
+  "stop_atr_mult": [1.5, 2, 2.5, 3],
+  "take_profit_r": [0, 1.5, 2, 3],
+  "trailing_atr_mult": [0, 1.5, 2, 3],
+  "trailing_activation_r": [0.5, 1, 1.5],
+  "max_hold_bars": [16, 32, 48, 96],
+  "cooldown_bars": [0, 4, 8],
+  "risk_per_trade": [0.0025, 0.005, 0.01],
+  "max_gross_exposure": [0.5, 1, 2],
+  "leverage": [1, 2, 3, 5, 10],
+  "trade_amount_percent": [0.05, 0.1, 0.2, 0.5, 1],
+  "enable_long": [false, true],
+  "enable_short": [false, true],
+  "fast_ema_period": [10, 20, 30, 50],
+  "slow_ema_period": [50, 100, 200],
+  "rsi_period": [7, 14, 21],
+  "rsi_confirmation": [50, 55, 60],
+  "pullback_tolerance_atr": [0, 0.25, 0.5]
 }

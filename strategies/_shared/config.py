@@ -9,6 +9,7 @@ class RiskConfig:
     risk_per_trade: float = .005
     max_gross_exposure: float = 1.0
     leverage: float = 1.0
+    trade_amount_percent: float = 1.0  # Maximum equity fraction allocated as margin.
     fee_rate: float = .0005
     slippage_rate: float = .0001
     funding_rate_per_8h: float = .00005
@@ -30,12 +31,19 @@ class RiskConfig:
 
 
 
-RISK_DOMAINS = dict(atr_period=[10, 14, 20], stop_atr_mult=[1.5, 2., 2.5, 3.],
-    take_profit_r=[0., 1.5, 2., 3.], trailing_atr_mult=[0., 1.5, 2., 3.],
-    trailing_activation_r=[.5, 1., 1.5], max_hold_bars=[16, 32, 48, 96],
-    cooldown_bars=[0, 4, 8], risk_per_trade=[.0025, .005, .01],
-    max_gross_exposure=[.5, 1.], leverage=[1., 2.], enable_long=[False, True],
-    enable_short=[False, True])
+RISK_DOMAINS = dict(
+    atr_period=[5, 7, 10, 14, 20, 28, 40, 56],
+    stop_atr_mult=[.75, 1., 1.25, 1.5, 1.75, 2., 2.5, 3., 4., 5.],
+    take_profit_r=[0., .75, 1., 1.5, 2., 2.5, 3., 4., 5., 6.],
+    trailing_atr_mult=[0., .75, 1., 1.5, 2., 2.5, 3., 4., 5.],
+    trailing_activation_r=[0., .25, .5, .75, 1., 1.5, 2., 3.],
+    max_hold_bars=[8, 16, 24, 32, 48, 64, 96, 144, 192, 288],
+    cooldown_bars=[0, 1, 2, 4, 8, 12, 16, 24, 32],
+    risk_per_trade=[.001, .0025, .005, .0075, .01, .015, .02, .03],
+    max_gross_exposure=[.25, .5, .75, 1., 1.5, 2., 3., 5.],
+    leverage=[1., 2., 3., 5., 8., 10., 20., 30., 50., 75., 100.],
+    trade_amount_percent=[.01, .025, .05, .1, .15, .2, .25, .5, .75, 1.],
+    enable_long=[False, True], enable_short=[False, True])
 
 
 def build_config(cls, tune=None):
@@ -55,6 +63,8 @@ def build_config(cls, tune=None):
             raise ValueError(f'{name} must be positive')
     if config.risk_per_trade > 1 or config.leverage < 1:
         raise ValueError('risk_per_trade must be <= 1 and leverage >= 1')
+    if not 0 < config.trade_amount_percent <= 1:
+        raise ValueError('trade_amount_percent must be in (0, 1]')
     for name in ('fee_rate', 'slippage_rate', 'funding_rate_per_8h'):
         if not 0 <= getattr(config, name) < 1:
             raise ValueError(f'{name} must be in [0, 1)')

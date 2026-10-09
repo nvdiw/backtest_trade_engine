@@ -57,13 +57,19 @@ PNG آخرین ۵۰۰ کندل را نشان می‌دهد؛ `--plot-max-candles
 
 ## optimize و بازپخش
 
-هر پروفایل `focused` دقیقاً ۳۲ ترکیب دارد. پروفایل `full` برای جست‌وجوی smart/Auto وسیع‌تر است؛ grid کامل آن بسیار بزرگ است.
-ریسک، اهرم و سقف exposure در این دو پروفایل ثابت می‌مانند تا مقایسه بر پایه قوانین سیگنال/خروج باشد.
+هر دو پروفایل `focused` و `full` همه پارامترهای تصمیم‌گیری سیگنال، خروج، ریسک و اندازه سفارش را جست‌وجو می‌کنند.
+در `full` هر پارامتر عددی ۸ تا ۱۱ مقدار دارد؛ `focused` زیرمجموعه کوچک‌تر همان دامنه‌هاست.
+`enable_long` و `enable_short` در هر دو پروفایل مقادیر `false` و `true` دارند؛ اجرای فقط لانگ، فقط شورت و هر دو جهت همچنان ممکن است.
+اهرم در `full` مقادیر `1, 2, 3, 5, 8, 10, 20, 30, 50, 75, 100` و در `focused` مقادیر `1, 2, 3, 5, 10` را دارد.
+پارامتر درصد تخصیص با نام `trade_amount_percent` تعریف شده است: `0.1` یعنی سقف مارجین برابر ۱۰٪ equity، نه ۱۰٪ ریسک.
+پیش‌فرض آن `1.0` است و رفتار قبلی را حفظ می‌کند؛ اندازه واقعی سفارش کمینه سقف ریسک، exposure، مارجین و موجودی قابل‌استفاده است.
+بنابراین تغییر اهرم یا درصد تخصیص فقط وقتی سقف مارجین محدودکننده باشد اندازه پوزیشن را تغییر می‌دهد.
+grid کامل هر دو پروفایل بسیار بزرگ است؛ برای اجرای محدود از `smart --tests` یا Auto استفاده کنید.
 
 ```powershell
-python optimize.py --strategy trend_pullback --mode grid --profile focused --timeframe 15m --date-policy fixed --start 2025-01-01 --end 2025-02-01 --workers 2 --excel-top 0 --output-dir outputs/trend_pullback/optimize
-python optimize.py --strategy bb_reversion --mode grid --profile focused --timeframe 15m --date-policy fixed --start 2025-01-01 --end 2025-02-01 --workers 2 --excel-top 0 --output-dir outputs/bb_reversion/optimize
-python optimize.py --strategy squeeze_breakout --mode grid --profile focused --timeframe 15m --date-policy fixed --start 2025-01-01 --end 2025-02-01 --workers 2 --excel-top 0 --output-dir outputs/squeeze_breakout/optimize
+python optimize.py --strategy trend_pullback --mode smart --tests 500 --profile focused --timeframe 15m --date-policy fixed --start 2025-01-01 --end 2025-02-01 --workers 2 --excel-top 0 --output-dir outputs/trend_pullback/optimize
+python optimize.py --strategy bb_reversion --mode smart --tests 500 --profile focused --timeframe 15m --date-policy fixed --start 2025-01-01 --end 2025-02-01 --workers 2 --excel-top 0 --output-dir outputs/bb_reversion/optimize
+python optimize.py --strategy squeeze_breakout --mode smart --tests 500 --profile focused --timeframe 15m --date-policy fixed --start 2025-01-01 --end 2025-02-01 --workers 2 --excel-top 0 --output-dir outputs/squeeze_breakout/optimize
 ```
 
 بازپخش پارامتر منتخب و ساخت چارت روی بازه بعدی:
@@ -72,7 +78,7 @@ python optimize.py --strategy squeeze_breakout --mode grid --profile focused --t
 python trend_pullback_strategy.py --params-file outputs/trend_pullback/optimize/best_params.json --start 2025-02-01 --end 2025-04-01 --output-dir outputs/trend_pullback/validation
 ```
 
-برای دو استراتژی دیگر نام ماژول و مسیر را عوض کنید. `--set risk_per_trade=0.0025` یا `--set enable_short=false` تنظیمات را برای یک اجرای مشخص تغییر می‌دهد.
+برای دو استراتژی دیگر نام ماژول و مسیر را عوض کنید. `--set risk_per_trade=0.0025`، `--set leverage=5`، `--set trade_amount_percent=0.1` یا `--set enable_short=false` تنظیمات را برای یک اجرای مشخص تغییر می‌دهد.
 workerهای optimize چارت و فایل بک‌تست نمی‌سازند؛ برای دیدن چارت نتیجه منتخب، آن را با ماژول استراتژی replay کنید.
 Auto، resume و export پارامترها نیز با مسیر عمومی optimize کار می‌کنند؛ جداسازی زمانی توسعه/validation را طبق [راهنمای پژوهش](RESEARCH_GUIDE_FA.md) تنظیم کنید.
 
