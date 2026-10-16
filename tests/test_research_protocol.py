@@ -164,16 +164,17 @@ class ResearchProtocolTests(unittest.TestCase):
         self.assertEqual(resumed["recommended_params"], report["recommended_params"])
         self.assertEqual(report["trial_ledger"]["oos_evaluations_used_for_selection"], 0)
         self.assertIn("x", report["parameter_stability"]["parameters"])
-        self.assertTrue(decision["holdout_ready"])
+        self.assertFalse(decision["holdout_ready"])
+        self.assertFalse(report['acceptance_gates']['economic_targets_each_oos_fold'])
 
     def test_sealed_holdout_ledger_blocks_a_second_peek(self):
         fake_result = {
             "score": 5.0,
-            "closed_trades": 10,
+            "closed_trades": 40,
             "maximum_drawdown": -2.0,
-            "total_profit_percent": 3.0,
+            "total_profit_percent": 100 * (1.08 ** 4 - 1),
             "liquidations": 0,
-            "monthly_returns": [0.01, 0.02],
+            "monthly_returns": [.08] * 4,
         }
 
         def fake_evaluate(index, params, base_tune, start, end, *args):
@@ -213,6 +214,25 @@ class ResearchProtocolTests(unittest.TestCase):
         self.assertEqual(repeated["status"], "contaminated_repeat")
         self.assertFalse(repeated["accepted"])
         self.assertEqual(len(ledger), 2)
+
+    def test_sealed_holdout_rejects_positive_but_subtarget_monthly_profit(self):
+        metrics = dict(score=1e6, closed_trades=120, maximum_drawdown=-1.,
+            total_profit_percent=100 * (1.03 ** 12 - 1), liquidations=0,
+            monthly_returns=[.03] * 12, calendar_months=12,
+            monthly_full_months=12, monthly_observed_months=12)
+        with tempfile.TemporaryDirectory() as directory:
+            params = Path(directory) / 'frozen.json'
+            params.write_text(json.dumps({'leverage': 2}))
+            args = build_parser().parse_args(['--sealed-holdout', '--holdout-params', str(params),
+                '--holdout-start', '0', '--holdout-end', '10', '--holdout-min-trades', '5',
+                '--output-dir', directory])
+            with patch('optimize._strategy_data_file', return_value=None), patch(
+                    'optimize._load_execution_scenarios', return_value={'base': {}}), patch(
+                    'optimize._evaluate_candidate', return_value=(1, {}, metrics, .01, None)):
+                report = run_sealed_holdout(args)
+        self.assertFalse(report['accepted'])
+        self.assertFalse(report['scenario_gates']['base'])
+        self.assertEqual(report['acceptance_requirements']['economic_targets']['minimum_annual_return_percent'], 90.)
 
 
 if __name__ == "__main__":

@@ -24,6 +24,19 @@ class BacktestExecution(TradeEngine):
         with that window, so candidates reuse them just like indicator inputs.
         Opaque test/client timestamp labels retain the scalar fallback.
         """
+        clock = market.get('_equity_clock')
+        if clock is None:
+            try:
+                values = dict.fromkeys(chain(market['open_times'], market['close_times']))
+                parsed = pd.to_datetime(list(values), utc=True, format='mixed', errors='raise')
+                seconds = parsed.as_unit('ns').asi8 / 1e9
+                clock = {label: value for label, stamp, value in zip(values, parsed, seconds)
+                         if not pd.isna(stamp)}
+                market['_equity_clock'] = clock
+            except (TypeError, ValueError):
+                clock = {}
+        self._equity_clock = clock
+        self.observe_equity_time(market['open_times'][0], self.first_balance)
         if self.funding_rate_per_8h <= 0:
             return
         clock = market.get('_funding_clock')
@@ -50,6 +63,8 @@ class BacktestExecution(TradeEngine):
         # in TradeEngine. The cache is bounded and scoped to this one session.
         self._funding_timestamp = lru_cache(maxsize=4096)(TradeEngine._funding_timestamp)
         self.account = AccountState(balance, save_money=saved)
+        from equity_path import EquityPath
+        self.equity_path = EquityPath(balance + saved)
         self.positions = []
         self.stops = {}
         self.stop_reasons = {}
@@ -90,6 +105,7 @@ class BacktestExecution(TradeEngine):
         static = a.balance + margin + a.save_money
         dynamic = a.balance + equity + a.save_money
         a.equity_curve, a.max_drawdown = self._update_drawdown(a.equity_curve, a.max_drawdown, dynamic)
+        self.observe_equity_time(time, dynamic)
         return static, dynamic
 
     def marked_equity(self, price, time):

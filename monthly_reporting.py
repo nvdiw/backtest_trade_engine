@@ -1,8 +1,9 @@
 """Calendar-aware monthly target reporting, independent of trading controls."""
 import math
 import pandas as pd
+from monthly_consistency import CONSISTENCY_COLUMNS, monthly_consistency
 
-MONTHLY_COLUMNS = [
+_CALENDAR_COLUMNS = [
     'backtest_days', 'backtest_months_30d', 'calendar_months',
     'monthly_observed_months', 'monthly_full_months', 'monthly_partial_months',
     'monthly_positive_months', 'monthly_loss_months', 'monthly_flat_months',
@@ -11,6 +12,7 @@ MONTHLY_COLUMNS = [
     'monthly_target_success_percent',
     'monthly_profit_stop_months',
 ]
+MONTHLY_COLUMNS = _CALENDAR_COLUMNS + CONSISTENCY_COLUMNS
 
 
 def monthly_report(start, end, returns, target=8.0, month_labels=None):
@@ -42,7 +44,7 @@ def monthly_report(start, end, returns, target=8.0, month_labels=None):
     known = [row for row in rows if row['net_return_percent'] is not None]
     met = sum(row['target_status'] == 'MET' for row in rows)
     days = (end - start).total_seconds() / 86400
-    summary = dict(zip(MONTHLY_COLUMNS, [
+    summary = dict(zip(_CALENDAR_COLUMNS, [
         days, days / 30, len(rows), len(known),
         sum(not row['partial_month'] for row in rows), sum(row['partial_month'] for row in rows),
         sum(row['net_return_percent'] > 0 for row in known),
@@ -50,4 +52,9 @@ def monthly_report(start, end, returns, target=8.0, month_labels=None):
         sum(row['net_return_percent'] == 0 for row in known), target, met,
         len(known) - met, len(rows) - len(known), met * 100 / len(known) if known else None, None,
     ]))
+    full_known = [row for row in known if not row['partial_month']]
+    summary.update(monthly_full_observed_months=len(full_known),
+                   monthly_full_positive_months=sum(row['net_return_percent'] > 0 for row in full_known))
+    summary.update(monthly_consistency(dict(summary,
+        monthly_returns=[row['net_return_percent'] / 100 for row in known])))
     return summary, rows

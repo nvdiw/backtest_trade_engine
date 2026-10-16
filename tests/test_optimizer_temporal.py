@@ -26,7 +26,10 @@ def metrics(profit=10, trades=80, dd=-5, liquidations=0):
 def candidate(name='a', allocation=.2, score=90):
     return dict(candidate_id=name, params={'allocation': allocation}, robust_score=score,
                 recency_score=85, stage_consistency_score=90, worst_stage_percentile=.8,
-                stage_metrics={stage: metrics() for stage in optimize.AUTO_STAGE_ORDER})
+                stage_metrics={stage: {**metrics(100 * (1.08 ** 4 - 1)),
+                    'monthly_returns': [.08] * 4, 'calendar_months': 4,
+                    'monthly_full_months': 4, 'monthly_observed_months': 4}
+                    for stage in optimize.AUTO_STAGE_ORDER})
 
 
 def observations(returns, **kwargs):
@@ -218,7 +221,13 @@ class TemporalPolicyTests(unittest.TestCase):
         self.assertFalse(report['controls']['negative']['eligible'])
         for seed in (11,29):
             rows = {r['method']:r for r in report['runs'] if r['seed']==seed}
-            self.assertGreater(rows['single_stage']['qualified'], rows['random']['qualified'])
+            # Continuous economic labels can tie on the number of temporally
+            # eligible candidates while finding a stronger qualified candidate.
+            self.assertGreaterEqual(rows['single_stage']['qualified'], rows['random']['qualified'])
+            self.assertGreaterEqual(rows['single_stage']['best_qualified_evidence'], rows['random']['best_qualified_evidence'])
+        totals = {method: sum(r['qualified'] for r in report['runs'] if r['method']==method)
+                  for method in ('single_stage','random')}
+        self.assertGreater(totals['single_stage'], totals['random'])
         for comparison in report['exploration_floor_comparison']:
             self.assertEqual(comparison['qualified'], 12)
             if comparison['exploration_floor']:

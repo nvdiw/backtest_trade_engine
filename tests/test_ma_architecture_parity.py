@@ -79,4 +79,7 @@ class MAArchitectureParityTests(unittest.TestCase):
                     # Only the temporary directory is intentionally variable.
                     actual['result']['data_file'] = expected['result']['data_file']
                     self.assertEqual(actual['events'], expected['events'])
-                    self.assertEqual(actual['result'], expected['result'])
+                    # New scoring/report fields are additive. Every archived
+                    # financial metric and every execution event stays exact.
+                    self.assertEqual({key: actual['result'][key] for key in expected['result']},
+                                     expected['result'])

@@ -18,6 +18,17 @@ METRICS = {
     'long_losses': 'count', 'short_losses': 'count',
     'long_profit': 'cash', 'short_profit': 'cash',
     'long_win_rate': 'percent', 'short_win_rate': 'percent',
+    'objective_score': 'score', 'monthly_reliability_score': 'score',
+    'calendar_months': 'count', 'monthly_positive_months': 'count',
+    'monthly_loss_months': 'count', 'monthly_flat_months': 'count',
+    'monthly_full_observed_months': 'count', 'monthly_full_positive_months': 'count',
+    'monthly_positive_ratio': 'ratio', 'monthly_positive_lower_bound': 'ratio',
+    'monthly_history_coverage': 'ratio', 'monthly_consistency_bonus': 'score',
+    'annual_equivalent_return_percent': 'percent', 'robust_monthly_return_percent': 'percent',
+    'qualification_score': 'score', 'drawdown_duration_days': 'days',
+    'unrecovered_drawdown_days': 'days', 'underwater_time_ratio': 'ratio',
+    'mean_underwater_depth_percent': 'percent', 'drawdown_duration_penalty': 'score',
+    'monthly_loss_streak': 'count', 'monthly_loss_streak_penalty': 'score',
 }
 CONTEXT = ('strategy_name', 'symbol', 'timeframe', 'backtest_start',
            'backtest_end_exclusive', 'chart_file', 'data_file')

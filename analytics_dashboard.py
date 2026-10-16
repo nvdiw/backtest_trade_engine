@@ -39,8 +39,10 @@ def candidate_months(candidate_id, metrics, scope='Final only; partial months re
                 for item in months if isinstance(item,dict)]
     if isinstance(metrics.get('monthly_returns'),list):
         start=metrics.get('backtest_start') or metrics.get('range_start')
+        labels=metrics.get('monthly_return_months')
         return [dict(candidate_id=candidate_id,
-            month=str(pd.Period(start,freq='M')+index) if start else f'Observed month {index+1}',
+            month=labels[index] if labels is not None and index<len(labels) else
+                  str(pd.Period(start,freq='M')+index) if start else f'Observed month {index+1}',
             return_fraction=value,evidence_scope=scope)
             for index,value in enumerate(metrics['monthly_returns'])]
     return []

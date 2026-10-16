@@ -90,6 +90,10 @@ def build_parser():
     )
 
     execution = parser.add_argument_group("execution and reproducibility")
+    execution.add_argument('--neighbor-tests', type=int, default=0, metavar='N',
+        help='explicit one-axis neighbor audit per finalist on validation (0 disables; suggested 24)')
+    execution.add_argument('--neighbor-top', type=int, default=3, metavar='N',
+        help='finalists retained for the explicit neighbor audit')
     execution.add_argument(
         "-w", "--workers", type=int, default=min(8, os.cpu_count() or 1), metavar="N",
         help="parallel worker processes; when omitted, --performance sets the count",

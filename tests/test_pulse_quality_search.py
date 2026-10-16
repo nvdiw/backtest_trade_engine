@@ -69,7 +69,10 @@ class ProfitLearningTests(unittest.TestCase):
                     monthly_returns=[.02] * 12, liquidations=0) | overrides
 
     def test_rewards_stability_and_economic_profit(self):
-        good = profit_evidence(self.result())
+        # A small positive year is useful exploration, below economic targets.
+        self.assertLess(profit_evidence(self.result()), .5)
+        good = profit_evidence(self.result(total_profit_percent=100 * (1.08 ** 12 - 1),
+                                          monthly_returns=[.08] * 12))
         self.assertGreater(good, .5)
         self.assertLess(profit_evidence(self.result(total_profit_percent=-20)), .5)
         self.assertLess(profit_evidence(self.result(monthly_returns=[-.2, .5])), good)

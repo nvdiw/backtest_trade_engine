@@ -263,7 +263,8 @@ class SeedProfileBoundaryTests(unittest.TestCase):
         args = self.args(output)
         optimize._profiles_from_args(args)
         (output/'parameter_profile.json').write_text(json.dumps({
-            'active_profile': args._profile_metadata['focused']}))
+            'active_profile': args._profile_metadata['focused'],
+            'objective_policy': optimize.OBJECTIVE_POLICY}))
         self.path.write_text(json.dumps({'leverage': [5], 'x': [1, 2]}))
         args.resume = True
         with patch.object(optimize, '_load_base_tune', return_value=({}, 'test')):

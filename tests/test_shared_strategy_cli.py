@@ -62,9 +62,21 @@ class SharedStrategyCliTests(unittest.TestCase):
                     self.assertEqual(len(lines), 7)
                     self.assertNotIn('\x1b', stream.getvalue())
                     for filename in ('result.json', 'params.json', 'run_summary.csv', 'metric_availability.csv',
-                                     'output_contract.json', 'job.log', 'report_index.html', 'artifact_manifest.json'):
+                                     'output_contract.json', 'job.log', 'report_index.html', 'artifact_manifest.json',
+                                     'monthly/monthly_equity.csv', 'monthly_dashboard.html'):
                         self.assertTrue((output / filename).is_file(), filename)
+                    import csv
+                    with (output / 'monthly/monthly_equity.csv').open(encoding='utf8', newline='') as handle:
+                        capital_rows = list(csv.DictReader(handle))
+                    self.assertAlmostEqual(float(capital_rows[-1]['closing_equity']), result['final_balance'], places=5)
                     self.assertFalse(list(output.rglob('*.xlsx')))
+                    from strategy_scoring import OBJECTIVE_POLICY, objective_breakdown
+                    self.assertEqual(result['objective_policy'], OBJECTIVE_POLICY)
+                    self.assertEqual(result['objective_score'], objective_breakdown(result, result['score'])['objective_score'])
+                    self.assertIn('monthly_reliability_score', result)
+                    saved = json.loads((output / 'result.json').read_text())
+                    self.assertEqual(saved['monthly_reliability_score'], result['monthly_reliability_score'])
+                    self.assertEqual(saved['score_breakdown'], result['score_breakdown'])
                     schemas.append(json.loads((output / 'output_contract.json').read_text())['columns'])
                     recorded = [json.loads(line) for line in events.read_text().splitlines()]
                     event_types.append([event['type'] for event in recorded])

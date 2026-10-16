@@ -46,7 +46,9 @@ class SampleGateConsistencyTests(unittest.TestCase):
             # invocation scope in run_auto_optimization is unchanged.
             self.assertEqual(optimize._eligible_continuation_parents([record], state, {}), [record])
         decision = optimize._auto_candidate_decision(record)
-        self.assertEqual(decision['decision'], 'ACCEPT')
+        self.assertEqual(decision['decision'], 'WATCH')
+        self.assertFalse(decision['economic_evidence']['economic_qualified'])
+        self.assertTrue(any('economic target' in r for r in decision['decision_reasons']))
         self.assertEqual(decision['directional_evidence'], sample['directional'])
         self.assertEqual(optimize._candidate_summary(record, 1, 'params.json')['directional_evidence'],
                          sample['directional'])

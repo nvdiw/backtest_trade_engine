@@ -286,6 +286,9 @@ class TradeEngine:
             track_equity_curve = not bool(optimize)
         self.track_equity_curve = bool(track_equity_curve)
         self.equity_peak = float(first_balance)
+        from equity_path import EquityPath
+        self.equity_path = EquityPath(first_balance)
+        self._equity_clock = {}
         # self.just_one_time = True
 
     @staticmethod
@@ -516,6 +519,19 @@ class TradeEngine:
             float(total_assets),
         )
         return account.max_drawdown
+
+    def observe_equity_time(self, timestamp, equity):
+        try:
+            seconds = self._equity_clock.get(timestamp)
+            if seconds is None:
+                stamp = pd.Timestamp(timestamp)
+                if pd.isna(stamp):
+                    return
+                seconds = stamp.value / 1e9
+            self.equity_path.observe(float(seconds), float(equity))
+        except (TypeError, ValueError, OverflowError):
+            # Opaque external clocks have unavailable duration, never zero risk.
+            return
 
     @staticmethod
     def position_equity(position, price):
@@ -1845,7 +1861,7 @@ class TradeEngine:
         *, return_percent, max_drawdown, win_rate, profits, first_balance,
         profit_months, loss_months, liquidations=0, closed_trades=None,
     ):
-        """Return a robust optimizer score and its supporting quality metrics."""
+        """Return the legacy financial score; finalization adds the monthly objective."""
         if closed_trades is None:
             closed_trades = len(profits)
         gross_profit = sum(value for value in profits if value > 0)
@@ -2015,9 +2031,24 @@ class TradeEngine:
         monthly_summary, monthly_rows = monthly_report(
             start_time, end_time, monthly_returns, monthly_profit_target_percent, monthly_return_months)
         result.update(monthly_summary)
+        # Report consumers need the true opening account value and the recorded
+        # labels; a missing calendar month must not shift later observations.
+        result['initial_balance'] = float(first_balance)
+        result['monthly_return_months'] = (list(monthly_return_months) if monthly_return_months is not None
+                                         else [row['month'] for row in monthly_rows[:len(monthly_returns)]])
+        self.observe_equity_time(end_time, final_balance)
+        result.update(self.equity_path.summary())
 
         if accrue_open_costs:
             result['accrued_open_costs'] = round(accrued_costs, 6)
+
+        # One shared policy for native MA, plug-ins and every optimizer mode.
+        # Keep the historical raw score for compatibility and financial parity.
+        from strategy_scoring import objective_breakdown
+        scoring = objective_breakdown(result, result['score'])
+        result.update({key: value for key, value in scoring.items()
+                       if key not in ('monthly_positive_months', 'monthly_full_months')})
+        result['score_breakdown'] = scoring
 
         publish_backtest(self, result, {key: value for key, value in (report_metadata or {}).items() if key != 'Name'}, start_time, end_time,
                          first_balance, (monthly_summary, monthly_rows), output_file)

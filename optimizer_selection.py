@@ -137,6 +137,16 @@ def _combine_auto_stage_records(stage_records, average_ties=False):
                 combined_record['robust_score'] = -math.inf
         if latest.get('sample_policy'):
             combined_record['sample_policy'] = latest['sample_policy']
+        # A winner of a weak batch cannot acquire positive economic credit just
+        # because percentile ranks necessarily put somebody first.
+        from optimizer_targets import economic_evidence
+        economic = [economic_evidence(stage_metrics[stage]) for stage in
+                    ('discovery', 'validation', 'final') if stage in stage_metrics]
+        measured = [item for item in economic if item['economic_observed']]
+        if measured:
+            deficit = max(item['economic_target_deficit'] for item in measured)
+            combined_record['relative_robust_score'] = combined_record['robust_score']
+            combined_record['robust_score'] -= .5 * deficit
         combined_record.update(_auto_candidate_decision(combined_record))
         combined.append(combined_record)
     combined.sort(key=_auto_candidate_rank_key, reverse=True)
@@ -183,8 +193,9 @@ def _auto_candidate_decision(record):
         reject_reasons.append("liquidation detected")
     if final_return is not None and final_return <= 0:
         reject_reasons.append("non-positive final return")
-    if final_drawdown is not None and abs(final_drawdown) > 50:
-        reject_reasons.append("final drawdown above 50%")
+    from optimizer_targets import DEFAULT_TARGETS, economic_evidence
+    if final_drawdown is not None and abs(final_drawdown) > DEFAULT_TARGETS.maximum_drawdown_percent:
+        reject_reasons.append(f"final drawdown above economic limit ({DEFAULT_TARGETS.maximum_drawdown_percent:g}%)")
     if worst is not None and worst < 0.10:
         reject_reasons.append("worst stage below 10th percentile")
     if recency is not None and recency < 10:
@@ -248,11 +259,26 @@ def _auto_candidate_decision(record):
         elif temporal.get('status') != 'ACCEPT' and decision == 'ACCEPT':
             decision = 'WATCH'
             reasons.append('recent temporal evidence is missing, incomplete or mixed')
+    economic = economic_evidence(final_metrics)
+    stage_economic = {stage: economic_evidence(stages[stage]) for stage in
+                      ('discovery', 'validation') if stage in stages}
+    economic_failures = ['Final economic target: ' + reason for reason in economic['economic_reasons']]
+    economic_failures.extend(stage + ' economic target: ' + reason
+        for stage, item in stage_economic.items() if not item['economic_target_met']
+        for reason in item['economic_reasons'] if reason not in
+        ('insufficient_full_months', 'insufficient_monthly_trade_support'))
+    if not economic['economic_qualified'] or any(not e['economic_target_met'] for e in stage_economic.values()):
+        if decision == 'ACCEPT':
+            decision = 'WATCH'
+            reasons = [r for r in reasons if r != 'eligible for independent Research validation']
+        reasons += economic_failures
     return {
         "decision": decision,
         "directional_evidence": side_evidence,
         "decision_scope": "Auto triage only; Research and sealed Holdout still required",
         "decision_reasons": reasons,
+        "economic_evidence": economic,
+        "economic_stage_evidence": stage_economic,
     }
 
 def _auto_candidate_rank_key(record):
@@ -267,6 +293,11 @@ def _auto_candidate_rank_key(record):
         return value if value is not None else -math.inf
     return (
         decision_priority[decision['decision']],
+        int(decision['economic_evidence']['economic_qualified']
+            and all(e['economic_target_met'] for e in decision['economic_stage_evidence'].values())),
+        -(max((item['economic_target_deficit'] for item in
+              [decision['economic_evidence'], *decision['economic_stage_evidence'].values()]), default=100.)
+          + .5 * ((record.get('neighbor_audit') or {}).get('neighbor_penalty', 0.) or 0.)),
         coverage,
         ((record.get('temporal_evidence') or {}).get('qualified_window_ratio', 0)
          if record.get('temporal_required') else 0),

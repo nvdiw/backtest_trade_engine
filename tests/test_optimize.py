@@ -119,7 +119,9 @@ class OptimizerSearchTests(unittest.TestCase):
             "robust_score": 90, "recency_score": 85,
             "stage_consistency_score": 90, "worst_stage_percentile": 0.7,
             "stage_metrics": {
-                stage: {"total_profit_percent": 10, "maximum_drawdown": 10, "liquidations": 0,
+                stage: {"total_profit_percent": 100 * (1.08 ** 4 - 1), "maximum_drawdown": 10, "liquidations": 0,
+                        "monthly_returns": [.08] * 4, "calendar_months": 4,
+                        "monthly_full_months": 4, "monthly_observed_months": 4, "closed_trades": 80,
                         "long_trades": 40, "short_trades": 40, "long_profit": 50, "short_profit": 50}
                 for stage in ("discovery", "validation", "stress", "walk_forward", "final")
             },
@@ -1106,7 +1108,7 @@ class OptimizerSearchTests(unittest.TestCase):
 
         def fake_strategy(tune, start, end):
             value = tune["x"]
-            return {"score": value, "closed_trades": 0, "total_profit": 100 - value}
+            return {"score": value, "closed_trades": 10, "total_profit": 100 - value}
 
         with tempfile.TemporaryDirectory() as temp_dir:
             args.output_dir = temp_dir

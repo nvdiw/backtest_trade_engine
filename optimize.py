@@ -64,13 +64,18 @@ from optimizer_candidates import (
     build_ma_strategy_config, grid_size, iter_grid_candidates, _nearest_value, is_valid_candidate, SmartCandidateGenerator
 )
 from optimizer_policy import required_directional_trades, apply_directional_gate
+from optimizer_objective import (
+    OBJECTIVE_POLICY, OBJECTIVE_COLUMNS, objective_score, objective_breakdown,
+    objective_columns, assert_objective_policy, score_months,
+)
+from optimizer_targets import DEFAULT_TARGETS, economic_evidence
 from monthly_reporting import MONTHLY_COLUMNS
 from campaign_reporting import publish_campaign
 
 import argparse
 import calendar
 import csv
-from dataclasses import replace
+from dataclasses import asdict, replace
 import gzip
 import hashlib
 import itertools
@@ -458,8 +463,7 @@ def _objective_score(result, min_trades=0, max_drawdown=None):
         raw_drawdown = result.get("maximum_drawdown")
         if raw_drawdown is None or abs(float(raw_drawdown)) > max_drawdown:
             return -math.inf
-    from research_quality import quality_score
-    return quality_score(result, value)
+    return objective_score(result, value)
 
 
 def _robust_validation_score(
@@ -473,9 +477,9 @@ def _robust_validation_score(
     train_score = _objective_score(train_result)
     validation_score = _objective_score(validation_result)
     if train_candles is not None and validation_candles is not None:
-        normalized_train = _time_normalized_score(train_score, train_candles)
-        normalized_validation = _time_normalized_score(
-            validation_score, validation_candles
+        normalized_train = _comparable_objective_score(train_score, train_candles, train_result)
+        normalized_validation = _comparable_objective_score(
+            validation_score, validation_candles, validation_result
         )
         if normalized_train is not None:
             train_score = normalized_train
@@ -484,11 +488,12 @@ def _robust_validation_score(
     if not math.isfinite(validation_score):
         return -math.inf
     optimistic_gap = max(0.0, train_score - validation_score)
-    return validation_score - overfit_penalty * optimistic_gap
+    return (.6 * min(train_score, validation_score) + .4 * validation_score
+            - overfit_penalty * optimistic_gap)
 
 
 def _time_normalized_score(score, range_candles):
-    """Convert a raw optimizer score to a timeframe-aware annual rate."""
+    """Legacy raw-score annualizer; composite objectives use the helper below."""
     numeric_score = _finite_number(score)
     try:
         candles = int(range_candles)
@@ -497,6 +502,21 @@ def _time_normalized_score(score, range_candles):
     if numeric_score is None or candles <= 0:
         return None
     return numeric_score * _ACTIVE_CANDLES_PER_YEAR / candles
+
+
+def _comparable_objective_score(score, range_candles, result):
+    """Use monthly objective units without annualizing monthly bonuses again."""
+    numeric = _finite_number(score)
+    if numeric is None:
+        return None
+    if score_months(result or {}) is not None:
+        return numeric
+    # Older/custom strategies may omit duration metadata. Stage candle counts
+    # then supply the missing divisor; a sub-month run is never extrapolated.
+    candles = _finite_number(range_candles)
+    if candles is None or candles <= 0:
+        return None
+    return numeric / max(1., candles * 12. / _ACTIVE_CANDLES_PER_YEAR)
 
 
 def _range_candle_count(range_start, range_end):
@@ -926,7 +946,7 @@ def _save_optimizer_workbook(
         return [column for column in columns if column in ranked.columns]
 
     identity = existing([
-        "rank", "selection", "test_index", "score", "objective_score", "duration_s"
+        "rank", "selection", "test_index", "objective_score", "score", "duration_s"
     ])
     selected_rows = ranked[ranked["test_index"] == selected_index]
     best = selected_rows.iloc[0] if not selected_rows.empty else ranked.iloc[0]
@@ -1001,7 +1021,7 @@ def _save_optimizer_workbook(
         ]],
     }
     core_columns = existing([
-        "test_index", "score", "objective_score", "final_balance",
+        "test_index", "objective_score", *OBJECTIVE_COLUMNS[:-1], "score", "final_balance",
         "final_balance_without_fee", "total_profit", "realized_profit",
         "unrealized_profit", "open_positions", "total_fees", "saved_money",
         "liquidations", "long_trades", "short_trades",
@@ -1259,9 +1279,13 @@ def _write_best_params_manifest(
     metrics=None,
     candidate_id=None,
     rank=1,
+    selection_qualified=None,
 ):
     """Publish an unambiguous pointer without polluting strategy parameter JSON."""
     metrics = metrics or {}
+    from optimizer_targets import economic_evidence
+    economic = economic_evidence(metrics)
+    selection_qualified = economic['economic_qualified'] and selection_qualified is not False
     key_metrics = {
         key: metrics.get(key) for key in (
             "score", "objective_score", "total_profit_percent", "maximum_drawdown",
@@ -1273,14 +1297,21 @@ def _write_best_params_manifest(
     _write_json(Path(output_dir) / "best_params_manifest.json", {
         "schema_version": 1,
         "recommended_file": "best_params.json",
-        "instruction": ("Research candidate only; no temporally accepted winner is available."
+        "instruction": ("Research candidate only; economic return/risk targets are not met. Use as a search seed."
+                        if not economic['economic_qualified'] else
+                        "Research candidate only; requested validation is not qualified. Use as a search seed."
+                        if not selection_qualified else
+                        "Research candidate only; no temporally accepted winner is available."
                         if status in ('WATCH_research_candidate', 'REJECT_no_accepted_candidate', 'legacy_random_window_research_candidate')
-                        else "Use best_params.json for the selected candidate in this directory."),
+                        else "Selected research candidate; independent validation and sealed Holdout are still required."),
         "status": status,
         "rank": rank,
         "candidate_id": candidate_id,
         "selection_basis": selection_basis,
         "key_metrics": key_metrics,
+        "economic_evidence": economic,
+        "meets_economic_targets": economic['economic_qualified'],
+        "economic_selection_qualified": selection_qualified,
         "file_roles": {
             "best_params.json": "canonical parameters to load",
             "best_candidate_summary.json": "human/audit details when present",
@@ -1304,6 +1335,8 @@ def _write_best_files(output_dir, best, mode, requested_tests, completed, elapse
     _write_json(Path(output_dir) / "best_params.json", best["params"])
     summary = {
         "mode": mode,
+        "objective_policy": OBJECTIVE_POLICY,
+        "best_objective_breakdown": objective_breakdown(best["result"], _score(best["result"])),
         "requested_tests": requested_tests,
         "completed_tests": completed,
         "seed": seed,
@@ -1315,9 +1348,22 @@ def _write_best_files(output_dir, best, mode, requested_tests, completed, elapse
         "best_params": best["params"],
         "best_metrics": best["result"],
     }
+    from optimizer_targets import economic_evidence
+    economic = economic_evidence(best['result'])
+    selection_qualified = (economic['economic_qualified']
+        and not (metadata or {}).get('validation_warning')
+        and ((metadata or {}).get('best_robust_score') is None or metadata['best_robust_score'] > 0)
+        and (not (metadata or {}).get('best_training_metrics')
+             or economic_evidence(metadata['best_training_metrics'])['economic_target_met']))
+    summary.update(economic_evidence=economic,
+        status=('economic_target_met_research_candidate' if selection_qualified else
+                'validation_not_qualified' if economic['economic_qualified'] else 'below_economic_target'),
+        economically_qualified_params_file='best_params.json' if selection_qualified else None)
     if metadata:
         summary.update(metadata)
     _write_json(Path(output_dir) / "optimization_summary.json", summary)
+    if final and not selection_qualified:
+        print('ECONOMIC TARGET / VALIDATION NOT MET: best_params.json is an exploration seed, not an accepted winner.')
     validated = bool(metadata and metadata.get("best_robust_score") is not None)
     _write_best_params_manifest(
         output_dir,
@@ -1334,6 +1380,7 @@ def _write_best_files(output_dir, best, mode, requested_tests, completed, elapse
             ),
         },
         candidate_id=f"test-{best['index']}",
+        selection_qualified=selection_qualified,
     )
 
 
@@ -1350,6 +1397,8 @@ def _result_row(keys, index, params, result, duration, objective_score=None, err
         realized_profit = result.get("total_profit", 0)
     realized_profit = float(realized_profit or 0)
     row["objective_score"] = objective_score
+    if payload:
+        row.update(objective_columns(payload, _score(payload)))
     row.update(error=error, parameters_json=dumps(params), result_json=dumps(payload),
                evaluation_timestamp=_timestamp_now())
     row["profit_per_trade"] = (
@@ -1364,12 +1413,12 @@ def _result_fieldnames(keys):
         column for column in RESULT_COLUMNS
         if column != "score" and column not in IMPORTANT_RESULT_COLUMNS
     ]
-    return [
-        "test_index", "objective_score", "score",
+    return list(dict.fromkeys([
+        "test_index", "objective_score", "score", *OBJECTIVE_COLUMNS,
         *IMPORTANT_RESULT_COLUMNS, *metrics,
         "profit_per_trade", "duration_s", *keys,
         "error", "parameters_json", "result_json", "evaluation_timestamp",
-    ]
+    ]))
 
 
 def _parse_grid_csv_value(raw, values):
@@ -1509,16 +1558,90 @@ def _validate_top_candidates(records, args, workers, chunksize):
             "duration": duration,
             "error": error,
             "training_result": train["result"],
-            "training_time_normalized_score": _time_normalized_score(
-                _score(train["result"]), train_candles
+            "training_time_normalized_score": _comparable_objective_score(
+                _objective_score(train["result"]), train_candles, train["result"]
             ),
-            "validation_time_normalized_score": _time_normalized_score(
-                _score(result), validation_candles
+            "validation_time_normalized_score": _comparable_objective_score(
+                _objective_score(result), validation_candles, result
             ),
             "robust_score": robust_score,
         })
     validated.sort(key=lambda item: item["robust_score"], reverse=True)
     return (validated[0] if validated else None), validated
+
+
+def _audit_parameter_neighbors(records, args, grid, start, end, output_dir, score_key='robust_score'):
+    """Perturb finalists only on the specified selection window, never holdout."""
+    from optimizer_neighborhood import parameter_neighbors, neighbor_evidence
+    limit = max(0, int(getattr(args, 'neighbor_tests', 0)))
+    if not limit or not records:
+        return records
+    top = max(1, int(getattr(args, 'neighbor_top', 3)))
+    adapter = _adapter_from_args(args)
+    ordered = sorted(records, key=lambda r: _finite_number(r.get(score_key))
+                     if _finite_number(r.get(score_key)) is not None else -math.inf, reverse=True)
+    def signature(params):
+        return json.dumps(params, sort_keys=True)
+    known = {signature(r['params']): r['result'] for r in records if r.get('result') and not r.get('error')}
+    plans, pending = [], {}
+    for record in ordered[:top]:
+        center = _objective_score(record.get('result'))
+        if not math.isfinite(center) or _finite_number(record.get(score_key)) is None:
+            continue
+        neighbors = parameter_neighbors(record['params'], grid, adapter, limit=limit,
+                                        seed=getattr(args, 'seed', 42))
+        plans.append((record, center, neighbors))
+        for params in neighbors:
+            if signature(params) not in known:
+                pending[signature(params)] = params
+    tasks = list(enumerate(pending.values(), 1))
+    strategy_spec = adapter.identifier
+    fixed_warmup = _maximum_candidate_warmup(strategy_spec, {}, tasks) if tasks else None
+    workers = max(1, int(getattr(args, 'workers', 1) or 1))
+    evaluated = []
+    if tasks and workers > 1:
+        with multiprocessing.Pool(workers, initializer=_init_worker,
+                initargs=(start, end, {}, True, True, strategy_spec, True, fixed_warmup)) as pool:
+            evaluated = list(pool.imap_unordered(_evaluate_task, tasks, chunksize=1))
+    elif tasks:
+        evaluated = [_evaluate_candidate(i, p, {}, start, end, strategy_spec=strategy_spec,
+                     research=True, indicator_warmup_candles=fixed_warmup) for i, p in tasks]
+    observations = []
+    for index, params, result, duration, error in evaluated:
+        known[signature(params)] = result if not error else None
+        observations.append(dict(index=index, params=params, result=result, duration=duration, error=error))
+    audits = []
+    for record, center, neighbors in plans:
+        scores = [_objective_score(known.get(signature(p)), min_trades=getattr(args, 'min_trades', 0),
+                                   max_drawdown=getattr(args, 'max_drawdown', None))
+                  for p in neighbors]
+        evidence = neighbor_evidence(center, scores, len(neighbors))
+        record['neighbor_audit'] = evidence
+        record['pre_neighbor_score'] = record[score_key]
+        record[score_key] -= evidence['neighbor_penalty']
+        audits.append(dict(params=record['params'], **evidence))
+    # Every considered finalist must receive the same audit. Unmeasured rows
+    # cannot defeat measured rows by avoiding the extra checks.
+    considered = [r for r, _, _ in plans]
+    _write_json(Path(output_dir) / 'parameter_neighborhood.json', dict(
+        policy=OBJECTIVE_POLICY, range=[start, end], requested_per_candidate=limit,
+        evaluated=len(evaluated), reused=len(known) - len(evaluated), audits=audits,
+        observations=observations, ranking_scope='audited shortlist only'))
+    return sorted(considered, key=lambda r: r[score_key], reverse=True) if considered else ordered
+
+
+def _audit_auto_validation_neighbors(records, args, grid, start, end, output_dir):
+    """Audit validation metrics without replacing the finalist's final result."""
+    centers = []
+    for row in records:
+        metric = row.get('stage_metrics', {}).get('validation')
+        if metric:
+            centers.append({**row, 'result': metric,
+                            '_neighbor_original_result': row.get('result')})
+    audited = _audit_parameter_neighbors(centers, args, grid, start, end, output_dir)
+    for row in audited:
+        row['result'] = row.pop('_neighbor_original_result')
+    return audited
 
 
 def _auto_ranges(args, resolved_end):
@@ -1616,6 +1739,7 @@ def _auto_configuration(args, profile, grid, base_tune, base_description, resolv
         **({'max_drawdown_termination_limit': args.max_drawdown_termination_limit}
            if getattr(args,'max_drawdown_termination_limit',None) is not None else {}),
         "strategy": adapter.identifier,
+        "objective_policy": OBJECTIVE_POLICY,
         "data_file": str(data_file.resolve()) if data_file is not None else None,
         "timeframe": getattr(args, "_detected_timeframe", adapter.timeframe),
         "parameter_grid_source": getattr(args, "param_grid", None),
@@ -1666,6 +1790,8 @@ def _auto_feature_configuration(args):
             getattr(args, "auto_surrogate_max_samples", SURROGATE_MAX_TRAINING_SAMPLES)
         ),
         "walk_forward_folds": int(args.auto_walk_forward_folds),
+        "neighbor_tests": int(getattr(args, 'neighbor_tests', 0)),
+        "neighbor_top": int(getattr(args, 'neighbor_top', 3)),
         "walk_forward_top": int(args.auto_walk_forward_top),
         "walk_forward_stability_penalty": float(
             args.auto_walk_forward_stability_penalty
@@ -1748,6 +1874,8 @@ def _restore_auto_resume_args(args, state):
         "surrogate_pool_multiplier": "auto_surrogate_pool",
         "surrogate_trees": "auto_surrogate_trees",
         "walk_forward_folds": "auto_walk_forward_folds",
+        "neighbor_tests": "neighbor_tests",
+        "neighbor_top": "neighbor_top",
         "walk_forward_top": "auto_walk_forward_top",
         "walk_forward_stability_penalty": "auto_walk_forward_stability_penalty",
     }
@@ -2674,9 +2802,9 @@ def _auto_stage_fieldnames(keys):
         column for column in RESULT_COLUMNS
         if column != "score" and column not in IMPORTANT_RESULT_COLUMNS
     ]
-    return [
+    return list(dict.fromkeys([
         "candidate_id", "cycle", "stage", "range_start", "range_end",
-        "objective_score", "time_normalized_score", "score",
+        "objective_score", "time_normalized_score", "score", *OBJECTIVE_COLUMNS,
         *IMPORTANT_RESULT_COLUMNS, *metrics,
         "profit_per_trade", "range_candles", "duration_s", *keys, "error",
         "monthly_returns_json", "required_trades", "required_directional_trades",
@@ -2685,7 +2813,7 @@ def _auto_stage_fieldnames(keys):
         "all_rejection_reasons",
         "extra_metrics_json",
         "result_json",
-    ]
+    ]))
 
 
 def _upgrade_auto_stage_csv(path, keys):
@@ -2703,8 +2831,8 @@ def _upgrade_auto_stage_csv(path, keys):
     for row in rows:
         range_candles = _range_candle_count(row["range_start"], row["range_end"])
         row["range_candles"] = range_candles
-        row["time_normalized_score"] = _time_normalized_score(
-            row.get("objective_score"), range_candles
+        row["time_normalized_score"] = _comparable_objective_score(
+            row.get("objective_score"), range_candles, result_from_row(row, RESULT_COLUMNS)
         )
     _write_rows_atomic(path, list(dict.fromkeys([*_auto_stage_fieldnames(keys), *existing_fields])), rows)
 
@@ -2746,6 +2874,9 @@ def _auto_result_row(keys, candidate_id, cycle, stage, range_start, range_end,
     row.update({key: params[key] for key in keys})
     if result:
         row.update({key: result.get(key) for key in RESULT_COLUMNS})
+        # Computed fields also belong to the general monthly report schema.
+        # A plug-in need not supply them; never replace them with missing hints.
+        row.update(objective_columns(result, _score(result)))
         closed_trades = int(result.get("closed_trades", 0) or 0)
         realized_profit = result.get("realized_profit")
         if realized_profit is None:
@@ -2796,7 +2927,7 @@ def _read_auto_stage_records(path, candidates, strategy_adapter=None, base_tune=
                     range_candles = None
             normalized_score = _parse_metric(row.get("time_normalized_score"))
             if normalized_score is None:
-                normalized_score = _time_normalized_score(raw_score, range_candles)
+                normalized_score = _comparable_objective_score(raw_score, range_candles, result)
             records[row["candidate_id"]] = {
                 "candidate_id": row["candidate_id"],
                 "params": candidate["params"],
@@ -3203,8 +3334,8 @@ def _run_auto_stage_observations(
                             max_drawdown=args.max_drawdown,
                         )
                         objective_score = value if math.isfinite(value) else None
-                        normalized_score = _time_normalized_score(
-                            objective_score, range_candles
+                        normalized_score = _comparable_objective_score(
+                            objective_score, range_candles, result
                         )
                 gated = dict(params=params, result=result, objective_score=objective_score,
                              time_normalized_score=normalized_score, range_candles=range_candles, error=error)
@@ -3591,6 +3722,8 @@ def _flatten_hall_record(record, keys, rank, state=None):
     )
     for metric in metric_names:
         row[f"final_{metric}"] = final_metrics.get(metric)
+    if final_metrics and ((state or {}).get('config') or {}).get('objective_policy') == OBJECTIVE_POLICY:
+        row.update(objective_columns(final_metrics, _score(final_metrics)))
     row.update(_monthly_performance_summary(final_metrics.get("monthly_returns")))
     row.update({key: final_metrics.get(key) for key in MONTHLY_COLUMNS})
     if state is not None:
@@ -3614,8 +3747,15 @@ def _flatten_hall_record(record, keys, rank, state=None):
 def _candidate_summary(record, rank, parameter_file, state=None):
     from optimizer_evidence import CandidateEvidence
     final_metrics = record.get("stage_metrics", {}).get("final", {}) or {}
+    report_policy = ((state or {}).get('config') or {}).get('objective_policy')
     summary = {
         "rank": rank,
+        "objective_policy": report_policy or 'legacy-unversioned',
+        "stage_objective_breakdowns": {
+            stage: objective_breakdown(metrics, _score(metrics))
+            for stage, metrics in record.get('stage_metrics', {}).items()
+            if stage != 'walk_forward'  # This is a composite of fold objectives.
+        } if report_policy == OBJECTIVE_POLICY else {},
         "candidate_id": record.get("candidate_id"),
         "decision": record.get("decision", "WATCH"),
         "decision_scope": record.get("decision_scope"),
@@ -4142,6 +4282,7 @@ def _write_auto_reports(output_dir, hall, importance, state, keys, excel_enabled
     )
     summary = {
         "mode": "auto",
+        "objective_policy": (state.get('config') or {}).get('objective_policy', 'legacy-unversioned'),
         "optimizer_version": state.get("version", 1),
         "status": state["status"],
         "cycles_completed": state["cycles_completed"],
@@ -4369,6 +4510,8 @@ def run_auto_optimization(args, grid=None):
             grid = profiles[profile]
     grid = _adapter_from_args(args).validate_profile(
         grid, profile_name='saved checkpoint' if saved_config else profile)
+    if saved_config:
+        assert_objective_policy(saved_config)
     if saved_config:
         base_tune = dict(saved_config.get("base_tune") or {})
         base_description = saved_config.get("base_source", "saved checkpoint")
@@ -5197,6 +5340,10 @@ def run_auto_optimization(args, grid=None):
                     return hall[0] if hall else None
 
             finalists = _combine_auto_stage_records(stage_results, average_ties=optimizer_features.get('direction_focus', False))
+            if getattr(args, 'neighbor_tests', 0) and finalists:
+                # The center and its neighbors must share the SAME window.
+                finalists = _audit_auto_validation_neighbors(finalists, args, grid,
+                    *ranges['validation'], cycle_dir)
             for finalist in finalists:
                 finalist['temporal_required'] = True
                 finalist.update(_auto_candidate_decision(finalist))
@@ -5965,7 +6112,7 @@ def _run_random_window_audit(args, candidates, output_dir, block, final_end, *, 
             objective = _objective_score(
                 result, min_trades=audit_min_trades, max_drawdown=args.max_drawdown
             )
-            comparable = _time_normalized_score(objective, end - start)
+            comparable = _comparable_objective_score(objective, end - start, result)
             records.append({
                 "test_index": test_index,
                 "candidate_id": candidate_id,
@@ -6623,6 +6770,7 @@ def run_nested_walk_forward(args, grid=None):
         "folds": folds,
         "selection_feedback": "train and inner validation only; OOS tests never feed selection",
         "settings": {
+            "objective_policy": OBJECTIVE_POLICY,
             **({'max_drawdown_termination_limit': args.max_drawdown_termination_limit}
                if getattr(args,'max_drawdown_termination_limit',None) is not None else {}),
             "research_tests": args.research_tests,
@@ -6971,6 +7119,9 @@ def run_nested_walk_forward(args, grid=None):
         ),
         "minimum_completed_folds": len(completed) >= args.min_oos_folds,
         "minimum_qualified_folds": len(qualified_oos) >= args.min_oos_folds,
+        "economic_targets_each_oos_fold": bool(completed) and all(
+            economic_evidence(fold['oos_result'])['economic_target_met']
+            for fold in completed),
         "minimum_total_oos_trades": (
             total_oos_trades >= args.min_total_oos_trades
         ),
@@ -7315,6 +7466,7 @@ def run_sealed_holdout(args):
             and int(record["result"].get("closed_trades", 0) or 0)
             >= int(args.holdout_min_trades)
             and float(record["result"].get("total_profit_percent", 0.0)) > 0
+            and economic_evidence(record['result'])['economic_qualified']
             and int(record["result"].get("liquidations", 0) or 0) == 0
             and (
                 not args.require_positive_ci
@@ -7345,6 +7497,7 @@ def run_sealed_holdout(args):
             and all(scenario_gates.values())
         ),
         "acceptance_requirements": {
+            "economic_targets": asdict(DEFAULT_TARGETS),
             "minimum_trades_per_scenario": int(args.holdout_min_trades),
             "maximum_drawdown_percent": float(args.holdout_max_drawdown),
             "positive_total_return": True,
@@ -7417,6 +7570,7 @@ def run_staged_optimization(args):
 
     staged_config = {
         "strategy": _adapter_from_args(args).identifier,
+        "objective_policy": OBJECTIVE_POLICY,
         "phases": [list(item) for item in staged_phases],
         "stage_cycles": int(args.stage_cycles),
         "snapshot_cycles": int(args.snapshot_cycles),
@@ -7714,11 +7868,16 @@ def run_optimization(args, grid=None):
     manifest_path = output_dir / 'parameter_profile.json'
     active_profile = getattr(args, '_profile_metadata', {}).get(profile)
     profile_manifest = dict(strategy=_adapter_from_args(args).identifier, active_profile=active_profile,
+                            objective_policy=OBJECTIVE_POLICY,
+                            neighbor_tests=int(getattr(args, 'neighbor_tests', 0)),
+                            neighbor_top=int(getattr(args, 'neighbor_top', 3)),
                             parameter_grid=grid, grid_fingerprint=fingerprint(grid),
                             canonical_domain_fingerprint=fingerprint(_adapter_from_args(args).parameter_domains),
                             base_config_fingerprint=fingerprint(_adapter_from_args(args).default_values(base_tune)))
-    if getattr(args, 'resume', False) and manifest_path.is_file():
-        previous_manifest = _load_json(manifest_path)
+    if getattr(args, 'resume', False) and (
+            manifest_path.is_file() or (output_dir / 'optimization_results.csv').is_file()):
+        previous_manifest = _load_json(manifest_path, {})
+        assert_objective_policy(previous_manifest)
         assert_resume_profile(previous_manifest.get('active_profile'), active_profile or {})
         if previous_manifest != profile_manifest:
             raise ValueError('Search profile or base configuration changed; start a new experiment')
@@ -7761,6 +7920,7 @@ def run_optimization(args, grid=None):
             record["params"] = _freeze_strategy_tune(
                 strategy_adapter, record["params"]
             )
+            record['objective_score'] = objective(record['result'])
         completed = len(ranked)
         failed = sum(bool(record.get('error')) for record in ranked)
         resume_signatures = {
@@ -7769,9 +7929,9 @@ def run_optimization(args, grid=None):
         if ranked:
             next_index = max(record["index"] for record in ranked) + 1
         ranked = [record for record in ranked if not record.get('error')]
-        ranked.sort(key=lambda item: objective(item["result"]), reverse=True)
+        ranked.sort(key=lambda item: item['objective_score'], reverse=True)
         best = next(
-            (record for record in ranked if math.isfinite(objective(record["result"]))),
+            (record for record in ranked if math.isfinite(record['objective_score'])),
             None,
         )
         del ranked[max(
@@ -7790,6 +7950,7 @@ def run_optimization(args, grid=None):
 
     run_metadata = {
         "strategy": strategy_spec,
+        "objective_policy": OBJECTIVE_POLICY,
         "parameter_grid_source": getattr(args, "param_grid", None),
         "profile": profile,
         "optimized_parameters": list(keys),
@@ -7800,6 +7961,7 @@ def run_optimization(args, grid=None):
     }
 
     print(f"Mode: {args.mode} | tests: {requested_tests:,} | workers: {workers}")
+    print(f"Objective: {OBJECTIVE_POLICY}")
     print(f"Profile: {profile} ({len(keys)} parameters) | base: {base_description}")
     print(f"Range: {start} -> {end}")
 
@@ -7878,18 +8040,19 @@ def run_optimization(args, grid=None):
                 ))
                 record = {
                     "index": index,
+                    "objective_score": result_objective,
                     "params": effective_params,
                     "result": result,
                     "duration": duration,
                 }
                 ranked.append(record)
-                ranked.sort(key=lambda item: objective(item["result"]), reverse=True)
+                ranked.sort(key=lambda item: item['objective_score'], reverse=True)
                 del ranked[max(
                     getattr(args, "top_n", 20), args.elite_size,
                     getattr(args, "validation_top", 20),
                 ):]
                 improved = math.isfinite(result_objective) and (
-                    best is None or objective(result) > objective(best["result"])
+                    best is None or result_objective > best['objective_score']
                 )
                 if improved:
                     best = record
@@ -7924,7 +8087,7 @@ def run_optimization(args, grid=None):
                     count = min(batch_size, requested_tests - completed)
                     elites = [
                         record for record in ranked[:args.elite_size]
-                        if math.isfinite(objective(record["result"]))
+                        if math.isfinite(record['objective_score'])
                     ]
                     progress = completed / max(1, requested_tests)
                     candidates = generator.generate(count, elites=elites, progress=progress)
@@ -7964,6 +8127,17 @@ def run_optimization(args, grid=None):
     validated_best, validation_records = _validate_top_candidates(
         ranked, args, workers, chunksize,
     )
+    if getattr(args, 'neighbor_tests', 0):
+        if validation_records:
+            validation_records = _audit_parameter_neighbors(validation_records, args, grid,
+                _parse_bound(args.validation_start), _parse_bound(args.validation_end), output_dir)
+            validated_best = validation_records[0] if validation_records else None
+        elif ranked:
+            for record in ranked:
+                record['robust_score'] = objective(record['result'])
+            ranked = _audit_parameter_neighbors(ranked, args, grid, start, end, output_dir)
+            best = ranked[0] if ranked else best
+        run_metadata['parameter_neighborhood_audit'] = str(output_dir / 'parameter_neighborhood.json')
     if validation_records:
         _write_json(output_dir / "validation_results.json", validation_records)
         run_metadata.update({
@@ -8022,7 +8196,7 @@ def run_optimization(args, grid=None):
     if workbook_path is not None:
         print(f"Excel report: {workbook_path}")
     if best:
-        print(f"Best score: {_score(best['result']):.4f}")
+        print(f"Best objective: {objective(best['result']):.4f} | raw strategy score: {_score(best['result']):.4f}")
         print(f"USE THIS PARAMETER FILE: {output_dir / 'best_params.json'}")
         print(f"Winner guide: {output_dir / 'best_params_manifest.json'}")
     return best
@@ -8217,6 +8391,8 @@ def _main(argv=None):
         raise SystemExit("--overfit-penalty cannot be negative")
     if args.top_n <= 0:
         raise SystemExit("--top-n must be greater than zero")
+    if args.neighbor_tests < 0 or args.neighbor_top < 1:
+        raise SystemExit('--neighbor-tests must be nonnegative and --neighbor-top positive')
     if args.excel_top < 0:
         raise SystemExit("--excel-top cannot be negative")
     if sum(bool(value) for value in (args.research, args.sealed_holdout, args.auto)) > 1:

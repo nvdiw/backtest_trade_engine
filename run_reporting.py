@@ -111,7 +111,12 @@ def format_backtest_log(result, start, end):
         f"Losing months (net return < 0%): {result['monthly_loss_months']}",
         f"Months below 8%: {result['monthly_8pct_missed_months']}",
         f"Monthly loss stop enabled: {str(result['monthly_loss_stop_enabled']).lower()}",
-        f"Total score: {result['score']}",
+        f"Raw performance score: {result['score']}",
+        f"Total score: {value('objective_score')} | Policy: {result.get('objective_policy', 'unavailable')}",
+        f"Profitable months: {result['monthly_positive_months']} / {result['calendar_months']} | "
+        f"Monthly reliability index: {value('monthly_reliability_score')} / 100",
+        f"Economic targets qualified: {result.get('economic_qualified', False)} | "
+        f"Reasons: {', '.join(result.get('economic_reasons', [])) or 'none'}",
     ]
     if result.get('monthly_partial_months'):
         lines.insert(-1, f"Partial months included: {result['monthly_partial_months']}")
@@ -152,7 +157,10 @@ def publish_backtest(engine, result, parameters, start, end, first_balance, mont
                     'Total profit': result['total_profit'], 'Total profit %': result['total_profit_percent'],
                     'Realized profit': result.get('realized_profit'), 'Unrealized profit': result.get('unrealized_profit'),
                     'Total fees': result['total_fees'], 'Saved money': result.get('saved_money')},
-        'Performance': {'Optimizer score': result['score'], 'Maximum drawdown %': result['maximum_drawdown'],
+        'Performance': {'Raw performance score': result['score'], 'Monthly objective score': result.get('objective_score'),
+                        'Monthly reliability index / 100': result.get('monthly_reliability_score'),
+                        'Economic targets qualified': result.get('economic_qualified'),
+                        'Maximum drawdown %': result['maximum_drawdown'],
                         'Win rate %': result['win_rate'], 'Profit factor': result.get('profit_factor'),
                         'Expectancy %': result.get('expectancy_percent'), 'Calmar ratio': result.get('calmar_ratio'),
                         'Profitable months': result.get('profit_months'), 'Losing months': result.get('loss_months'),
@@ -163,6 +171,7 @@ def publish_backtest(engine, result, parameters, start, end, first_balance, mont
         'Short': engine._overview_side_metrics('Short', result),
         'Strategy': {'Name': result.get('strategy_name', 'Strategy'), **parameters},
     }
+    sections['Monthly scoring'] = result.get('score_breakdown', {})
     for prefix in ('rsi', 'scale'):
         values = {key: value for key, value in result.items() if key.startswith(prefix + '_') or '_' + prefix + '_' in key}
         if values:

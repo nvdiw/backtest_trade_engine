@@ -38,6 +38,9 @@ class ReportJob:
         # Serialize/validate everything before replacing any existing artifact.
         payload, params = portable(result), portable(parameters)
         summary = portable(summary_row(result))
+        from monthly_equity import EQUITY_COLUMNS, result_monthly_equity
+        from monthly_dashboard import monthly_dashboard_html
+        capital = result_monthly_equity(result, parameters)
         # An older completion index must not advertise a partially refreshed set.
         for name in ('artifact_manifest.json', 'report_index.html'):
             (self.directory / name).unlink(missing_ok=True)
@@ -46,6 +49,9 @@ class ReportJob:
         atomic_csv(self.directory / 'run_summary.csv', SUMMARY_COLUMNS, [summary])
         atomic_csv(self.directory / 'metric_availability.csv',
                    ('metric', 'value', 'unit', 'status', 'reason'), portable(rows))
+        atomic_csv(self.directory / 'monthly/monthly_equity.csv', EQUITY_COLUMNS, capital)
+        with atomic_export_path(self.directory / 'monthly_dashboard.html') as temporary:
+            temporary.write_text(monthly_dashboard_html(capital, result), encoding='utf-8')
         write_json(self.directory / 'output_contract.json', dict(schema_version=SCHEMA_VERSION,
                    report_kind='backtest', columns=list(SUMMARY_COLUMNS), metrics=rows))
         log = '\n'.join(['REPORT JOB | backtest | schema '+str(SCHEMA_VERSION),
@@ -54,15 +60,15 @@ class ReportJob:
         with atomic_export_path(self.directory / 'job.log') as temporary:
             temporary.write_text(log, encoding='utf-8')
         if excel:
-            self._result_workbook(summary, rows, payload, params)
+            self._result_workbook(summary, rows, payload, params, capital)
         else:
             (self.directory / 'run_report.xlsx').unlink(missing_ok=True)
             coverage = [dict(chart=key, status='DISABLED', reason='Excel generation was disabled for this report job')
-                        for key in ('monthly_returns','directional_profit')]
+                        for key in ('monthly_returns','directional_profit','monthly_capital')]
             write_json(self.directory / 'chart_coverage.json', coverage)
         self.publish_index('backtest')
 
-    def _result_workbook(self, summary, rows, result, parameters):
+    def _result_workbook(self, summary, rows, result, parameters, capital):
         """Use the project's shared Excel renderer and palette, including for minimal plugins."""
         import pandas as pd
         from openpyxl import Workbook
@@ -92,18 +98,19 @@ class ReportJob:
                 text = 'Full value available in result.json: '+key
             extra_rows.append({'Field': key, 'Value': text})
         write_table(book, 'Plugin Data', pd.DataFrame(extra_rows, columns=['Field', 'Value']))
-        coverage = []
+        from monthly_dashboard import add_monthly_dashboard
+        capital_coverage = add_monthly_dashboard(book, capital)
+        coverage = [capital_coverage[0]]
         for key, title, sheet, frame, x, y in (
-                ('monthly_returns', 'Recorded monthly returns', monthly, months, 'month',
-                 'return_fraction' if months.return_fraction.notna().any() else 'net_return_percent'),
-                ('directional_profit', 'Recorded directional profit (cash)', direction, sides, 'direction', 'profit')):
+                ('directional_profit', 'Recorded directional profit (cash)', direction, sides, 'direction', 'profit'),):
             prior = len(getattr(book, '_chart_manifest', []))
             chart(book, sheet, sheet, list(frame).index(x)+1, list(frame).index(y)+1, title, 'J2')
             made = len(getattr(book, '_chart_manifest', [])) > prior
             coverage.append(dict(chart=key, status='GENERATED' if made else 'UNAVAILABLE',
                                  reason='' if made else 'No finite recorded observations for '+y))
+        coverage.append(capital_coverage[1])
         write_table(book, 'Chart Coverage', pd.DataFrame(coverage))
-        style_report(book)
+        style_report(book, excluded_sheets=('Dashboard', 'Monthly Capital'))
         from openpyxl.styles import Font, Alignment
         import math
         for name in ('Run', 'Parameters', 'Plugin Data'):
@@ -150,11 +157,13 @@ class ReportJob:
                    dict(schema_version=SCHEMA_VERSION, report_kind=kind, artifacts=artifacts))
         links = ''.join('<li><a href="'+quote(item['path'], safe='/')+'">'+html.escape(item['path'])+
                         '</a> <span>'+f"{item['bytes']:,}"+' bytes</span></li>' for item in artifacts)
+        monthly_link = ('<p><a href="monthly_dashboard.html">Monthly capital and profit dashboard</a></p>'
+                        if (self.directory / 'monthly_dashboard.html').is_file() else '')
         page = ('<!doctype html><html lang="en"><meta charset="utf-8"><title>Report outputs</title>'
                 '<style>body{font:16px system-ui;max-width:1000px;margin:40px auto;padding:20px;'
                 'color:#183153}a{color:#1463a5}li{padding:7px}span{color:#53677c}</style>'
                 '<h1>Report outputs</h1><p>'+html.escape(kind)+' | schema '+str(SCHEMA_VERSION)+
-                '</p><ul>'+links+'</ul></html>')
+                '</p>'+monthly_link+'<ul>'+links+'</ul></html>')
         with atomic_export_path(self.directory / 'report_index.html') as temporary:
             temporary.write_text(page, encoding='utf-8')
 

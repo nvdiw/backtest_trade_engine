@@ -858,3 +858,9 @@ class TradeCSVLogger:
 
             from report_style import style_report
             style_report(wb)
+            if monthly_report is not None:
+                from monthly_equity import capital_from_months
+                from monthly_dashboard import add_monthly_dashboard
+                capital = capital_from_months(monthly_report[1],
+                    summary_values.get('balance_before'), summary_values.get('balance_after'))
+                add_monthly_dashboard(wb, capital, sheet=dashboard_ws, start_row=25)

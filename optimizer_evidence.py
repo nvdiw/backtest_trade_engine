@@ -85,10 +85,14 @@ def finite(value, default=0.0):
 
 
 def profit_evidence(result):
-    """0..1 target; losers stay below neutral even when best in a weak batch.
+    """0..1 target; sub-target profits stay below neutral in a weak batch.
 
-    Net return already includes execution costs: do not subtract fees twice.
-    Monthly downside and trade count reduce trust in fragile positive returns.
+    Compounded monthly net return already includes execution costs: do not
+    subtract fees twice. Monthly downside, worst month and trade count reduce
+    trust in fragile positive returns without accumulating annual profits.
+    With monthly observations, the absolute economic objective supplies this
+    signal, using zero raw-score credit. Legacy plug-ins without a monthly
+    series retain their old signal; they cannot pass economic acceptance.
     This is a search heuristic, not a probability or an independent validation.
     """
     from evaluation_termination import hard_rejected
@@ -97,11 +101,32 @@ def profit_evidence(result):
     trades = max(0, finite(result.get('closed_trades')))
     if not trades or finite(result.get('liquidations')) > 0:
         return 0.0
-    profit = finite(result.get('total_profit_percent'))
+    from optimizer_targets import economic_evidence
+    economic = economic_evidence(result)
+    if economic['economic_observed']:
+        from optimizer_objective import objective_score
+        # Absolute financial feedback must not inherit the strategy's arbitrary
+        # raw-score scale or accumulate that scale over longer test windows.
+        score = objective_score(result, 0.)
+        if not math.isfinite(score):
+            return 0.0
+        signal = math.tanh(score / 50)
+        if not economic['economic_qualified']:
+            # A continuous search score is not economic acceptance. Keep a
+            # gradient below neutral, even near the hard qualification boundary.
+            signal = -1 / (1 + math.exp(max(-700., min(700., score / 25))))
+        # Weak positive profits stay below neutral; low support never makes a
+        # negative observation look better than a fully measured loss.
+        if signal > 0:
+            signal *= min(1., math.sqrt(trades / 100))
+        return .5 + .5 * signal
+    from optimizer_objective import monthly_net_return
+    profit = finite(monthly_net_return(result))
     drawdown = abs(finite(result.get('maximum_drawdown')))
     months = [finite(value) * 100 for value in result.get('monthly_returns', []) or []]
     downside = math.sqrt(statistics.fmean([min(0, value) ** 2 for value in months])) if months else 0
-    signal = math.tanh(profit / max(1, drawdown + downside))
+    worst = abs(min(0., min(months))) if months else 0.
+    signal = math.tanh(profit / max(1, drawdown + downside + worst))
     confidence = min(1.0, math.sqrt(trades / 100))
     if profit > 0:
         # Missing monthly evidence cannot receive the maximum confidence.

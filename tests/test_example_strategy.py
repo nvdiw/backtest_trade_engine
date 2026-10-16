@@ -53,6 +53,9 @@ class ExampleStrategyTests(unittest.TestCase):
             self.assertEqual(result['closed_trades'], 1)
             self.assertEqual((result['long_trades'], result['short_trades']), (1, 0))
             self.assertEqual(engine.positions, [])
+            self.assertEqual(result['objective_policy'], 'monthly-targets-v6')
+            self.assertIn('objective_score', result)
+            self.assertIn('monthly_reliability_score', result)
 
     def test_positions_are_read_only_and_guard_entry(self):
         engine = self.execution()

@@ -1,0 +1,52 @@
+{
+  "strategy": "ma",
+  "parameter_sha256": "69bf7fb669083aad9f6ab1e14db901107a0b280f95338254b0b8e1111941226e",
+  "params_file_sha256": "a08aec102b8c43efb1f981833adf586306795fcc0fa2756cc43d611fc272826e",
+  "start": "2024-10-01",
+  "end_exclusive": "2026-10-01",
+  "timeframe": "15m",
+  "data_file": "data_candle/btc_15m_data_2018_to_2026.csv",
+  "data_sha256": "039da2dd17d8f4d987f133594aac89846100e5bf63f353677a4f38f6a816faca",
+  "environment": {
+    "python": "3.13.9",
+    "pandas": "2.3.3",
+    "numpy": "2.3.3"
+  },
+  "result": {
+    "total_profit_percent": 18.104087,
+    "final_balance": 1181.040873,
+    "maximum_drawdown": -3.306877,
+    "closed_trades": 341,
+    "monthly_returns": [
+      0.01249932901698192,
+      0.028450474005652815,
+      -0.005354691385797472,
+      0.0004371903035700342,
+      0.004111234073894021,
+      0.011199068591312145,
+      0.0001620859602438074,
+      0.0028613331952673793,
+      -0.009938883741371862,
+      -0.005085897831114794,
+      0.005180015749391531,
+      0.004217443412285249,
+      0.011909965428143154,
+      0.014521201548020946,
+      -0.027136512778940358,
+      0.025461413449507697,
+      0.025446677059387524,
+      0.020349136054803818,
+      0.014779853682886035,
+      0.009918416071876823,
+      0.0053453618589967,
+      0.004358192844443387,
+      0.0002921207596555675,
+      0.0147400079134401
+    ]
+  },
+  "positive_months": 20,
+  "economic_qualified": false,
+  "selection": "Most positive months among ten recent reference models; frozen before continuous 24-month replay.",
+  "historical_replay": true,
+  "globally_unseen": false
+}

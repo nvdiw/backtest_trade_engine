@@ -7,7 +7,9 @@ from optimize import _auto_candidate_decision, _flatten_hall_record, _candidate_
 
 class DirectionalEvidenceTests(unittest.TestCase):
     def record(self):
-        metrics = dict(total_profit_percent=10, maximum_drawdown=-2, liquidations=0,
+        metrics = dict(total_profit_percent=100 * (1.08 ** 4 - 1), maximum_drawdown=-2, liquidations=0,
+                       monthly_returns=[.08] * 4, calendar_months=4, monthly_full_months=4,
+                       monthly_observed_months=4, closed_trades=244,
                        long_trades=2, short_trades=242, long_profit=80, short_profit=20)
         return dict(robust_score=90, recency_score=85, stage_consistency_score=90,
                     worst_stage_percentile=.8, cycle=1, candidate_id='test',
