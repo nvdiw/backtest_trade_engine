@@ -35,6 +35,8 @@ class PulseStrategy:
         self.rearm_short = memoryview(features['close'] >= features['lower']).toreadonly()
         self.next_exists = memoryview(np.r_[np.diff(features['ns']) == self.interval_ns, False]).toreadonly()
         self.signal_ready = memoryview(features['ready'] & np.isfinite(features['atr']) & (features['atr'] > 0)).toreadonly()
+        self.side_ready = {side: self.quality.get(side + '_ready', self.signal_ready)
+                           for side in ('long', 'short')}
         self.position, self.stop, self.pending = (None, None, None)
         self.initial_risk, self.entry_boundary, self.stop_reason = (0.0, 0.0, 'stop_exit')
         self.best_close_gain = 0.0
@@ -204,7 +206,8 @@ class PulseStrategy:
             if self.time_only[self.position.side]:
                 held_bars = i - self.position.entry_index + 1
                 expired = (self.ns[i] + self.interval_ns - self.ns[self.position.entry_index]
-                           >= self.cfg.max_hold_minutes * MINUTE_NS if self.cfg.max_hold_minutes
+                           >= self.side_settings[self.position.side]['max_hold_minutes'] * MINUTE_NS
+                           if self.side_settings[self.position.side]['max_hold_minutes']
                            else held_bars >= self.side_settings[self.position.side]['max_hold_bars'])
                 if expired:
                     self.pending = {'kind': 'exit'}
@@ -253,7 +256,11 @@ class PulseStrategy:
             elif self.side_settings[self.position.side]['stagnation_exit_bars'] and held_bars >= self.side_settings[self.position.side]['stagnation_exit_bars'] and (self.best_close_gain < self.initial_risk * self.side_settings[self.position.side]['stagnation_min_progress_r']):
                 self.pending = {'kind': 'exit', 'reason': 'stagnation_exit'}
                 self.emit('stagnation_signal', i, side=self.position.side, best_progress_r=float(self.best_close_gain / self.initial_risk), held_bars=held_bars)
-            elif self.cfg.max_hold_minutes and self.ns[i] + self.interval_ns - self.ns[self.position.entry_index] >= self.cfg.max_hold_minutes * MINUTE_NS or (not self.cfg.max_hold_minutes and held_bars >= self.side_settings[self.position.side]['max_hold_bars']):
+            elif (self.side_settings[self.position.side]['max_hold_minutes']
+                  and self.ns[i] + self.interval_ns - self.ns[self.position.entry_index]
+                  >= self.side_settings[self.position.side]['max_hold_minutes'] * MINUTE_NS
+                  or not self.side_settings[self.position.side]['max_hold_minutes']
+                  and held_bars >= self.side_settings[self.position.side]['max_hold_bars']):
                 self.pending = {'kind': 'exit'}
                 self.emit('time_signal', i, side=self.position.side)
             if self.render_chart and self.pending:
@@ -265,6 +272,8 @@ class PulseStrategy:
             return
         long_raw, short_raw = ((self.raw_long[i], self.raw_short[i]) if self.raw_breakouts is raw_breakouts
                               else self.raw_breakouts(self.close[i], self.upper[i], self.lower[i]))
+        long_raw = long_raw and self.side_ready['long'][i]
+        short_raw = short_raw and self.side_ready['short'][i]
         for direction, raw in (('long', long_raw), ('short', short_raw)):
             if not raw:
                 self.confirmations[direction] = 0

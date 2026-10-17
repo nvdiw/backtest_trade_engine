@@ -13,6 +13,10 @@ class PulseConfig:
     signal_timeframe_minutes: int = 0  # 0 preserves the original single-timeframe strategy.
     signal_ema_period: int = 50
     max_hold_minutes: int = 0  # Wall-clock limit; 0 uses the legacy candle limit.
+    long_signal_ema_period: int | None = None
+    short_signal_ema_period: int | None = None
+    long_max_hold_minutes: int | None = None
+    short_max_hold_minutes: int | None = None
     breakout_lookback_bars: int = 30
     stop_atr_mult: float = 2.0
     max_hold_bars: int = 30
@@ -245,6 +249,9 @@ CANONICAL_PARAMETER_DOMAINS.update({
 CANONICAL_PARAMETER_DOMAINS.update(
     enable_long=[False, True], enable_short=[False, True],
     signal_ema_period=[30, 50, 80], max_hold_minutes=[60, 120, 180])
+CANONICAL_PARAMETER_DOMAINS.update({
+    f'{side}_{key}': list(CANONICAL_PARAMETER_DOMAINS[key])
+    for side in ('long', 'short') for key in ('signal_ema_period', 'max_hold_minutes')})
 
 
 
@@ -336,7 +343,8 @@ def build_strategy_config(tune=None):
                 raise ValueError('Multi-timeframe Pulse requires legacy optional filters/exits disabled; use pulse_mtf_breakout.json')
             if (side_value(cfg,side,'entry_confirmation_bars') != 1
                     or side_value(cfg,side,'breakout_channel_wick_weight') != 1
-                    or side_value(cfg,side,'take_profit_r') <= 0 or cfg.max_hold_minutes <= 0):
+                    or side_value(cfg,side,'take_profit_r') <= 0
+                    or side_value(cfg,side,'max_hold_minutes') <= 0):
                 raise ValueError('Multi-timeframe Pulse requires one confirmation, wick channels, positive target R and max_hold_minutes')
     if (not 0 <= cfg.daily_loss_limit_percent < 100 or cfg.daily_profit_target_percent < 0
             or cfg.max_entries_per_day < 0 or cfg.activity_min_entries_per_day < 0
@@ -347,6 +355,8 @@ def build_strategy_config(tune=None):
     if cfg.atr_period != 20:
         raise ValueError('Pulse fixes atr_period=20')
     for side in ('long','short'):
+        if side_value(cfg, side, 'signal_ema_period') < 1 or side_value(cfg, side, 'max_hold_minutes') < 0:
+            raise ValueError('Signal EMA must be positive and hold minutes nonnegative for each side')
         if any(side_value(cfg,side,key) <= 0 for key in SIGNAL_KEYS):
             raise ValueError('Lookback, hold bars and ATR multiplier must be positive')
     for side in ('long', 'short'):
@@ -463,3 +473,8 @@ def optimizer_scope_search(grid, tune, trade_side=None, optimize_side=None):
 def optimizer_candidate_defaults(grid, tune=None):
     from strategy_search_space import candidate_defaults
     return candidate_defaults(grid, tune, build_strategy_config)
+
+
+def optimizer_materialize_search_space(grid, tune):
+    from strategy_search_space import materialize_search_space
+    return materialize_search_space(grid, tune, build_strategy_config)

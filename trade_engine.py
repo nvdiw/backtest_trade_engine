@@ -295,7 +295,6 @@ class TradeEngine:
         # self.just_one_time = True
 
     @staticmethod
-    @lru_cache(maxsize=4)
     def load_market_data(
         start="2025-01-01",
         end="2026-02-23",
@@ -306,8 +305,8 @@ class TradeEngine:
         """Resolve and cache an inclusive start/exclusive end candle range.
 
         Optimization workers call the strategy many times for the same range.  The
-        cached immutable market arrays avoid re-reading and parsing the CSV for
-        every candidate in a worker process.
+        source cache avoids re-reading and parsing an unchanged CSV for every
+        candidate. Resolve runtime overrides and file revisions before lookup.
         """
         from runtime_settings import market_selection, apply_process_policy
         apply_process_policy()
@@ -322,6 +321,12 @@ class TradeEngine:
                 warmup_candles=warmup_candles,
             )
 
+        return TradeEngine._load_legacy_market_data(start, end, warmup_candles)
+
+    @staticmethod
+    @lru_cache(maxsize=4)
+    def _load_legacy_market_data(start, end, warmup_candles):
+        """Preserve the no-source loader and its legacy mocking surface."""
         start_index = get_candle_index(start) if isinstance(start, str) else int(start)
         end_index = get_candle_index(end) if isinstance(end, str) else int(end)
         if end_index <= start_index:
@@ -373,6 +378,15 @@ class TradeEngine:
             **{name: values[warmup_offset:] for name, values in history.items()},
             **{f"history_{name}": values for name, values in history.items()},
         }
+
+    @staticmethod
+    def _clear_market_data_cache():
+        from market_data import clear_market_data_cache
+        clear_market_data_cache()
+        TradeEngine._load_legacy_market_data.cache_clear()
+
+    # Preserve the public reset hook used by runtime sessions and integrations.
+    load_market_data.__func__.cache_clear = _clear_market_data_cache.__func__
 
     @staticmethod
     def create_chart_state(optimize=False, plot_penalties=True, enabled=None):
@@ -1185,6 +1199,7 @@ class TradeEngine:
             'pnl': pnl,
             'pnl_no_fee': pnl_no_fee,
             'pnl_percent': pnl_percent,
+            'cooldown_triggered': pnl_percent_without_leverage >= 4,
             'count_closed_orders': count_closed_orders,
             'equity_curve': equity_curve,
             'max_drawdown': max_drawdown,
@@ -1453,6 +1468,7 @@ class TradeEngine:
             'profits_lst': profits_lst,
             'total_profit_percent': total_profit_percent,
             'pnl_percent': pnl_percent,
+            'cooldown_triggered': pnl_percent_without_leverage >= 4,
             'count_closed_orders': count_closed_orders,
             'equity_curve': equity_curve,
             'max_drawdown': max_drawdown,

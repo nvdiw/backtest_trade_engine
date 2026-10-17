@@ -66,6 +66,7 @@ from optimizer_candidates import (
 from optimizer_policy import required_directional_trades, apply_directional_gate
 from optimizer_objective import (
     OBJECTIVE_POLICY, OBJECTIVE_COLUMNS, objective_score, objective_breakdown,
+    selection_key, robust_objective,
     objective_columns, assert_objective_policy, score_months,
 )
 from optimizer_targets import DEFAULT_TARGETS, economic_evidence
@@ -488,8 +489,10 @@ def _robust_validation_score(
     if not math.isfinite(validation_score):
         return -math.inf
     optimistic_gap = max(0.0, train_score - validation_score)
-    return (.6 * min(train_score, validation_score) + .4 * validation_score
-            - overfit_penalty * optimistic_gap)
+    legacy = (.6 * min(train_score, validation_score) + .4 * validation_score
+              - overfit_penalty * optimistic_gap)
+    evidence = robust_objective([train_result, validation_result])
+    return min(legacy, evidence['robust_objective_score']) if evidence['robust_objective_available'] else legacy
 
 
 def _time_normalized_score(score, range_candles):
@@ -1566,7 +1569,11 @@ def _validate_top_candidates(records, args, workers, chunksize):
             ),
             "robust_score": robust_score,
         })
-    validated.sort(key=lambda item: item["robust_score"], reverse=True)
+    validated.sort(key=lambda item: (
+        math.isfinite(item['robust_score'])
+        and all(selection_key(item[k])[0] for k in ('training_result', 'result')),
+        item['robust_score'],
+    ), reverse=True)
     return (validated[0] if validated else None), validated
 
 
@@ -1578,8 +1585,13 @@ def _audit_parameter_neighbors(records, args, grid, start, end, output_dir, scor
         return records
     top = max(1, int(getattr(args, 'neighbor_top', 3)))
     adapter = _adapter_from_args(args)
-    ordered = sorted(records, key=lambda r: _finite_number(r.get(score_key))
-                     if _finite_number(r.get(score_key)) is not None else -math.inf, reverse=True)
+    def rank(record):
+        value = _finite_number(record.get(score_key))
+        feasible = value is not None and selection_key(record.get('result'))[0]
+        if record.get('training_result'):
+            feasible = feasible and selection_key(record['training_result'])[0]
+        return feasible, value if value is not None else -math.inf
+    ordered = sorted(records, key=rank, reverse=True)
     def signature(params):
         return json.dumps(params, sort_keys=True)
     known = {signature(r['params']): r['result'] for r in records if r.get('result') and not r.get('error')}
@@ -1627,7 +1639,7 @@ def _audit_parameter_neighbors(records, args, grid, start, end, output_dir, scor
         policy=OBJECTIVE_POLICY, range=[start, end], requested_per_candidate=limit,
         evaluated=len(evaluated), reused=len(known) - len(evaluated), audits=audits,
         observations=observations, ranking_scope='audited shortlist only'))
-    return sorted(considered, key=lambda r: r[score_key], reverse=True) if considered else ordered
+    return sorted(considered, key=rank, reverse=True) if considered else ordered
 
 
 def _audit_auto_validation_neighbors(records, args, grid, start, end, output_dir):
@@ -2956,9 +2968,9 @@ def _auto_stage_best(records):
     def rank(record):
         objective = _record_comparable_score(record)
         if objective is not None:
-            return 1, objective
+            return 1, *selection_key(record.get('result'), search_score=objective)
         score = _finite_number((record.get("result") or {}).get("score"))
-        return 0, score if score is not None else -math.inf
+        return 0, False, score if score is not None else -math.inf, -math.inf
 
     return max(records, key=rank) if records else None
 
@@ -3507,6 +3519,7 @@ def _aggregate_walk_forward_records(fold_records, candidates, stability_penalty)
             else:
                 result[prefix + 'win_rate'] = None
         result["score"] = composite if math.isfinite(composite) else None
+        result['objective_observations'] = [record.get('result') for record in records]
         aggregated.append({
             "candidate_id": candidate_id,
             "params": candidate["params"],
@@ -4515,6 +4528,10 @@ def run_auto_optimization(args, grid=None):
     if saved_config:
         base_tune = dict(saved_config.get("base_tune") or {})
         base_description = saved_config.get("base_source", "saved checkpoint")
+        independent_grid, _ = _adapter_from_args(args).materialize_search_space(grid, base_tune)
+        if independent_grid != grid:
+            raise ValueError('Saved campaign couples long/short parameters. Start a new output directory '
+                             'or evolve the campaign to retest independent directions.')
     else:
         base_tune, base_description = _load_base_tune(args)
         if getattr(args, 'auto_learning_target', 'rank') == 'profit-evidence':
@@ -4525,8 +4542,9 @@ def run_auto_optimization(args, grid=None):
         initial_tune = {**base_tune, **((initial or {}).get('params') or {})}
         expanded_grid, expanded_base, args.auto_direction_focus = auto_search_space(
             grid, initial_tune, _adapter_from_args(args))
-        if args.auto_direction_focus:
-            grid, base_tune = expanded_grid, expanded_base
+        grid, base_tune = _adapter_from_args(args).materialize_search_space(expanded_grid, expanded_base)
+    elif not saved_config:
+        grid, base_tune = _adapter_from_args(args).materialize_search_space(grid, base_tune)
     if getattr(args, 'auto_block_search', False):
         args.auto_direction_focus = False
     keys = tuple(grid)
@@ -6658,6 +6676,7 @@ def run_nested_walk_forward(args, grid=None):
     grid = profiles[profile] if grid is None else grid
     base_tune, base_description = _load_base_tune(args)
     adapter = _adapter_from_args(args)
+    grid, base_tune = adapter.materialize_search_space(grid, base_tune)
     resolved_end = (
         _latest_market_end() if args.wf_end == "latest" else args.wf_end
     )
@@ -7860,8 +7879,9 @@ def run_optimization(args, grid=None):
             )
         grid = profiles[profile]
     grid = _adapter_from_args(args).validate_profile(grid, profile_name=profile)
-    keys = tuple(grid)
     base_tune, base_description = _load_base_tune(args)
+    grid, base_tune = _adapter_from_args(args).materialize_search_space(grid, base_tune)
+    keys = tuple(grid)
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     from parameter_profiles import fingerprint, assert_resume_profile
@@ -7912,6 +7932,9 @@ def run_optimization(args, grid=None):
     def objective(result):
         return _objective_score(result, min_trades=min_trades, max_drawdown=max_drawdown)
 
+    def candidate_rank(record):
+        return selection_key(record['result'], search_score=record['objective_score'])
+
     resume = bool(getattr(args, "resume", False))
     resume_signatures = set()
     if resume and results_path.is_file():
@@ -7929,7 +7952,7 @@ def run_optimization(args, grid=None):
         if ranked:
             next_index = max(record["index"] for record in ranked) + 1
         ranked = [record for record in ranked if not record.get('error')]
-        ranked.sort(key=lambda item: item['objective_score'], reverse=True)
+        ranked.sort(key=candidate_rank, reverse=True)
         best = next(
             (record for record in ranked if math.isfinite(record['objective_score'])),
             None,
@@ -8046,13 +8069,13 @@ def run_optimization(args, grid=None):
                     "duration": duration,
                 }
                 ranked.append(record)
-                ranked.sort(key=lambda item: item['objective_score'], reverse=True)
+                ranked.sort(key=candidate_rank, reverse=True)
                 del ranked[max(
                     getattr(args, "top_n", 20), args.elite_size,
                     getattr(args, "validation_top", 20),
                 ):]
                 improved = math.isfinite(result_objective) and (
-                    best is None or result_objective > best['objective_score']
+                    best is None or candidate_rank(record) > candidate_rank(best)
                 )
                 if improved:
                     best = record
@@ -8327,7 +8350,10 @@ def _main(argv=None):
             args._indicator_warmup_enabled = bool(seed['indicator_warmup'])
     if args.list_params:
         print(f'Strategy: {args._strategy_adapter.identifier} | profile: {args.profile}')
-        for key, values in args._parameter_profiles[args.profile].items():
+        tune, _ = _load_base_tune(args)
+        listed_grid, _ = args._strategy_adapter.materialize_search_space(
+            args._parameter_profiles[args.profile], tune)
+        for key, values in listed_grid.items():
             print(f'{key}: {values}')
         return
     if args.list_profiles:

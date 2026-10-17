@@ -41,8 +41,8 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
              floor('Entry score / 100', signal['entry_score'], setting('entry_score_min')),
              floor('ATR / estimated round-trip cost', signal['atr_cost_ratio'], setting('min_atr_cost_ratio'))]
     if cfg.signal_timeframe_minutes:
-        lines += [f"Signal timeframe: {cfg.signal_timeframe_minutes}m closed candles; EMA {cfg.signal_ema_period}: {number(signal['trend'])}; previous: {number(signal['trend_previous'])}",
-                  f"Wall-clock hold limit: {cfg.max_hold_minutes} minutes; fixed intrabar target {setting('take_profit_r')} R, stop checked first"]
+        lines += [f"Signal timeframe: {cfg.signal_timeframe_minutes}m closed candles; EMA {setting('signal_ema_period')}: {number(signal['trend'])}; previous: {number(signal['trend_previous'])}",
+                  f"Wall-clock hold limit: {setting('max_hold_minutes')} minutes; fixed intrabar target {setting('take_profit_r')} R, stop checked first"]
     elif setting('trend_ma_bars'):
         lines += [f"Trend MA ({setting('trend_ma_bars')} bars): {number(signal['trend'])}; "
                   f"previous: {number(signal['trend_previous'])}; price and slope aligned with {side} (passed)"]
@@ -61,7 +61,7 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
               f"filled stop risk: {number(position.position_size*signal['distance'])} (before costs/gaps)",
               f"Exposure cap: {number(setting('max_gross_exposure'))}x | margin allocation cap: "
               f"{number(setting('trade_amount_percent')*100)}%",
-              (f"Maximum hold: {cfg.max_hold_minutes} minutes" if cfg.max_hold_minutes else f"Maximum hold: {setting('max_hold_bars')} bars"),
+              (f"Maximum hold: {setting('max_hold_minutes')} minutes" if setting('max_hold_minutes') else f"Maximum hold: {setting('max_hold_bars')} bars"),
               (f"Fixed intrabar profit target: {number(setting('take_profit_r'))} R; stop-first collision handling" if cfg.signal_timeframe_minutes
                else f"Close-confirmed profit target: {number(setting('take_profit_r'))} R (0 disables)"),
               f"Profit protection: activate at {number(setting('profit_protect_activation_r'))} R; exit after {number(setting('profit_giveback_r'))} R giveback (0 giveback disables)",

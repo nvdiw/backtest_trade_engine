@@ -53,7 +53,8 @@ def prepare_ma_backtest(
 
     long_cfg = directional_config(cfg, 'long')
     short_cfg = directional_config(cfg, 'short')
-    independent_directions = long_cfg != short_cfg or not (cfg.long_enabled and cfg.short_enabled)
+    # Equal parameter values never imply shared mutable execution state.
+    independent_directions = True
     cooldowns = {'long': -1, 'short': -1}
     # Load preceding candles only to seed rolling/Wilder indicators. They are
     # excluded from trading, reporting, charts, and performance statistics.
@@ -83,7 +84,10 @@ def prepare_ma_backtest(
 
     market_file = Path(market.get('data_file', data_file or DATA_FILE))
     data_stat = market_file.stat()
-    range_key = (str(market_file.resolve()), data_stat.st_mtime_ns, data_stat.st_size, market['data_start'], market['end'], warmup_offset)
+    # Use the revision attached to the loaded arrays, rather than assigning a
+    # newly observed file timestamp to data that may have been loaded earlier.
+    data_revision = market.get('data_revision', (data_stat.st_mtime_ns, data_stat.st_size))
+    range_key = (str(market_file.resolve()), *data_revision, market['data_start'], market['end'], warmup_offset)
 
     def _cached_indicator(kind, key, builder):
         return _get_cached_indicator(kind, range_key, key, builder)
@@ -242,7 +246,7 @@ def prepare_ma_backtest(
 
     # variables of rsi on monthly filter
     rsi_cooldowns = {'long': dict(rsi_in_cooldown=False, rsi_last_index_stop_loss_bar=0)}
-    rsi_cooldowns['short'] = dict(rsi_cooldowns['long']) if independent_directions else rsi_cooldowns['long']
+    rsi_cooldowns['short'] = dict(rsi_cooldowns['long'])
 
     first_balance = balance
     tactical_balance = first_balance
@@ -271,10 +275,7 @@ def prepare_ma_backtest(
     short_vol_avg_15_list = short_arrays['vol_avg_15_list']
     short_rsi_list = short_arrays['rsi_list']
     long_state = _new_cross_state()
-    shared_cross = all(
-        (getattr(long_cfg, name) == getattr(short_cfg, name) for name in ('ema_16_period', 'ma_50_period', 'sharp_move_lookback_candles')),
-    )
-    short_state = long_state if shared_cross and not independent_directions else _new_cross_state()
+    short_state = _new_cross_state()
 
     rsi_list = long_rsi_list
     long_cross_events = _cached_indicator(

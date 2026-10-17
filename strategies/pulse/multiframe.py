@@ -3,7 +3,7 @@
 Only complete UTC-aligned buckets participate. EMA restarts after missing
 signal candles; no incomplete bucket or future execution candle is consulted.
 """
-from indicators import segmented_ema
+from indicators import contiguous_bars, segmented_ema
 import numpy as np
 import pandas as pd
 from strategies.pulse.features import rolling_features
@@ -40,15 +40,21 @@ def signal_features(prices, ns, execution_ns, cfg):
     upper, lower, atr, ready = rolling_features(aggregate_high, aggregate_low, aggregate_close,
         aggregate_ns, side_value(cfg,'long','breakout_lookback_bars'),
         side_value(cfg,'short','breakout_lookback_bars'), signal_ns)
-    trend = segmented_ema(aggregate_close, cfg.signal_ema_period, aggregate_ns, signal_ns)
-    previous = np.r_[np.nan, trend[:-1]]
-    previous[np.r_[True, np.diff(aggregate_ns) != signal_ns]] = np.nan
-    ready &= np.isfinite(trend) & np.isfinite(previous)
-    ready_out[last] = ready
     def align(values):
         output = np.full(count, np.nan)
         output[last] = values
         return output
-    quality['long_trend'] = quality['short_trend'] = align(trend)
-    quality['long_trend_previous'] = quality['short_trend_previous'] = align(previous)
+    for side in ('long', 'short'):
+        trend = segmented_ema(aggregate_close, side_value(cfg, side, 'signal_ema_period'), aggregate_ns, signal_ns)
+        previous = np.r_[np.nan, trend[:-1]]
+        previous[np.r_[True, np.diff(aggregate_ns) != signal_ns]] = np.nan
+        quality[side + '_trend'] = align(trend)
+        quality[side + '_trend_previous'] = align(previous)
+        side_ready = np.zeros(count, dtype=bool)
+        side_ready[last] = (
+            (contiguous_bars(aggregate_ns, signal_ns)
+             >= max(side_value(cfg, side, 'breakout_lookback_bars'), 20) + 1)
+            & np.isfinite(atr) & np.isfinite(trend) & np.isfinite(previous))
+        quality[side + '_ready'] = side_ready
+        ready_out |= side_ready
     return align(upper), align(lower), align(atr), ready_out, quality

@@ -160,6 +160,7 @@ class EconomicTargetTests(unittest.TestCase):
         self.assertEqual(observation, original)
         expected = details['objective_raw_contribution'] + details['monthly_total_bonus'] - sum(
             details[k] for k in ('monthly_downside_penalty', 'monthly_worst_month_penalty',
+            'monthly_floor_shortfall_penalty', 'monthly_tail_penalty', 'monthly_bad_ratio_penalty',
             'monthly_concentration_penalty', 'absolute_drawdown_penalty', 'economic_score_penalty',
             'nonpositive_return_penalty'))
         self.assertAlmostEqual(expected, details['qualification_score'])

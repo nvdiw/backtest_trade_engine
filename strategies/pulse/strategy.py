@@ -34,7 +34,8 @@ MINUTE_NS = 60_000_000_000
 def required_indicator_warmup(config):
     cfg = config if isinstance(config,PulseConfig) else build_strategy_config(config)
     if cfg.signal_timeframe_minutes:
-        return (max(cfg.signal_ema_period, side_value(cfg,'long',SIGNAL_KEYS[0]),
+        return (max(*(side_value(cfg, side, 'signal_ema_period') for side in ('long', 'short')),
+                    side_value(cfg,'long',SIGNAL_KEYS[0]),
                     side_value(cfg,'short',SIGNAL_KEYS[0]),20)+1)*cfg.signal_timeframe_minutes
     return max(side_value(cfg,'long',SIGNAL_KEYS[0]),side_value(cfg,'short',SIGNAL_KEYS[0]),20,
                80 if any(side_value(cfg, side, 'max_atr_expansion') for side in ('long', 'short')) else 0,
@@ -67,7 +68,8 @@ def _prepare(market,cfg,now,interval_ns=MINUTE_NS):
            side_value(cfg,'long',SIGNAL_KEYS[0]),side_value(cfg,'short',SIGNAL_KEYS[0]),
            side_value(cfg,'long','trend_ma_bars'),side_value(cfg,'short','trend_ma_bars'))
     if cfg.signal_timeframe_minutes:
-        key += (cfg.signal_timeframe_minutes, cfg.signal_ema_period)
+        key += (cfg.signal_timeframe_minutes, side_value(cfg, 'long', 'signal_ema_period'),
+                side_value(cfg, 'short', 'signal_ema_period'))
     if key not in _FEATURE_CACHE:
         if (np.diff(ns) <= 0).any() or (np.diff(ns) % interval_ns != 0).any():
             raise ValueError('Pulse requires increasing timestamps aligned to the selected timeframe')
@@ -87,6 +89,14 @@ def _prepare(market,cfg,now,interval_ns=MINUTE_NS):
             _FEATURE_CACHE[key] = (*rolling_features(high,low,close,ns,key[-4],key[-3],interval_ns,key[-6],key[-5]),
                                   quality_features(close,volume,ns,key[-2],key[-1],interval_ns))
             _FEATURE_CACHE[key][4]['atr_expansion'] = atr_expansion(_FEATURE_CACHE[key][2], ns, interval_ns)
+            from indicators import contiguous_bars
+            count = contiguous_bars(ns, interval_ns)
+            for side in ('long', 'short'):
+                _FEATURE_CACHE[key][4][side + '_ready'] = (
+                    count >= max(side_value(cfg, side, 'breakout_lookback_bars'), 20) + 1)
+            upper, lower, atr, _, quality = _FEATURE_CACHE[key]
+            _FEATURE_CACHE[key] = (upper, lower, atr,
+                                  quality['long_ready'] | quality['short_ready'], quality)
         while len(_FEATURE_CACHE) > (2 if cfg.signal_timeframe_minutes else 8):
             _FEATURE_CACHE.popitem(last=False)
     _FEATURE_CACHE.move_to_end(key)
@@ -239,3 +249,4 @@ REQUIRES_PROFILE_SOURCES = True
 
 from strategies.pulse.config import optimizer_inherited_parameter, optimizer_scope_search
 from strategies.pulse.config import optimizer_candidate_defaults
+from strategies.pulse.config import optimizer_materialize_search_space

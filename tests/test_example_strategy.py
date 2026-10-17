@@ -53,7 +53,7 @@ class ExampleStrategyTests(unittest.TestCase):
             self.assertEqual(result['closed_trades'], 1)
             self.assertEqual((result['long_trades'], result['short_trades']), (1, 0))
             self.assertEqual(engine.positions, [])
-            self.assertEqual(result['objective_policy'], 'monthly-targets-v6')
+            self.assertEqual(result['objective_policy'], 'monthly-targets-v7')
             self.assertIn('objective_score', result)
             self.assertIn('monthly_reliability_score', result)
 

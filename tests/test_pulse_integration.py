@@ -37,7 +37,8 @@ class PulseIntegrationTests(unittest.TestCase):
                 optimize.main(common+['--mode','grid','--start','200','--end','900','-w','2',
                                       '--output-dir',str(output)])
             best=pulse.load_strategy_tune(output/'best_params.json')
-            self.assertIn(best['breakout_lookback_bars'],[15,20])
+            for side in ('long', 'short'):
+                self.assertIn(best[side + '_breakout_lookback_bars'], [15, 20])
             self.assertEqual(best['risk_per_trade'],.0025)
             self.assertNotIn('ema_16_period',best)
             manifest=json.loads((output/'research_manifest.json').read_text())
@@ -63,7 +64,9 @@ class PulseIntegrationTests(unittest.TestCase):
             state=json.loads((auto/'auto_state.json').read_text())
             self.assertEqual(state['cycles_completed'],2)
             self.assertEqual(state['config']['strategy'],pulse.IDENTIFIER)
-            self.assertEqual(set(state['config']['parameter_grid']), set(json.loads(grid.read_text())))
+            from strategy_adapter import resolve_strategy
+            expanded, _ = resolve_strategy('pulse').materialize_search_space(json.loads(grid.read_text()), {})
+            self.assertEqual(state['config']['parameter_grid'], expanded)
             snapshot = auto/'snapshots/cycles_000002'
             snapshot_manifest = json.loads((snapshot/'manifest.json').read_text())
             self.assertEqual(snapshot_manifest['cycle'], 2)

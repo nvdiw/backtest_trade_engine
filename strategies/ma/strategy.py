@@ -285,6 +285,16 @@ def _display(enabled, message):
         print(message)
 
 
+def _record_side_cooldown(cooldowns, side, result):
+    """Only a close that actually starts a cooldown may update its own side.
+
+    The account retains its last cooldown for capital-policy compatibility;
+    an unchanged account value can belong to the opposite direction.
+    """
+    if result is not None and result.get('cooldown_triggered', False):
+        cooldowns[side] = result['cooldown_until_index']
+
+
 def _make_handlers(prepared):
     atr_ratio = prepared.get('atr_ratio')
     cfg = prepared.get('cfg')
@@ -292,10 +302,8 @@ def _make_handlers(prepared):
     consecutive_losses = prepared.get('consecutive_losses')
     consecutive_losses_month_stop_filter = prepared.get('consecutive_losses_month_stop_filter')
     consecutive_losses_stop_until_month = prepared.get('consecutive_losses_stop_until_month')
-    cooldown_until_index = prepared.get('cooldown_until_index')
     cooldowns = prepared.get('cooldowns')
     high_prices = prepared.get('high_prices')
-    independent_directions = prepared.get('independent_directions')
     long_adx = prepared.get('long_adx')
     long_atr = prepared.get('long_atr')
     long_atr_ma = prepared.get('long_atr_ma')
@@ -385,8 +393,6 @@ def _make_handlers(prepared):
         nonlocal long_ready, loss_streak_until_month_stop, short_ready, stop_trading_until_new_month_by_losses
         i = context.index
         execution_i = i + 1
-        if not independent_directions:
-            cooldowns['long'] = cooldowns['short'] = cooldown_until_index
         long_ready = (
             long_ema_16[i] is not None
             and long_ma_50[i] is not None
@@ -433,7 +439,7 @@ def _make_handlers(prepared):
         return True
 
     def on_candle(context):
-        nonlocal atr_ratio, consecutive_losses, cooldown_until_index, long_filtered_profit_scale_entries
+        nonlocal atr_ratio, consecutive_losses, long_filtered_profit_scale_entries
         nonlocal long_loss_scale_entries, long_loss_scale_entry_attempts, long_profit_scale_entries, long_profit_scale_entry_attempts
         nonlocal loss_streak_until_month_stop, short_filtered_profit_scale_entries, short_loss_scale_entries, short_loss_scale_entry_attempts
         nonlocal short_profit_scale_entries, short_profit_scale_entry_attempts, skip_trades_left, stop_trading_until_new_month_by_losses
@@ -461,10 +467,7 @@ def _make_handlers(prepared):
                     ))
                     context = receipt.context
                     updates = receipt.result
-                    cooldown_until_index = context.account.cooldown_until_index
-                    cooldowns['long'] = context.account.cooldown_until_index
-                    if not independent_directions:
-                        cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                    _record_side_cooldown(cooldowns, 'long', updates)
                     profit_order = updates['profit']
                     if long_close_points is not None:
                         long_close_points.append((execution_i, close_price))
@@ -498,10 +501,7 @@ def _make_handlers(prepared):
                     ))
                     context = receipt.context
                     updates = receipt.result
-                    cooldown_until_index = context.account.cooldown_until_index
-                    cooldowns['short'] = context.account.cooldown_until_index
-                    if not independent_directions:
-                        cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                    _record_side_cooldown(cooldowns, 'short', updates)
                     profit_order = updates['profit']
                     if short_close_points is not None:
                         short_close_points.append((execution_i, close_price))
@@ -547,10 +547,7 @@ def _make_handlers(prepared):
                         ))
                         context = receipt.context
                         updates = receipt.result
-                        cooldown_until_index = context.account.cooldown_until_index
-                        cooldowns['long'] = context.account.cooldown_until_index
-                        if not independent_directions:
-                            cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                        _record_side_cooldown(cooldowns, 'long', updates)
                         if updates is not None:
                             trade_reason = 'rsi_ma_strategy'
                             position = receipt.position
@@ -595,10 +592,7 @@ def _make_handlers(prepared):
                         ))
                         context = receipt.context
                         updates = receipt.result
-                        cooldown_until_index = context.account.cooldown_until_index
-                        cooldowns['short'] = context.account.cooldown_until_index
-                        if not independent_directions:
-                            cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                        _record_side_cooldown(cooldowns, 'short', updates)
                         if updates is not None:
                             trade_reason = 'rsi_ma_strategy'
                             position = receipt.position
@@ -625,7 +619,6 @@ def _make_handlers(prepared):
             last_candle_move = abs(close_prices[i] - open_prices[i]) / open_prices[i]
         else:
             last_candle_move = 0
-        skip_remaining_candle = False
         for _long_pass in (None,):
             if not long_ready:
                 break
@@ -638,11 +631,9 @@ def _make_handlers(prepared):
                     entry_reasons = []
                     if long_cfg.atr_filter == True:
                         if long_atr[i] is None or long_atr_ma[i] is None:
-                            skip_remaining_candle = not independent_directions
                             continue
                         atr_ratio = long_atr[i] / long_atr_ma[i]
                         if atr_ratio < long_cfg.entry_atr_threshold:
-                            skip_remaining_candle = not independent_directions
                             continue
                     if long_state['last_cross_dir'] == 'bull' and long_state['last_cross_index'] is not None:
                         if i > long_state['last_cross_index']:
@@ -700,7 +691,6 @@ def _make_handlers(prepared):
                             skip_trades_left -= 1
                             long_state['last_trade_cross_index'] = long_state['last_cross_index']
                             _display(verbose, f'⏭️ SKIP LONG | skips left: {skip_trades_left}')
-                            skip_remaining_candle = not independent_directions
                             continue
                         entry_reason_text = build_score_reason_text(
                             'LONG ENTRY SCORE REASONS',
@@ -721,10 +711,7 @@ def _make_handlers(prepared):
                         ))
                         context = receipt.context
                         updates = receipt.result
-                        cooldown_until_index = context.account.cooldown_until_index
-                        cooldowns['long'] = context.account.cooldown_until_index
-                        if not independent_directions:
-                            cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                        _record_side_cooldown(cooldowns, 'long', updates)
                         if updates is not None:
                             trade_reason = 'ma_strategy'
                             position = receipt.position
@@ -805,10 +792,7 @@ def _make_handlers(prepared):
                         ))
                         context = receipt.context
                         updates = receipt.result
-                        cooldown_until_index = context.account.cooldown_until_index
-                        cooldowns['long'] = context.account.cooldown_until_index
-                        if not independent_directions:
-                            cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                        _record_side_cooldown(cooldowns, 'long', updates)
                         if updates is not None:
                             if long_scale_entry_reason == 'profit':
                                 long_profit_scale_entries += 1
@@ -944,10 +928,7 @@ def _make_handlers(prepared):
                     ))
                     context = receipt.context
                     updates = receipt.result
-                    cooldown_until_index = context.account.cooldown_until_index
-                    cooldowns['long'] = context.account.cooldown_until_index
-                    if not independent_directions:
-                        cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                    _record_side_cooldown(cooldowns, 'long', updates)
                     if long_close_points is not None:
                         long_close_points.append((execution_i, close_price))
                         if long_close_reasons is not None:
@@ -976,12 +957,6 @@ def _make_handlers(prepared):
                         consecutive_losses = 0
                     if not context.account.trade_power:
                         cooldowns[p.side] = context.account.cooldown_until_index
-        if not independent_directions:
-            cooldown_until_index = cooldowns['long']
-            cooldowns['short'] = cooldown_until_index
-        if skip_remaining_candle:
-            return False
-        skip_remaining_candle = False
         for _short_pass in (None,):
             if not short_ready:
                 break
@@ -994,11 +969,9 @@ def _make_handlers(prepared):
                     entry_reasons = []
                     if short_cfg.atr_filter == True:
                         if short_atr[i] is None or short_atr_ma[i] is None:
-                            skip_remaining_candle = not independent_directions
                             continue
                         atr_ratio = short_atr[i] / short_atr_ma[i]
                         if atr_ratio < short_cfg.entry_atr_threshold:
-                            skip_remaining_candle = not independent_directions
                             continue
                     if short_state['last_cross_dir'] == 'bear' and short_state['last_cross_index'] is not None:
                         if i > short_state['last_cross_index']:
@@ -1059,7 +1032,6 @@ def _make_handlers(prepared):
                             skip_trades_left -= 1
                             short_state['last_trade_cross_index'] = short_state['last_cross_index']
                             _display(verbose, f'⏭️ SKIP SHORT | skips left: {skip_trades_left}')
-                            skip_remaining_candle = not independent_directions
                             continue
                         entry_reason_text = build_score_reason_text(
                             'SHORT ENTRY SCORE REASONS',
@@ -1080,10 +1052,7 @@ def _make_handlers(prepared):
                         ))
                         context = receipt.context
                         updates = receipt.result
-                        cooldown_until_index = context.account.cooldown_until_index
-                        cooldowns['short'] = context.account.cooldown_until_index
-                        if not independent_directions:
-                            cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                        _record_side_cooldown(cooldowns, 'short', updates)
                         if updates is not None:
                             trade_reason = 'ma_strategy'
                             position = receipt.position
@@ -1164,10 +1133,7 @@ def _make_handlers(prepared):
                         ))
                         context = receipt.context
                         updates = receipt.result
-                        cooldown_until_index = context.account.cooldown_until_index
-                        cooldowns['short'] = context.account.cooldown_until_index
-                        if not independent_directions:
-                            cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                        _record_side_cooldown(cooldowns, 'short', updates)
                         if updates is not None:
                             if short_scale_entry_reason == 'profit':
                                 short_profit_scale_entries += 1
@@ -1303,10 +1269,7 @@ def _make_handlers(prepared):
                     ))
                     context = receipt.context
                     updates = receipt.result
-                    cooldown_until_index = context.account.cooldown_until_index
-                    cooldowns['short'] = context.account.cooldown_until_index
-                    if not independent_directions:
-                        cooldowns['long'] = cooldowns['short'] = context.account.cooldown_until_index
+                    _record_side_cooldown(cooldowns, 'short', updates)
                     if short_close_points is not None:
                         short_close_points.append((execution_i, close_price))
                         if short_close_reasons is not None:
@@ -1335,20 +1298,13 @@ def _make_handlers(prepared):
                         consecutive_losses = 0
                     if not context.account.trade_power:
                         cooldowns[p.side] = context.account.cooldown_until_index
-        if not independent_directions:
-            cooldown_until_index = cooldowns['short']
-        if skip_remaining_candle:
-            return False
 
     def on_protective_exit(context, receipt):
-        nonlocal cooldown_until_index, loss_streak_until_month_stop, stop_trading_until_new_month_by_losses
+        nonlocal loss_streak_until_month_stop, stop_trading_until_new_month_by_losses
         i = context.index
         execution_i = i + 1
         p = receipt.position
-        cooldown_until_index = context.account.cooldown_until_index
-        cooldowns[p.side] = cooldown_until_index
-        if not independent_directions:
-            cooldowns["long"] = cooldowns["short"] = cooldown_until_index
+        _record_side_cooldown(cooldowns, p.side, receipt.result)
         liq_updates = receipt.result
         if p.side == 'long':
             if consecutive_losses_month_stop_filter:

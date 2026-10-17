@@ -4,6 +4,7 @@ import statistics
 from evaluation_termination import hard_rejected
 from optimizer_defaults import AUTO_STAGE_ORDER, AUTO_STAGE_WEIGHTS
 from optimizer_learning import _finite_number, _record_comparable_score, _score_percentiles
+from optimizer_objective import robust_objective
 
 
 def _record_percentiles(records, average_ties=False):
@@ -143,9 +144,19 @@ def _combine_auto_stage_records(stage_records, average_ties=False):
         economic = [economic_evidence(stage_metrics[stage]) for stage in
                     ('discovery', 'validation', 'final') if stage in stage_metrics]
         measured = [item for item in economic if item['economic_observed']]
-        if measured:
+        absolute = robust_objective(
+            [stage_metrics[s] for s in completed_stages if s in stage_metrics],
+            [stage_weights[s] for s in completed_stages if s in stage_metrics],
+        )
+        combined_record['relative_robust_score'] = combined_record['robust_score']
+        combined_record.update(absolute)
+        if absolute['robust_objective_available']:
+            # Preserve hard evaluation gates. Percentile is diagnostic only;
+            # an all-losing batch cannot manufacture positive utility.
+            if math.isfinite(combined_record['robust_score']):
+                combined_record['robust_score'] = absolute['robust_objective_score']
+        elif measured:
             deficit = max(item['economic_target_deficit'] for item in measured)
-            combined_record['relative_robust_score'] = combined_record['robust_score']
             combined_record['robust_score'] -= .5 * deficit
         combined_record.update(_auto_candidate_decision(combined_record))
         combined.append(combined_record)
@@ -176,6 +187,9 @@ def _auto_candidate_decision(record):
     liquidations = sum(value for value in liquidation_values if value is not None)
     reject_reasons = []
     recent_selection = record.get('selection_scope') == 'recent_chronological'
+    absolute = robust_objective([m for s,m in stages.items()
+                                if not (recent_selection and s == 'stress')])
+    advanced = absolute['robust_objective_available']
     if recent_selection and 'validation' in stages:
         recent_return = _finite_number(stages['validation'].get('total_profit_percent'))
         if recent_return is None or recent_return <= 0:
@@ -196,9 +210,9 @@ def _auto_candidate_decision(record):
     from optimizer_targets import DEFAULT_TARGETS, economic_evidence
     if final_drawdown is not None and abs(final_drawdown) > DEFAULT_TARGETS.maximum_drawdown_percent:
         reject_reasons.append(f"final drawdown above economic limit ({DEFAULT_TARGETS.maximum_drawdown_percent:g}%)")
-    if worst is not None and worst < 0.10:
+    if not advanced and worst is not None and worst < 0.10:
         reject_reasons.append("worst stage below 10th percentile")
-    if recency is not None and recency < 10:
+    if not advanced and recency is not None and recency < 10:
         reject_reasons.append("recent Validation below 10th percentile" if recent_selection
                               else "recent Discovery below 10th percentile")
     complete = all(stage in stages for stage in AUTO_STAGE_ORDER)
@@ -207,15 +221,16 @@ def _auto_candidate_decision(record):
         reasons = reject_reasons
     elif (
         complete
-        and worst is not None and worst >= 0.50
-        and recency is not None and recency >= 60
-        and consistency is not None and consistency >= 75
+        and ((advanced and robust is not None and robust > 0) or (
+            not advanced and worst is not None and worst >= 0.50
+            and recency is not None and recency >= 60
+            and consistency is not None and consistency >= 75))
         and final_return is not None and final_return > 0
     ):
         decision = "ACCEPT"
         reasons = [
-            "stable across recent Auto stages" if recent_selection else "stable across every Auto stage",
-            "strong recent Validation rank" if recent_selection else "strong recent Discovery rank",
+            "positive absolute utility across measured stages" if advanced else "stable across every Auto stage",
+            "weakest window and dispersion included" if advanced else "strong recent stage rank",
             "positive full-development return",
             "eligible for independent Research validation",
         ]
@@ -291,13 +306,17 @@ def _auto_candidate_rank_key(record):
     def score(key):
         value = _finite_number(record.get(key))
         return value if value is not None else -math.inf
+    absolute = robust_objective([m for s,m in (record.get('stage_metrics') or {}).items()
+        if not (record.get('selection_scope') == 'recent_chronological' and s == 'stress')])
+    deficit = max((item['economic_target_deficit'] for item in
+              [decision['economic_evidence'], *decision['economic_stage_evidence'].values()]), default=100.)
+    neighbor_penalty = .5 * ((record.get('neighbor_audit') or {}).get('neighbor_penalty', 0.) or 0.)
     return (
         decision_priority[decision['decision']],
         int(decision['economic_evidence']['economic_qualified']
             and all(e['economic_target_met'] for e in decision['economic_stage_evidence'].values())),
-        -(max((item['economic_target_deficit'] for item in
-              [decision['economic_evidence'], *decision['economic_stage_evidence'].values()]), default=100.)
-          + .5 * ((record.get('neighbor_audit') or {}).get('neighbor_penalty', 0.) or 0.)),
+        (score('robust_score') - neighbor_penalty if absolute['robust_objective_available']
+         else -(deficit + neighbor_penalty)),
         coverage,
         ((record.get('temporal_evidence') or {}).get('qualified_window_ratio', 0)
          if record.get('temporal_required') else 0),

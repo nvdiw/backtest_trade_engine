@@ -30,11 +30,11 @@ MARKET_COLUMNS = (
 _REPORTED_CLOSE_TIME_NOTICES = set()
 
 
-def _report_close_time_notice(path_key, timeframe, count):
+def _report_close_time_notice(path_key, timeframe, count, revision):
     """One short parent-process notice; worker output must not flood progress."""
     if not count or multiprocessing.current_process().name != 'MainProcess':
         return
-    key = (path_key, timeframe)
+    key = (path_key, timeframe, revision)
     if key in _REPORTED_CLOSE_TIME_NOTICES:
         return
     _REPORTED_CLOSE_TIME_NOTICES.add(key)
@@ -43,7 +43,7 @@ def _report_close_time_notice(path_key, timeframe, count):
 
 
 @lru_cache(maxsize=16)
-def _close_time_notice_count(path_key, timeframe):
+def _close_time_notice_count(path_key, timeframe, revision):
     """Inspect timestamp columns once, without loading OHLCV or changing the CSV."""
     frame = pd.read_csv(path_key, usecols=['Open time', 'Close time'])
     opened = pd.to_datetime(frame['Open time'], utc=True, format='mixed', errors='coerce')
@@ -57,6 +57,12 @@ def _close_time_notice_count(path_key, timeframe):
 
 def _path_key(path: str | Path) -> str:
     return str(Path(path).expanduser().resolve())
+
+
+def _file_revision(path: str | Path) -> tuple[int, int]:
+    """Cheap source identity checked before looking up any cached file content."""
+    stat = Path(path).stat()
+    return stat.st_mtime_ns, stat.st_size
 
 
 def _timeframe_delta(timeframe: str | None) -> pd.Timedelta | None:
@@ -77,7 +83,7 @@ def _timeframe_delta(timeframe: str | None) -> pd.Timedelta | None:
 
 
 @lru_cache(maxsize=16)
-def _open_times(path_key: str) -> pd.Series:
+def _open_times(path_key: str, revision: tuple[int, int]) -> pd.Series:
     raw = pd.read_csv(path_key, usecols=["Open time"])["Open time"]
     # One UTC convention for indexing, inference and the execution arrays.
     # CSV rows can mix ISO strings with/without fractional seconds or offsets.
@@ -90,7 +96,7 @@ def _open_times(path_key: str) -> pd.Series:
 
 
 def clear_market_data_cache() -> None:
-    """Clear timestamp caches after a candle file is replaced in-place."""
+    """Release cached source revisions; normal file updates invalidate automatically."""
     _open_times.cache_clear()
     _inferred_interval.cache_clear()
     _load_market_window.cache_clear()
@@ -99,8 +105,8 @@ def clear_market_data_cache() -> None:
 
 
 @lru_cache(maxsize=16)
-def _inferred_interval(path_key):
-    times = _open_times(path_key)
+def _inferred_interval(path_key, revision):
+    times = _open_times(path_key, revision)
     deltas = times.diff().dropna()
     if (deltas <= pd.Timedelta(0)).any():
         raise ValueError('Open time must be strictly increasing without duplicates')
@@ -139,10 +145,10 @@ class MarketDataSource:
         return _path_key(self.data_file)
 
     def open_times(self) -> pd.Series:
-        return _open_times(self.path_key)
+        return _open_times(self.path_key, _file_revision(self.data_file))
 
     def inferred_interval(self) -> pd.Timedelta:
-        inferred = _inferred_interval(self.path_key)
+        inferred = _inferred_interval(self.path_key, _file_revision(self.data_file))
         if inferred is None:
             declared = _timeframe_delta(self.timeframe)
             if declared is None:
@@ -178,8 +184,10 @@ class MarketDataSource:
         """Report source timing quirks once before optimizer workers start."""
         if multiprocessing.current_process().name == 'MainProcess':
             timeframe = timeframe_label(self.interval())
+            revision = _file_revision(self.data_file)
             _report_close_time_notice(self.path_key, timeframe,
-                                      _close_time_notice_count(self.path_key, timeframe))
+                                      _close_time_notice_count(self.path_key, timeframe, revision),
+                                      revision)
 
     def resolve_index(self, value: Any) -> int:
         if isinstance(value, (int, np.integer)):
@@ -220,6 +228,7 @@ class MarketDataSource:
             data_start,
             start_index,
             end_index,
+            _file_revision(self.data_file),
         )
 
 
@@ -230,6 +239,7 @@ def _load_market_window(
     data_start: int,
     start_index: int,
     end_index: int,
+    revision: tuple[int, int],
 ) -> dict[str, Any]:
     rows_to_read = end_index - data_start
     frame = pd.read_csv(
@@ -262,7 +272,7 @@ def _load_market_window(
             f'{frame["Open time"].iloc[row]!r} -> {frame["Close time"].iloc[row]!r}')
     early = close_ns != expected_close - 1_000_000
     if early.any():
-        _report_close_time_notice(path_key, timeframe, int(early.sum()))
+        _report_close_time_notice(path_key, timeframe, int(early.sum()), revision)
     # Interrupted historical candles can close early. Never make their OHLC
     # available before the nominal boundary or extend a candle across a gap.
     # NumPy bulk formatting avoids Python strftime per candle.
@@ -285,6 +295,7 @@ def _load_market_window(
     source = MarketDataSource(path_key, timeframe)
     return {
         "data_file": path_key,
+        "data_revision": revision,
         "timeframe": timeframe,
         "start": start_index,
         "end": end_index,

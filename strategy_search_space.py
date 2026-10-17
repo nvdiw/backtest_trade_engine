@@ -23,6 +23,24 @@ def candidate_defaults(grid, tune, build):
     return defaults
 
 
+def materialize_search_space(grid, tune, build):
+    """Search inherited trading parameters independently, preserving explicit ranges."""
+    base = values(build(tune))
+    parents = {key for key in base
+               if all(side + '_' + key in base for side in ('long', 'short'))}
+    for key in parents:
+        for side in ('long', 'short'):
+            target = side + '_' + key
+            if base[target] is None:
+                base[target] = base[key]
+    expanded = {}
+    for key, options in grid.items():
+        targets = [side + '_' + key for side in ('long', 'short')] if key in parents else [key]
+        for target in targets:
+            expanded[target] = list(grid.get(target, options))
+    return expanded, base
+
+
 def scope_search(grid, tune, build, trade_side=None, optimize_side=None, side_prefixes=None):
     """Lock trading direction and/or mutation scope using declared config fields."""
     if not trade_side and not optimize_side:

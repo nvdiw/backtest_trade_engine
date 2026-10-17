@@ -1258,13 +1258,14 @@ class ParameterSourceTests(unittest.TestCase):
 
             def fake_strategy(tune, start, end):
                 self.assertEqual(tune["leverage"], 7)
-                return {"score": tune["ema_16_period"], "closed_trades": 0}
+                return {"score": tune["long_ema_16_period"], "closed_trades": 0}
 
             with patch("optimize._init_worker"), patch("optimize.ma_strategy", fake_strategy):
                 best = run_optimization(args, grid={"ema_16_period": [10]})
 
         self.assertEqual(best["params"]["leverage"], 7)
-        self.assertEqual(best["params"]["ema_16_period"], 10)
+        self.assertEqual(best["params"]["long_ema_16_period"], 10)
+        self.assertEqual(best["params"]["short_ema_16_period"], 10)
 
     def test_resume_does_not_repeat_completed_grid_candidates(self):
         args = Namespace(
@@ -1277,7 +1278,7 @@ class ParameterSourceTests(unittest.TestCase):
             args.output_dir = temp_dir
 
             def fake_strategy(tune, start, end):
-                return {"score": tune["ema_16_period"], "closed_trades": 0}
+                return {"score": tune["long_ema_16_period"] + tune["short_ema_16_period"], "closed_trades": 0}
 
             with patch("optimize._init_worker"), patch("optimize.ma_strategy", fake_strategy):
                 run_optimization(args, grid={"ema_16_period": [10, 12]})
@@ -1293,7 +1294,9 @@ class ParameterSourceTests(unittest.TestCase):
             ) as results_file:
                 rows = list(csv.DictReader(results_file))
 
-        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual({(int(row['long_ema_16_period']), int(row['short_ema_16_period'])) for row in rows},
+                         {(10, 10), (10, 12), (12, 10), (12, 12)})
 
     def test_validation_score_penalizes_train_only_performance(self):
         stable = _robust_validation_score({"score": 100}, {"score": 90}, 0.5)

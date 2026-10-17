@@ -82,14 +82,37 @@ def _apply_funnel_learning_scores(history, stage_records):
     }
     discovery_ids = set(stage_percentiles.get("discovery", {}))
     targets = {}
+    absolute_targets = {}
+    recent = any(r.get('selection_scope') == 'recent_chronological'
+                 for rows in stage_records.values() for r in rows)
+    absolute_weights = ({'discovery': .35, 'validation': .40, 'stress': 0.,
+                         'walk_forward': .15, 'final': .10} if recent else weights)
+    maps = {s:{r['candidate_id']:r for r in rows} for s,rows in stage_records.items()
+            if s in absolute_weights and rows and absolute_weights[s] > 0}
+    from optimizer_objective import robust_objective
+    total_weight = sum(absolute_weights[s] for s in maps)
     for candidate_id in discovery_ids:
         targets[candidate_id] = sum(
             weights[stage] * percentiles.get(candidate_id, 0.0)
             for stage, percentiles in stage_percentiles.items()
         )
+        measured = [(rows[candidate_id], absolute_weights[s]) for s,rows in maps.items()
+                    if candidate_id in rows]
+        evidence = robust_objective([r.get('result') for r,w in measured],
+                                    [w for r,w in measured])
+        if evidence['robust_objective_available']:
+            # Unknown later-stage evidence reduces confidence, never becomes a
+            # fabricated financial return. Weak absolute quality stays weak
+            # even if this candidate was the best of its batch.
+            coverage = sum(w for r,w in measured) / total_weight
+            absolute_targets[candidate_id] = max(0., min(1.,
+                (evidence['robust_objective_score'] + 100.) / 200.) - (1. - coverage))
     for record in history:
         candidate_id = record.get("candidate_id")
-        if candidate_id in targets:
+        if candidate_id in absolute_targets:
+            record['learning_score'] = absolute_targets[candidate_id]
+            record['learning_source'] = 'absolute_robust_funnel_quality'
+        elif candidate_id in targets:
             record["learning_score"] = targets[candidate_id]
             record["learning_source"] = "robust_funnel_rank"
     return history

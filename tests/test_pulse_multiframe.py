@@ -98,6 +98,23 @@ class MultiFrameTests(unittest.TestCase):
         self.assertEqual(short_history['events'],extra_history['events'])
         self.assertEqual(self.events(result,'entry'),self.events(short_history,'entry'))
 
+    def test_opposite_ema_lookback_and_hold_do_not_change_active_direction_trades(self):
+        for side in ('long', 'short'):
+            opposite = 'short' if side == 'long' else 'long'
+            frame = market_frame()
+            if side == 'short':
+                old = frame.copy()
+                frame.Open, frame.Close = 200-old.Open, 200-old.Close
+                frame.High, frame.Low = 200-old.Low, 200-old.High
+            tune = {'enable_' + opposite: False, side + '_max_hold_minutes': 60}
+            first = self.run_frame(frame, tune=tune)
+            changed = self.run_frame(frame, tune={**tune, opposite + '_signal_ema_period': 300,
+                opposite + '_breakout_lookback_bars': 200, opposite + '_max_hold_minutes': 180})
+            self.assertTrue(self.events(first, 'entry'))
+            self.assertEqual(self.events(first, 'entry'), self.events(changed, 'entry'))
+            self.assertEqual(self.events(first, 'exit'), self.events(changed, 'exit'))
+            self.assertEqual(self.events(first, 'exit')[0]['bar'], 365)
+
     def test_favorable_gap_at_time_exit_is_capped_at_existing_target(self):
         frame=market_frame()
         frame.loc[425:,['Open','High','Low','Close']]=[110,111,109,110]

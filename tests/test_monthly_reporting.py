@@ -44,7 +44,9 @@ class MonthlyReportingTests(unittest.TestCase):
             detail = pd.read_csv(path.with_name('data_orders_monthly_targets.csv'))
             self.assertEqual(detail['target_status'].tolist(), ['MISSED', 'MET'])
             book = load_workbook(path.with_suffix('.xlsx'))
-            self.assertEqual(book.sheetnames[:3], ['Dashboard', 'Monthly Summary', 'Monthly Goals'])
+            self.assertEqual(book.sheetnames[:3], ['Dashboard', 'Monthly Report', 'All Trades'])
+            self.assertEqual(book['Monthly Report'].sheet_state, 'visible')
+            self.assertEqual(book['Monthly Goals'].sheet_state, 'hidden')
             self.assertEqual(book['Monthly Goals'].max_row, 3)
             book.close()
 

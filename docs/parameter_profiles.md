@@ -58,8 +58,16 @@ supported, with the same domain checks.
 refinement cannot interpolate or extrapolate outside them. Parameters absent
 from the profile stay at the experiment's base configuration and are not
 mutation dimensions. Legal values are never automatically imported into a
-profile. Direction scoping may materialize equivalent inherited aliases and
-explicitly freeze a direction; it never appends a historical off-grid value.
+profile. Grid, Smart, Auto and walk-forward search materialize inherited trading
+parameters into independent long/short dimensions before candidate generation.
+For example, `fast_ema_period: [20, 30]` in Trend Pullback searches all four
+long/short combinations; an explicit `short_fast_ema_period` range takes priority.
+Materialization freezes the effective base values for both directions, so a
+shared default cannot silently override a side in the exported winner.
+Direction scoping can explicitly freeze a direction; it never appends a
+historical off-grid value. Portfolio capital, costs and shared execution settings
+retain their strategy-defined scope. The teaching Example strategy trades long
+only and therefore has no short search dimensions.
 
 Inactive parameters may collapse to a representative value through the strategy
 hook. Candidate projection preserves representability in the active profile.
@@ -67,6 +75,22 @@ hook. Candidate projection preserves representability in the active profile.
 resolved timeframe, mutable/singleton counts, raw Cartesian size and fingerprint.
 The Cartesian count is not an exact count after invariant rejection or
 conditional canonicalization.
+
+The final root `best_params.json` contains the complete selected configuration,
+including long/short overrides. Magnal loads it through the selected plugin's
+own config validator. Copy that file, select the same strategy and use its path
+as the parameter source in Magnal; `config` selects defaults instead. A relative
+path is resolved from the Magnal project root. The strategy package version and
+market/timeframe must match the backtest to reproduce its decisions. Older
+winners remain readable, but a search that formerly coupled the directions
+needs a new output directory to explore the additional combinations.
+
+`python -m unittest tests.test_magnal_parameter_portability -v` compares complete
+configs and execution ledgers in separate processes for all six built-in
+strategies and loads existing root winner files. Magnal is discovered as a
+sibling project, or through `MAGNAL_PROJECT_ROOT`; the test skips when it is
+absent. It uses synthetic candles and does not connect to an exchange or a
+database.
 
 ## Timeframes
 

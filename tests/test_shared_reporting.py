@@ -68,7 +68,7 @@ class SharedReportingTests(unittest.TestCase):
                 self.assertEqual(pd.read_csv(out / 'run_summary.csv').iloc[0]['chart_file'], persisted['chart_file'])
                 self.assertIn('trade_profits', persisted)
                 self.assertIn('monthly_returns', persisted)
-                self.assertEqual(persisted['objective_policy'], 'monthly-targets-v6')
+                self.assertEqual(persisted['objective_policy'], 'monthly-targets-v7')
                 self.assertIn('monthly_reliability_score', persisted)
                 self.assertIn('score_breakdown', persisted)
                 summary = pd.read_csv(out / 'run_summary.csv')

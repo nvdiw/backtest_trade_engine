@@ -224,7 +224,8 @@ class MonthlyObjectiveTests(unittest.TestCase):
         result = observation((.01, .01, .01, -.10), score=1000.)
         details = self.details(result)
         self.assertEqual(details['monthly_consistency_bonus'], 0.)
-        self.assertGreater(details['economic_score_penalty'], 0.)
+        self.assertGreaterEqual(details['economic_score_penalty'], 0.)
+        self.assertGreater(details['monthly_tail_penalty'], 0.)
         self.assertLessEqual(optimize._objective_score(result), 0.)
 
     def test_liquidations_get_no_monthly_reward(self):
@@ -281,6 +282,7 @@ class MonthlyObjectiveTests(unittest.TestCase):
         details = self.details(result)
         expected = (details['objective_raw_contribution'] + details['monthly_total_bonus']
                     - sum(details[key] for key in ('monthly_downside_penalty',
+                        'monthly_floor_shortfall_penalty', 'monthly_tail_penalty', 'monthly_bad_ratio_penalty',
                         'monthly_worst_month_penalty', 'monthly_concentration_penalty',
                         'absolute_drawdown_penalty', 'economic_score_penalty', 'nonpositive_return_penalty')))
         self.assertAlmostEqual(expected, details['qualification_score'])
