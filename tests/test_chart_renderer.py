@@ -8,10 +8,35 @@ import numpy as np
 import pandas as pd
 from unittest.mock import patch
 
-from chart_renderer import nearest_marker_in_pixels, render_backtest_chart
+from chart_renderer import nearest_marker_in_pixels, render_backtest_chart, journal_events
 
 
 class ChartRendererTests(unittest.TestCase):
+    def test_journal_uses_actual_close_timestamp_and_keeps_multiple_trades_on_one_bar(self):
+        market = dict(open_times=['2025-01-01 00:00:00', '2025-01-01 00:15:00'],
+                      close_times=['2025-01-01 00:14:59.999', '2025-01-01 00:29:59.999'])
+        rows = [dict(trade_id=f'opaque_{i}', side='LONG', entry_price=100., close_price=95.,
+                     open_time=market['open_times'][0], close_time=market['close_times'][1],
+                     profit=-5., fee_paid=.2, leverage=2, amount=50., reason='protective_exit') for i in range(2)]
+        fallback = [dict(kind='close', side='long', bar=1, price=96., tooltip='Strategy reason')]
+        events = journal_events(market, rows, fallback)
+        exits = [e for e in events if e['kind']=='close']
+        self.assertEqual(len(exits), 2)
+        self.assertTrue(all(e['execution_time']==market['close_times'][1] for e in exits))
+        self.assertTrue(all(e['price']==95. and e['result']['fee_paid']==.2 for e in exits))
+        self.assertTrue(all(e['tooltip']=='Strategy reason' for e in exits))
+        self.assertTrue(all('profit' not in e['result'] for e in events if e['kind']=='open'))
+
+    def test_journal_normalizes_mixed_precision_and_preserves_open_and_penalty_markers(self):
+        market = dict(open_times=['2025-01-01T00:00:00Z'], close_times=['2025-01-01T00:15:00Z'])
+        fallback = [dict(kind='open', side='short', bar=0, price=100.),
+                    dict(kind='penalty', side='long', bar=0, price=100.)]
+        events = journal_events(market, [dict(trade_id='custom', side='LONG', entry_price=100., close_price=101.,
+            open_time='2025-01-01 00:00:00.000000', close_time='2025-01-01 00:15:00.000000')], fallback)
+        self.assertEqual(len(events), 4)
+        self.assertEqual(sum(e['kind']=='open' for e in events), 2)
+        self.assertEqual(sum(e['kind']=='penalty' for e in events), 1)
+
     def test_first_frame_only_parses_visible_timestamps(self):
         original = render_backtest_chart
         parse = pd.to_datetime

@@ -47,7 +47,8 @@ class BacktestJob:
             from strategy_console import report_phase
             report_phase(engine.output_dir)
             ReportJob(engine.output_dir).publish_result(result, parameters,
-                                                       excel=getattr(engine, 'write_excel', True))
+                excel=getattr(engine, 'write_excel', True),
+                trade_rows=getattr(getattr(engine, 'csv_logger', None), 'rows', None))
         return result
 
 
@@ -98,12 +99,12 @@ class BacktestRunner:
         else:
             equity = dict(self.month_end_equity)
             equity[str(timestamp)[:7]] = engine.marked_equity(price, timestamp)
-            previous, returns = engine.first_balance, []
+            previous, returns = engine.initial_equity, []
             for value in equity.values():
                 returns.append(value/previous-1 if previous > 0 else 0)
                 previous = value
             labels = list(equity)
-        return engine.finalize_account(engine.account, first_balance=engine.first_balance,
+        return engine.finalize_account(engine.account, first_balance=engine.initial_equity,
             open_positions=engine.positions, ending_mark_price=price,
             start_time=self.market['open_times'][0], end_time=timestamp,
             monthly_returns=returns, monthly_return_months=labels, accrue_open_costs=True,
@@ -177,12 +178,12 @@ class BacktestRunner:
         metadata = strategy.on_finish()
         if finalize is not None:
             return finalize(self, metadata)
-        previous = engine.first_balance
+        previous = engine.initial_equity
         returns = []
         for equity in self.month_end_equity.values():
             returns.append(equity / previous - 1 if previous > 0 else 0)
             previous = equity
-        return engine.finalize_account(engine.account, first_balance=engine.first_balance,
+        return engine.finalize_account(engine.account, first_balance=engine.initial_equity,
             open_positions=engine.positions, ending_mark_price=market['close_prices'][-1],
             start_time=market['open_times'][0], end_time=market['close_times'][-1],
             monthly_returns=returns, monthly_return_months=list(self.month_end_equity),
@@ -215,9 +216,9 @@ class BacktestRunner:
         ns = market['open_time_ns']
         open_times, close_times = market['open_times'], market['close_times']
         close_prices = market['close_prices']
-        self.last_dynamic = engine.first_balance
+        self.last_dynamic = engine.initial_equity
         self.monthly_returns, self.monthly_return_months = [], []
-        month, month_equity = None, engine.first_balance
+        month, month_equity = None, engine.initial_equity
 
         def observe(i, gap, at_open=False):
             return StrategyContext(i, market['open_times' if at_open else 'close_times'][i],
@@ -249,7 +250,7 @@ class BacktestRunner:
                 receipt = ExecutionReceipt(observe(i, gap, at_open),
                     execution_observation(result), position)
 
-        self.last_static = engine.first_balance
+        self.last_static = engine.initial_equity
         for i in range(count):
             gap = i > 0 and ns[i] - ns[i-1] != self.policy.interval_ns
             current_month = str(open_times[i])[:7]
@@ -300,7 +301,7 @@ class BacktestRunner:
         metadata = strategy.on_finish()
         if finalize is not None:
             return finalize(self, metadata)
-        return engine.finalize_account(engine.account, first_balance=engine.first_balance,
+        return engine.finalize_account(engine.account, first_balance=engine.initial_equity,
             open_positions=engine.positions, ending_mark_price=market['close_prices'][-1],
             start_time=market['open_times'][0], end_time=market['close_times'][-1],
             monthly_returns=self.monthly_returns, monthly_return_months=self.monthly_return_months,

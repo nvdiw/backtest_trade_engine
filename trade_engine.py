@@ -252,6 +252,9 @@ class TradeEngine:
             write_excel=write_excel,
         )
         self.first_balance = first_balance
+        # Trading cash and total opening account equity differ when a session
+        # also starts with savings. Order sizing continues to use trading cash.
+        self.initial_equity = float(first_balance)
         self.monthly_profit_percent_stop_trade = monthly_profit_percent_stop_trade
         self.monthly_loss_percent_stop_trade = monthly_loss_percent_stop_trade
         self.tactical_balance = first_balance if tactical_balance is None else tactical_balance
@@ -440,6 +443,7 @@ class TradeEngine:
             path = Path(self.output_dir) / 'params.json'
             parameters = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
         payload.update(result=result, parameters=parameters)
+        payload.setdefault('trade_rows', getattr(self.csv_logger, 'rows', None))
         chart_result = render_backtest_chart(**payload)
         result['chart_file'] = str(chart_path)
         if isinstance(chart_result, dict):
@@ -1135,8 +1139,6 @@ class TradeEngine:
         has_other_open_positions_at_close = remaining_open_margin > 0
         log_total_assets = total_assets
         log_profit_percent_per_month = (((log_total_assets - save_money) * 100) / tactical_balance) - 100
-        if reason_to_close == "rsi_ma_strategy" and log_profit_percent_per_month > 0:
-            log_profit_percent_per_month = 0
         self.csv_logger.log_trade(
             trade_id,
             "LONG",
@@ -1404,8 +1406,6 @@ class TradeEngine:
         has_other_open_positions_at_close = remaining_open_margin > 0
         log_total_assets = total_assets
         log_profit_percent_per_month = (((log_total_assets - save_money) * 100) / tactical_balance) - 100
-        if reason_to_close == "rsi_ma_strategy" and log_profit_percent_per_month > 0:
-            log_profit_percent_per_month = 0
         self.csv_logger.log_trade(
             trade_id,
             "SHORT",
@@ -2027,6 +2027,12 @@ class TradeEngine:
             **directional_metrics,
         }
         if extra_metrics:
+            # Plugins describe their signals/model; they cannot supply a second
+            # balance, trade count, return series or score for the same ledger.
+            descriptive = {'liquidation_model', 'no_fee_model', 'drawdown_model', 'terminal_accounting'}
+            collisions = (set(result) - descriptive).intersection(extra_metrics)
+            if collisions:
+                raise ValueError('Strategy metrics use reserved calculated fields: ' + ', '.join(sorted(collisions)))
             result.update(dict(extra_metrics))
         monthly_summary, monthly_rows = monthly_report(
             start_time, end_time, monthly_returns, monthly_profit_target_percent, monthly_return_months)

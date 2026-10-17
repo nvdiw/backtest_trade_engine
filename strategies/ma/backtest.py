@@ -349,7 +349,7 @@ def prepare_ma_backtest(
         short_profit_scale_entries = metadata['short_profit_scale_entries']
         short_profit_scale_entry_attempts = metadata['short_profit_scale_entry_attempts']
         research_monthly_returns = []
-        previous_research_equity = first_balance
+        previous_research_equity = trade_engine.initial_equity
         for month_end_equity in runner.month_end_equity.values():
             research_monthly_returns.append(
                 month_end_equity / previous_research_equity - 1.0 if previous_research_equity > 0 else 0.0,
@@ -377,7 +377,7 @@ def prepare_ma_backtest(
             balance_without_fee=trade_engine.account.balance_without_fee,
             save_money=trade_engine.account.save_money,
             open_positions=trade_engine.positions,
-            first_balance=first_balance,
+            first_balance=trade_engine.initial_equity,
             first_open_time=first_open_time,
             last_close_time=last_close_time,
             total_money_static=runner.last_static,

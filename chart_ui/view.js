@@ -597,7 +597,7 @@ globalThis.startChartWorkspace = function (D) {
     else {
       const hit = nearestExecution(scene, hover);
       hoverEvent = hit;
-      if (hit) text.push(`${hit.side.toUpperCase()} ${hit.kind.toUpperCase()} · ${hit.trade_id || 'Execution'} · Fill ${num(hit.price)}`, hit.tooltip || JSON.stringify(hit, null, 2));
+      if (hit) text.push(`${hit.side.toUpperCase()} ${hit.kind.toUpperCase()} · ${hit.trade_id || 'Execution'} · Fill ${num(hit.price)}`, M.eventText(hit));
       else {
         text.push((scene.comparison && prefs.compareScale === 'normalized' ? 'Normalized axis (0–100): ' : 'Pointer value: ') + num(value));
         if (bar >= 0 && bar < N) {
@@ -634,7 +634,7 @@ globalThis.startChartWorkspace = function (D) {
       $('candle-values').replaceChildren(fragment);
     } else inspectorRows.forEach(row => { row.cell.textContent = num(row.values[selected]); });
     const events = eventMap.get(selected) || []; $('execution-count').textContent = `(${events.length})`;
-    $('candle').textContent = events.length ? events.map(e => e.tooltip || JSON.stringify(e, null, 2)).join('\n\n────────────────\n\n') : 'No execution at this candle.';
+    $('candle').textContent = events.length ? events.map(e => M.eventText(e)).join('\n\n────────────────\n\n') : 'No execution at this candle.';
   }
   function jump(bar) { if (!N) return; selected = M.clamp(bar, 0, N - 1); pinned = true; applyWindow({...windowState, end: selected + Math.round(windowState.size * .7)}); requestDraw(false, true); renderEvents(); }
   function moveTrade(direction) {
@@ -649,7 +649,7 @@ globalThis.startChartWorkspace = function (D) {
     $('trade-picker').value = tradeIndex;
     $('trade-title').textContent = `${event.side.toUpperCase()} ${event.kind.toUpperCase()} · ${event.trade_id || 'Execution'}`;
     $('trade-context').textContent = `${event.execution_time || D.times[event.bar]} UTC · Candle ${event.bar + 1} · ${group.length} execution(s) at this candle`;
-    $('trade-text').textContent = event.tooltip || JSON.stringify(event, null, 2);
+    $('trade-text').textContent = M.eventText(event);
     $('trade-json').textContent = JSON.stringify(event, null, 2);
     $('trade-prev').disabled = tradeIndex <= 0; $('trade-next').disabled = tradeIndex >= orderedEvents.length - 1;
     const trade = tradeCatalog.byEvent.get(event);

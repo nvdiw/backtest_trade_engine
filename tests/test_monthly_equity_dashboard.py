@@ -103,7 +103,7 @@ class MonthlyEquityTests(unittest.TestCase):
                 self.assertEqual(curve.series[0].val.numRef.f, "'Monthly Capital'!$P$2:$P$4")
                 self.assertEqual(bars.y_axis.numFmt.formatCode, '0.0"%"')
                 self.assertEqual([p.spPr.solidFill.srgbClr for p in bars.series[0].dPt], ['167D68', 'C0504D'])
-                self.assertEqual(book['Dashboard']['C10'].value, '=IF(\'Monthly Capital\'!F3="","",\'Monthly Capital\'!F3)')
+                self.assertEqual(book['Monthly Report']['B7'].value, '=IF(ISNUMBER(\'Monthly Capital\'!F3),\'Monthly Capital\'!F3,"n.a.")')
             finally:
                 book.close()
             coverage = json.loads((root/'chart_coverage.json').read_text())

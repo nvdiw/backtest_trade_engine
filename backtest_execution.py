@@ -11,7 +11,7 @@ from types import MappingProxyType
 
 import pandas as pd
 
-from financial_accounting import adverse_fill
+from financial_accounting import adverse_fill, positive
 from strategy_contract import AccountSnapshot, PositionSnapshot
 from trade_engine import AccountState, Position, TradeEngine
 
@@ -36,7 +36,7 @@ class BacktestExecution(TradeEngine):
             except (TypeError, ValueError):
                 clock = {}
         self._equity_clock = clock
-        self.observe_equity_time(market['open_times'][0], self.first_balance)
+        self.observe_equity_time(market['open_times'][0], self.initial_equity)
         if self.funding_rate_per_8h <= 0:
             return
         clock = market.get('_funding_clock')
@@ -61,6 +61,11 @@ class BacktestExecution(TradeEngine):
         # Repeated marks share entry timestamps (and timestamps across tranches).
         # Cache parsing only; elapsed intervals and charges remain authoritative
         # in TradeEngine. The cache is bounded and scoped to this one session.
+        positive(balance, 'balance')
+        if not math.isfinite(saved) or saved < 0:
+            raise ValueError('initial savings must be finite and nonnegative')
+        self.initial_equity = float(balance + saved)
+        self.equity_peak = self.initial_equity
         self._funding_timestamp = lru_cache(maxsize=4096)(TradeEngine._funding_timestamp)
         self.account = AccountState(balance, save_money=saved)
         from equity_path import EquityPath
@@ -114,6 +119,11 @@ class BacktestExecution(TradeEngine):
             equity += self.position_equity(position, price)
             equity -= self.accrued_position_costs(position, time)
         return equity
+
+    def remaining_marked_equity(self, excluded, price, time):
+        """Other tranches retain their marked P/L and accrued liabilities."""
+        return sum(self.position_equity(p, price) - self.accrued_position_costs(p, time)
+                   for p in self.positions if p is not excluded)
 
     def reset_period(self, bucket=''):
         a = self.account
@@ -216,7 +226,8 @@ class BacktestExecution(TradeEngine):
             result = method(execution_i, open_prices, open_times, position, a,
                 fee_rate=self.fee_rate, cooldown_after_big_pnl=decision.cooldown,
                 remaining_open_margin=remaining, remaining_open_margin_no_fee=remaining_no_fee,
-                remaining_open_equity=remaining,
+                remaining_open_equity=self.remaining_marked_equity(
+                    position, open_prices[execution_i], open_times[execution_i]),
                 reason_to_close=decision.reason or None)
             self.positions.remove(position)
             self.stops.pop(position.trade_id, None)
@@ -241,7 +252,7 @@ class BacktestExecution(TradeEngine):
         remaining = dict(
             remaining_open_margin=sum(p.margin for p in self.positions if p is not position),
             remaining_open_margin_no_fee=sum(p.margin_no_fee for p in self.positions if p is not position),
-            remaining_open_equity=self.open_positions_equity(self.positions, reference, position))
+            remaining_open_equity=self.remaining_marked_equity(position, reference, timestamp))
         result = (self.execute_protective_exit(event, position, self.account, timestamp, **remaining)
                   if event else self.close_at_reference(position, self.account, reference, timestamp,
                                                        reason=reason, **remaining))
@@ -321,7 +332,8 @@ class BacktestExecution(TradeEngine):
                 method = self.check_liquidation_long if p.side == 'long' else self.check_liquidation_short
                 result = method(index, extreme, market['close_times'], p, self.account,
                     remaining_open_margin=remaining, remaining_open_margin_no_fee=shadow,
-                    remaining_open_equity=remaining)
+                    remaining_open_equity=self.remaining_marked_equity(
+                        p, threshold, market['close_times'][index]))
                 if not result['liquidated']:
                     continue
             else:
@@ -336,7 +348,7 @@ class BacktestExecution(TradeEngine):
                 result = self.execute_protective_exit(event, p, self.account, time,
                     remaining_open_margin=sum(x.margin for x in self.positions if x is not p),
                     remaining_open_margin_no_fee=sum(x.margin_no_fee for x in self.positions if x is not p),
-                    remaining_open_equity=self.open_positions_equity(self.positions, event.reference_price, p))
+                    remaining_open_equity=self.remaining_marked_equity(p, event.reference_price, time))
             self.positions.remove(p)
             self.stops.pop(p.trade_id, None)
             events.append((self.position_snapshot(p), result))

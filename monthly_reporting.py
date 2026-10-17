@@ -28,6 +28,12 @@ def monthly_report(start, end, returns, target=8.0, month_labels=None):
     months = pd.period_range(start, end - pd.Timedelta(nanoseconds=1), freq='M') if end > start else []
     values = list(returns or [])
     labels = list(month_labels) if month_labels is not None else [str(month) for month in months]
+    if month_labels is not None:
+        labels = [str(label) for label in labels]
+        if len(labels) != len(values):
+            raise ValueError('Monthly labels and returns must have the same length')
+        if len(set(labels)) != len(labels):
+            raise ValueError('Monthly labels must be unique; duplicate observations are ambiguous')
     mapped = dict(zip(labels, values))
     rows = []
     for month in months:

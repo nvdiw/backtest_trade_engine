@@ -6,6 +6,7 @@ class EquityPath:
     def __init__(self, balance):
         self.peak = float(balance)
         self.first = self.last = self.peak_time = None
+        self.last_equity = None
         self.underwater = self.longest = self.area = self.elapsed = 0.
         self.last_depth = 0.
         self.marks = 0
@@ -15,6 +16,8 @@ class EquityPath:
             return
         if self.last is not None and seconds < self.last:
             raise ValueError('Equity observation clock moved backwards')
+        if seconds == self.last and equity == self.last_equity:
+            return
         if self.first is None:
             self.first = self.peak_time = seconds
         if self.last is not None:
@@ -34,6 +37,7 @@ class EquityPath:
             depth = max(0., 100 * (self.peak - equity) / self.peak) if self.peak > 0 else 100.
             self.longest = max(self.longest, seconds - self.peak_time)
         self.last, self.last_depth = seconds, depth
+        self.last_equity = equity
         self.marks += 1
 
     def summary(self):

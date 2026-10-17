@@ -64,7 +64,8 @@ class TradeCSVLoggerWorkbookTests(unittest.TestCase):
             )
             workbook = load_workbook(csv_path.with_suffix(".xlsx"), read_only=False)
             sheet_names = workbook.sheetnames
-            freeze_panes = [worksheet.freeze_panes for worksheet in workbook.worksheets]
+            freeze_panes = {worksheet.title: worksheet.freeze_panes for worksheet in workbook.worksheets}
+            visible = [s.title for s in workbook if s.sheet_state=='visible']
             row_counts = {
                 name: workbook[name].max_row
                 for name in ("Main Strategy", "RSI Strategy", "Scale Strategy")
@@ -80,24 +81,20 @@ class TradeCSVLoggerWorkbookTests(unittest.TestCase):
                 chart for chart in workbook["Charts"]._charts
                 if chart.dLbls is not None and chart.dLbls.showVal
             ]
-            net_profit_panel_title = dashboard["N2"].value
-            win_rate_panel_title = dashboard["N18"].value
+            dashboard_title = dashboard["A2"].value
+            comparison_title = dashboard["A16"].value
             workbook.close()
             summary_rows = pd.read_csv(
                 csv_path.with_name("data_orders_summary.csv")
             )
 
-        self.assertEqual(
-            sheet_names,
-            [
-                "Dashboard", "Side Comparison", "Overview", "Monthly Analysis",
-                "Exit Reasons", "All Trades", "Long Trades", "Short Trades",
-                "Main Strategy", "RSI Strategy", "Scale Strategy", "Charts",
-            ],
-        )
-        self.assertEqual(freeze_panes[:5], ["A2"] * 5)
-        self.assertEqual(freeze_panes[5:8], ["E2"] * 3)
-        self.assertEqual(freeze_panes[8:], ["A2"] * 4)
+        self.assertEqual(visible, ['Dashboard','Monthly Report','All Trades','Exit Reasons','Charts'])
+        self.assertEqual(sheet_names[:5], visible)
+        self.assertTrue({'Side Comparison','Overview','Monthly Analysis','Long Trades','Short Trades',
+                         'Main Strategy','RSI Strategy','Scale Strategy'} <= set(sheet_names))
+        self.assertIsNone(freeze_panes['Dashboard'])
+        self.assertEqual(freeze_panes['Monthly Report'], 'B6')
+        self.assertEqual(freeze_panes['All Trades'], 'D2')
         self.assertEqual(row_counts["Main Strategy"], 2)
         self.assertEqual(row_counts["RSI Strategy"], 2)
         self.assertEqual(row_counts["Scale Strategy"], 2)
@@ -108,8 +105,8 @@ class TradeCSVLoggerWorkbookTests(unittest.TestCase):
         self.assertEqual(summary_rows.loc[2, "net_profit"], -2)
         self.assertGreaterEqual(dashboard_chart_count, 2)
         self.assertGreaterEqual(len(labeled_charts), 2)
-        self.assertEqual(net_profit_panel_title, "Exact values - net profit")
-        self.assertEqual(win_rate_panel_title, "Exact values - win rate")
+        self.assertEqual(dashboard_title, 'Backtest overview')
+        self.assertEqual(comparison_title, 'Direction comparison')
 
 
 if __name__ == "__main__":

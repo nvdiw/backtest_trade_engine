@@ -9,10 +9,11 @@ CASH_FORMAT = '#,##0.00;[Red](#,##0.00);"–"'
 PERCENT_FORMAT = '0.000"%";[Red](0.000"%");"–"'
 
 
-def add_monthly_dashboard(book, rows, *, sheet=None, start_row=2):
+def add_monthly_dashboard(book, rows, *, sheet=None, start_row=2, trade_rows=None, result=None):
     """Extend the existing project Excel writer, preserving its other sheets."""
     from openpyxl.chart import BarChart, LineChart, Reference
     from openpyxl.chart.marker import DataPoint
+    from openpyxl.chart.series import SeriesLabel
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.formatting.rule import CellIsRule
     from openpyxl.utils import get_column_letter
@@ -27,7 +28,7 @@ def add_monthly_dashboard(book, rows, *, sheet=None, start_row=2):
     # The capital curve includes the opening account value, followed by each
     # month end. Missing observations remain gaps in the chart.
     source.cell(1, 15, 'Capital timeline')
-    source.cell(1, 16, 'Account equity (cash)')
+    source.cell(1, 16, 'Net account equity (account currency)')
     source.cell(2, 15, 'Start')
     source.cell(2, 16, rows[0]['opening_equity'] if rows else None)
     for index, row in enumerate(rows, 3):
@@ -64,6 +65,10 @@ def add_monthly_dashboard(book, rows, *, sheet=None, start_row=2):
     sheet.row_dimensions[start_row].height = 28
     sheet.cell(start_row+1, 1, 'Net account equity including open P/L, after fees and modeled costs. Partial months are marked *.')
     sheet.cell(start_row+1, 1).font = Font(name='Calibri', size=11, italic=True, color='52647A')
+    period = (f"{rows[0].get('observed_start') or rows[0]['month']} to "
+              f"{rows[-1].get('observed_end_exclusive') or rows[-1]['month']}" if rows else 'Not supplied')
+    sheet.cell(start_row+2, 1, f'Period: {period} | UTC; end exclusive. Cash values use account currency units.')
+    sheet.cell(start_row+2, 1).font = Font(name='Calibri', size=11, color='52647A')
     last = len(rows) + 1
     first_equity = rows[0]['opening_equity'] if rows else None
     final_equity = rows[-1]['closing_equity'] if rows else None
@@ -117,6 +122,13 @@ def add_monthly_dashboard(book, rows, *, sheet=None, start_row=2):
     if new_dashboard:
         for column in range(10, 18):
             sheet.column_dimensions[get_column_letter(column)].width = 17
+    from monthly_directional import directional_months
+    direction, direction_reason = directional_months(rows, trade_rows, result=result)
+    if direction:
+        return _add_directional_charts(book, sheet, rows, direction, start_row, header_row)
+    if trade_rows is not None and direction_reason:
+        note_row = header_row + len(rows) + 2
+        sheet.cell(note_row, 1, direction_reason).font = Font(name='Arial', size=11, color='9C5700')
     coverage = []
     for key, title, kind, column, first, end, anchor in (
         ('monthly_returns', 'Monthly net return (%)', 'bar', 8, 2, last, header_row),
@@ -130,16 +142,22 @@ def add_monthly_dashboard(book, rows, *, sheet=None, start_row=2):
         if kind == 'bar':
             chart.type = 'col'
         chart.title, chart.style = title, 13
-        chart.width, chart.height = 24, 10
+        chart.width, chart.height = 26, 10
         chart.legend = None
         chart.display_blanks = 'gap'
         chart.add_data(Reference(source, min_col=column, min_row=1, max_row=end), titles_from_data=True)
         chart.set_categories(Reference(source, min_col=1 if kind=='bar' else 15, min_row=first, max_row=end))
         chart.y_axis.numFmt = '0.0"%"' if kind=='bar' else '#,##0.00'
+        chart.x_axis.title = 'Month (UTC; YYYY-MM)' if kind=='bar' else 'Month end (UTC); first point = opening equity'
+        chart.y_axis.title = 'Net return (%)' if kind=='bar' else 'Net account equity (account currency)'
         chart.x_axis.tickLblSkip = max(1, math.ceil((end-first+1)/10))
         chart.x_axis.tickMarkSkip = chart.x_axis.tickLblSkip
         chart.x_axis.tickLblPos = 'low'
         series = chart.series[0]
+        series.tx = SeriesLabel(v='Net monthly return (%)' if kind=='bar' else 'Net account equity (account currency)')
+        values = [finite_number(source.cell(r, column).value) for r in range(first, end+1)]
+        # Exact figures are available in the table and native hover tooltips.
+        # Explicit labels/fonts avoid automatic Office per-point inheritance.
         if kind == 'bar':
             series.graphicalProperties.solidFill = GREEN
             series.graphicalProperties.line.noFill = True
@@ -153,6 +171,124 @@ def add_monthly_dashboard(book, rows, *, sheet=None, start_row=2):
             series.smooth = False
             series.graphicalProperties.line.solidFill = '167D8D'
             series.graphicalProperties.line.width = 26000
+            series.marker.symbol = 'circle'
+            series.marker.size = 3
+            series.marker.graphicalProperties.solidFill = '167D8D'
+            series.marker.graphicalProperties.line.solidFill = '167D8D'
+        from excel_charts import cache_chart_data, style_native_chart
+        style_native_chart(chart, points=len(values), number_format=chart.y_axis.numFmt.formatCode)
+        if kind == 'bar':
+            if all(v is None or v >= 0 for v in values):
+                chart.y_axis.scaling.min = 0
+            if all(v is None or v <= 0 for v in values):
+                chart.y_axis.scaling.max = 0
+        cache_chart_data(book, chart)
+        # Fixed row heights keep chart objects apart at the default 100% zoom.
+        for row in range(anchor, anchor+19):
+            sheet.row_dimensions[row].height = max(16, sheet.row_dimensions[row].height or 16)
+        sheet.add_chart(chart, f'J{anchor}')
+    return coverage
+
+
+def _add_directional_charts(book, sheet, capital, direction, start_row, header_row):
+    """Two reference-style charts using the same closed-trade attribution."""
+    from openpyxl.chart import BarChart, LineChart, Reference
+    from openpyxl.chart.series import SeriesLabel
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    from excel_charts import cache_chart_data, style_native_chart
+
+    source = book.create_sheet('Monthly Direction')
+    source.sheet_view.showGridLines = False
+    source.freeze_panes = 'B2'
+    headers = ('Month (UTC)', 'Total net profit', 'Long net profit', 'Short net profit',
+        'Total cumulative profit', 'Long cumulative profit', 'Short cumulative profit',
+        'Total closed capital', 'Initial + Long contribution', 'Initial + Short contribution')
+    source.append(headers)
+    initial = capital[0]['opening_equity']
+    source.append(['Start', None, None, None, 0, 0, 0, initial, initial, initial])
+    cached = {}
+    for index, row in enumerate(direction, 3):
+        source.append([row['month'], row['total_profit'], row['long_profit'], row['short_profit'],
+            f'=E{index-1}+B{index}', f'=F{index-1}+C{index}', f'=G{index-1}+D{index}',
+            f'=$H$2+E{index}' if initial is not None else None,
+            f'=$H$2+F{index}' if initial is not None else None,
+            f'=$H$2+G{index}' if initial is not None else None])
+        for column, key in enumerate(('total_cumulative_profit','long_cumulative_profit',
+                'short_cumulative_profit','total_closed_capital','long_attributed_capital',
+                'short_attributed_capital'), 5):
+            cached[(source.title, f'{get_column_letter(column)}{index}')] = row[key]
+    source.auto_filter.ref = f'A1:J{source.max_row}'
+    for column in range(1, 11):
+        source.column_dimensions[get_column_letter(column)].width = 24
+    for cell in source[1]:
+        cell.fill = PatternFill('solid', fgColor=NAVY)
+        cell.font = Font(name='Arial', size=11, bold=True, color='FFFFFF')
+        cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+    source.row_dimensions[1].height = 34
+    for cells in source.iter_rows(min_row=2):
+        source.row_dimensions[cells[0].row].height = 22
+        for cell in cells:
+            cell.font = Font(name='Arial', size=11)
+            cell.alignment = Alignment(vertical='center')
+            if cell.column > 1:
+                cell.number_format = CASH_FORMAT
+    positive = sum(row['total_profit'] > 0 for row in direction)
+    note = (f'Closed-trade charts: {positive}/{len(direction)} positive close months, net of costs. '
+            'Account table includes open P/L.')
+    sheet.cell(start_row+5, 1, note).font = Font(name='Arial', size=11, italic=True, color='52647A')
+    notes_row = max(header_row+len(capital)+2, header_row+40)
+    for offset, text in enumerate((
+        'Long / Short lines = initial capital + that direction\'s cumulative profit in this same backtest.',
+        'These are contributions, not independent accounts. Total = Long + Short - initial capital.',
+        'The account table includes open P/L. Charts settle the entire trade in its close month.')):
+        sheet.cell(notes_row+offset, 1, text).font = Font(name='Arial', size=11, italic=True, color='52647A')
+    coverage = []
+    for key, kind, columns, first, anchor, title in (
+        ('monthly_returns', 'bar', (2, 3, 4), 3, header_row,
+         'Monthly net profit: Total, Long, Short'),
+        ('monthly_capital', 'line', (8, 9, 10), 2, header_row+18,
+         'Capital growth from closed trades')):
+        available = kind == 'bar' or initial is not None
+        coverage.append(dict(chart=key, status='GENERATED' if available else 'UNAVAILABLE',
+            reason='' if available else 'Starting equity was not supplied.',
+            basis='closed_trade_net_profit', series=['Total', 'Long', 'Short']))
+        if not available:
+            continue
+        chart = BarChart() if kind == 'bar' else LineChart()
+        if kind == 'bar':
+            chart.type, chart.grouping, chart.overlap, chart.gapWidth = 'col', 'clustered', 0, 65
+        chart.title = title
+        chart.width, chart.height = 25, 11
+        chart.x_axis.title = 'Close month (UTC)' if kind == 'bar' else 'Month end (UTC); Start = initial capital'
+        chart.y_axis.title = 'Net profit (account currency)' if kind == 'bar' else 'Capital (account currency)'
+        for column in columns:
+            chart.add_data(Reference(source, min_col=column, min_row=first,
+                max_row=source.max_row), titles_from_data=False)
+        chart.set_categories(Reference(source, min_col=1, min_row=first, max_row=source.max_row))
+        for series, label, color in zip(chart.series, ('Total', 'Long', 'Short'),
+                                       ('147D92', '33946F', 'D28A39')):
+            series.tx = SeriesLabel(v=label)
+            series.graphicalProperties.solidFill = color
+            if kind == 'bar':
+                series.graphicalProperties.line.noFill = True
+                series.invertIfNegative = False
+            else:
+                series.smooth = False
+                series.graphicalProperties.line.solidFill = color
+                series.graphicalProperties.line.width = 28575 if label == 'Total' else 19050
+                series.graphicalProperties.line.prstDash = 'solid' if label == 'Total' else 'dash'
+                series.marker.symbol = 'none'
+        style_native_chart(chart, points=source.max_row-first+1)
+        if kind == 'bar':
+            values = [r[k] for r in direction for k in ('total_profit', 'long_profit', 'short_profit')]
+            if min(values) >= 0:
+                chart.y_axis.scaling.min = 0
+            if max(values) <= 0:
+                chart.y_axis.scaling.max = 0
+        cache_chart_data(book, chart, formula_values=cached)
+        for row in range(anchor, anchor+18):
+            sheet.row_dimensions[row].height = max(17, sheet.row_dimensions[row].height or 17)
         sheet.add_chart(chart, f'J{anchor}')
     return coverage
 

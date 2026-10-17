@@ -29,7 +29,7 @@ class ReportJob:
         self.directory = Path(self.directory)
         self.directory.mkdir(parents=True, exist_ok=True)
 
-    def publish_result(self, result, parameters, *, excel=True):
+    def publish_result(self, result, parameters, *, excel=True, trade_rows=None):
         """Accept any result mapping; preserve the complete payload alongside a fixed view."""
         from collections.abc import Mapping
         if not isinstance(result, Mapping) or not isinstance(parameters, Mapping):
@@ -60,7 +60,17 @@ class ReportJob:
         with atomic_export_path(self.directory / 'job.log') as temporary:
             temporary.write_text(log, encoding='utf-8')
         if excel:
-            self._result_workbook(summary, rows, payload, params, capital)
+            if trade_rows is None:
+                # Offline re-publication may use the journal already saved
+                # beside this exact result; directional_months verifies totals.
+                journal = self.directory / 'trades/data_orders.csv'
+                from monthly_equity import finite_number
+                if (journal.is_file() and finite_number(result.get('closed_trades')) is not None
+                        and finite_number(result.get('realized_profit')) is not None):
+                    import csv
+                    with journal.open(encoding='utf-8-sig', newline='') as file:
+                        trade_rows = list(csv.DictReader(file))
+            self._result_workbook(summary, rows, payload, params, capital, trade_rows)
         else:
             (self.directory / 'run_report.xlsx').unlink(missing_ok=True)
             coverage = [dict(chart=key, status='DISABLED', reason='Excel generation was disabled for this report job')
@@ -68,7 +78,7 @@ class ReportJob:
             write_json(self.directory / 'chart_coverage.json', coverage)
         self.publish_index('backtest')
 
-    def _result_workbook(self, summary, rows, result, parameters, capital):
+    def _result_workbook(self, summary, rows, result, parameters, capital, trade_rows=None):
         """Use the project's shared Excel renderer and palette, including for minimal plugins."""
         import pandas as pd
         from openpyxl import Workbook
@@ -99,7 +109,7 @@ class ReportJob:
             extra_rows.append({'Field': key, 'Value': text})
         write_table(book, 'Plugin Data', pd.DataFrame(extra_rows, columns=['Field', 'Value']))
         from monthly_dashboard import add_monthly_dashboard
-        capital_coverage = add_monthly_dashboard(book, capital)
+        capital_coverage = add_monthly_dashboard(book, capital, trade_rows=trade_rows, result=result)
         coverage = [capital_coverage[0]]
         for key, title, sheet, frame, x, y in (
                 ('directional_profit', 'Recorded directional profit (cash)', direction, sides, 'direction', 'profit'),):
@@ -139,6 +149,8 @@ class ReportJob:
                 '9C0006' if row['status']=='INVALID' else '9C5700')
             metric_sheet.cell(index, 5).alignment = Alignment(wrap_text=True, vertical='center')
             metric_sheet.row_dimensions[index].height = 30
+        from backtest_workbook_layout import organize_backtest_workbook
+        organize_backtest_workbook(book, capital, result, trade_rows=trade_rows)
         with atomic_export_path(self.directory / 'run_report.xlsx') as temporary:
             book.save(temporary)
         write_json(self.directory / 'chart_coverage.json', coverage)

@@ -206,7 +206,7 @@
       entryPrice: first(position?.entry_price, latest?.result?.entry_price, trade.entries.length === 1 ? latest?.price : null), exitPrice: first(exit?.price, exit?.result?.close_price),
       initialStop: first(entry?.stop, entry?.result?.stop), exitStop: first(exit?.stop, exit?.result?.stop),
       target: first(entry?.target, entry?.result?.target, exit?.target),
-      fees: first(exit?.result?.total_fee), pnl: first(exit?.result?.profit),
+      fees: first(exit?.result?.total_fee, exit?.result?.fee_paid), pnl: first(exit?.result?.profit),
       bars: entryBar == null ? null : endBar - entryBar + 1, minutes: finite(elapsed) && elapsed >= 0 ? elapsed : null,
       status: exit ? entryBar == null ? 'Unmatched exit' : 'Closed' : trade.uncertain ? 'Unresolved position' : 'Open', pairing: trade.pairing};
   }
@@ -218,7 +218,24 @@
     const right = duration <= size ? end + 1 + Math.floor((size - duration) / 2) : start + size - Math.min(padding, Math.floor(size * .2));
     return timeWindow(count, size, right, free);
   }
-  const api = {finite, clamp, timeWindow, zoomWindow, dataWindow, validAxis, manualAxis, panelOrder, extent, normalize, axisRange, preferences, eventMatches, csvCell, quickView, nearestBar, pointerLocation, dragTimeWindow, measurePrice, rangeStats, tradeIndex, describeTrade, tradeWindow};
+  function eventText(event) {
+    const r = event.result || {}, lines = [];
+    if (event.tooltip && !event.execution_time && !Object.values(r).some(finite)) return event.tooltip;
+    if (event.execution_time) lines.push(`Execution UTC: ${event.execution_time}`);
+    if (finite(event.price)) lines.push(`Fill price: ${event.price}`);
+    for (const [label, values] of [
+      ['Margin (account currency)', [r.margin, r.amount]], ['Leverage', [r.leverage]],
+      ['Net profit (account currency)', [r.profit]], ['Fees (account currency)', [r.total_fee, r.fee_paid]],
+      ['Net profit / recorded balance before close (%)', [r.profit_percent]],
+      ['Gross P/L / trade margin (%)', [r.pnl_percent]], ['Account assets (account currency)', [r.total_assets]]
+    ]) {
+      const value = values.find(finite);
+      if (value !== undefined) lines.push(`${label}: ${value}`);
+    }
+    if (event.tooltip) lines.push('', 'Strategy notes:', event.tooltip);
+    return lines.length ? lines.join('\n') : JSON.stringify(event, null, 2);
+  }
+  const api = {finite, clamp, timeWindow, zoomWindow, dataWindow, validAxis, manualAxis, panelOrder, extent, normalize, axisRange, preferences, eventMatches, csvCell, quickView, nearestBar, pointerLocation, dragTimeWindow, measurePrice, rangeStats, tradeIndex, describeTrade, tradeWindow, eventText};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChartViewModel = api;
 })(globalThis);

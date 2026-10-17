@@ -218,6 +218,65 @@ def marker_events(market, chart):
     return sorted(events, key=lambda event: (event['bar'], event['kind'] != 'open'))
 
 
+def journal_events(market, rows, fallback=()):
+    """Use settled journal fills rather than guessing times from candle opens.
+
+    Compatibility markers keep strategy tooltips and still-open entries. Closed
+    fills gain trade IDs, actual timestamps/prices, fees and realized P/L. More
+    than one trade on a candle remains more than one event.
+    """
+    if not rows:
+        return list(fallback)
+    indices = {str(time): i for i, time in enumerate(market['open_times'])}
+    for i, time in enumerate(market['close_times']):
+        indices.setdefault(str(time), i)
+    normalized = None
+
+    def bar_for(time):
+        nonlocal normalized
+        if str(time) in indices:
+            return indices[str(time)]
+        # Only external/mixed-format journals need UTC normalization. Native
+        # fills use the exact clock labels, without parsing the whole history.
+        if normalized is None:
+            normalized = {}
+            for key in ('open_times', 'close_times'):
+                stamps = pd.to_datetime(market[key], format='mixed', utc=True, errors='coerce')
+                for i, stamp in enumerate(stamps):
+                    if not pd.isna(stamp):
+                        normalized.setdefault(stamp.value, i)
+        try:
+            stamp = pd.Timestamp(time)
+            stamp = stamp.tz_localize('UTC') if stamp.tzinfo is None else stamp.tz_convert('UTC')
+            return normalized.get(stamp.value)
+        except (TypeError, ValueError):
+            return None
+
+    tips = {(e['kind'], e['side'], e['bar']): e.get('tooltip', '') for e in fallback}
+    covered, events = set(), []
+    for row in rows:
+        side = str(row.get('side') or row.get('type', '')).lower().split('_')[0]
+        if side not in ('long', 'short'):
+            continue
+        for kind, time_key, price_key in [('open', 'open_time', 'entry_price'), ('close', 'close_time', 'close_price')]:
+            bar = bar_for(row.get(time_key))
+            price = row.get(price_key)
+            if bar is None or price is None:
+                continue
+            key = kind, side, bar
+            details = ({k: row.get(k) for k in ('trade_id', 'amount', 'leverage', 'trade_amount_percent', 'entry_price')}
+                       if kind == 'open' else dict(row))
+            if kind == 'close':
+                details.update(total_fee=row.get('fee_paid'), close_time_value=row.get('close_time'))
+            events.append(dict(kind=kind, side=side, bar=bar, price=float(price),
+                trade_id=row.get('trade_id'), execution_time=str(row[time_key]),
+                reason='entry' if kind=='open' else row.get('reason') or 'close',
+                result=details, tooltip=tips.get(key, '')))
+            covered.add(key)
+    events.extend(e for e in fallback if (e['kind'], e['side'], e['bar']) not in covered)
+    return sorted(events, key=lambda event: (event['bar'], event['kind'] != 'open'))
+
+
 def render_backtest_chart(**options):
     """Compatibility adapter for existing engine and third-party chart callers."""
     market = {key: options[key] for key in ('open_prices', 'high_prices', 'low_prices',
@@ -245,7 +304,10 @@ def render_backtest_chart(**options):
         summary.setdefault(key, value)
     state = {key: value for key, value in options.items() if key.endswith(('_points', '_reasons')) or key == 'chart_data'}
     path = options.get('chart_save_path') or 'chart.png'
-    return render_chart(market, spec, state, options.get('events') or marker_events(market, state),
+    events = options.get('events')
+    if events is None:
+        events = journal_events(market, options.get('trade_rows'), marker_events(market, state))
+    return render_chart(market, spec, state, events,
                         summary, options.get('parameters') or {}, path,
                         options.get('plot_max_candles', 500), options.get('chart_show', False))
 

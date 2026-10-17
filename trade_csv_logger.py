@@ -2,6 +2,7 @@
 from excel_charts import add_report_chart
 import pandas as pd
 import os
+import math
 from collections import Counter
 
 
@@ -312,6 +313,8 @@ class TradeCSVLogger:
 
         try:
             from openpyxl.chart import BarChart, LineChart, Reference
+            from openpyxl.chart.axis import DateAxis
+            from openpyxl.chart.series import SeriesLabel
             from openpyxl.chart.label import DataLabelList
             from openpyxl.chart.marker import DataPoint
             from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -347,9 +350,10 @@ class TradeCSVLogger:
         short_df = trades_df[trades_df["side"].astype(str).str.upper() == "SHORT"].copy()
 
         analysis_frame = trades_df.copy()
-        analysis_frame["month"] = pd.to_datetime(
-            analysis_frame.get("close_time"), errors="coerce"
-        ).dt.to_period("M").astype(str)
+        close_timestamps = pd.to_datetime(
+            analysis_frame.get("close_time"), format="mixed", utc=True, errors="coerce"
+        )
+        analysis_frame["month"] = close_timestamps.dt.tz_localize(None).dt.to_period("M").astype('string').fillna('Unknown close month')
         analysis_frame["is_win"] = pd.to_numeric(
             analysis_frame.get("profit"), errors="coerce"
         ).fillna(0.0) > 0
@@ -746,7 +750,8 @@ class TradeCSVLogger:
                         point.graphicalProperties.solidFill = color
                         point.graphicalProperties.line.solidFill = color
                         chart.series[0].dPt.append(point)
-                    add_report_chart(wb, chart)
+                    add_report_chart(wb, chart, x_title='Trade direction / total',
+                        y_title='Net profit (account currency)' if metric=='net_profit' else 'Winning closed trades (%)')
 
             if not monthly_df.empty:
                 monthly_ws = wb["Monthly Analysis"]
@@ -761,7 +766,7 @@ class TradeCSVLogger:
                     chart = BarChart()
                     chart.type = "col"
                     chart.style = 10
-                    chart.title = "Monthly net profit: Total vs Long vs Short"
+                    chart.title = "Monthly realized net profit: Total vs Long vs Short"
                     chart.y_axis.title = "Net profit"
                     chart.height = 8
                     chart.width = 18
@@ -774,9 +779,10 @@ class TradeCSVLogger:
                             titles_from_data=True,
                         )
                     chart.y_axis.numFmt = '$#,##0'
-                    for series, color in zip(
-                        chart.series, ("4472C4", "70AD47", "C0504D")
+                    for series, label, color in zip(
+                        chart.series, ('Total', 'Long', 'Short'), ("4472C4", "70AD47", "C0504D")
                     ):
+                        series.tx = SeriesLabel(v=label)
                         series.graphicalProperties.solidFill = color
                         series.graphicalProperties.line.solidFill = color
                     chart.set_categories(
@@ -789,7 +795,8 @@ class TradeCSVLogger:
                         chart.dLbls = DataLabelList()
                         chart.dLbls.showVal = True
                         chart.dLbls.numFmt = '$#,##0'
-                    add_report_chart(wb, chart)
+                    add_report_chart(wb, chart, x_title='Close month (UTC; YYYY-MM)',
+                        y_title='Realized net profit (account currency)')
 
                     monthly_exact_rows = []
                     first_row = max(2, monthly_ws.max_row - 11)
@@ -830,15 +837,30 @@ class TradeCSVLogger:
                             titles_from_data=True,
                         )
                     chart.y_axis.numFmt = '$#,##0'
-                    for series, color in zip(
-                        chart.series, ("4472C4", "70AD47", "C0504D")
+                    for series, label, color in zip(
+                        chart.series, ('Total', 'Long', 'Short'), ("4472C4", "70AD47", "C0504D")
                     ):
+                        series.tx = SeriesLabel(v=label)
                         series.graphicalProperties.line.solidFill = color
                         series.graphicalProperties.line.width = 26000
-                    chart.set_categories(
-                        Reference(all_ws, min_col=close_column, min_row=2, max_row=all_ws.max_row)
-                    )
-                    add_report_chart(wb, chart)
+                    timeline_column = close_column
+                    if close_timestamps.notna().all():
+                        # A true time axis preserves inactive gaps; the raw
+                        # nanosecond-precision journal timestamps stay intact.
+                        timeline_column = all_ws.max_column + 2
+                        all_ws.cell(1, timeline_column, 'Chart close time (UTC)')
+                        for row_index, stamp in enumerate(close_timestamps, 2):
+                            cell = all_ws.cell(row_index, timeline_column, stamp.tz_localize(None).to_pydatetime())
+                            cell.number_format = 'yyyy-mm-dd hh:mm'
+                        all_ws.column_dimensions[get_column_letter(timeline_column)].width = 24
+                        chart.x_axis = DateAxis(crossAx=100)
+                        chart.x_axis.number_format = 'yyyy-mm-dd'
+                        days = (close_timestamps.max()-close_timestamps.min()).total_seconds()/86400
+                        chart.x_axis.majorTimeUnit = 'months' if days >= 60 else 'days'
+                        chart.x_axis.majorUnit = max(1, math.ceil(days/(30 if days >= 60 else 1)/8))
+                    chart.set_categories(Reference(all_ws, min_col=timeline_column, min_row=2, max_row=all_ws.max_row))
+                    add_report_chart(wb, chart, x_title='Trade close time (UTC)',
+                        y_title='Cumulative realized net profit (account currency)')
 
                     ending_rows = []
                     for label, column_name in (
@@ -863,4 +885,12 @@ class TradeCSVLogger:
                 from monthly_dashboard import add_monthly_dashboard
                 capital = capital_from_months(monthly_report[1],
                     summary_values.get('balance_before'), summary_values.get('balance_after'))
-                add_monthly_dashboard(wb, capital, sheet=dashboard_ws, start_row=25)
+                add_monthly_dashboard(wb, capital, sheet=dashboard_ws, start_row=25,
+                    trade_rows=trades_df.to_dict('records'), result=dict(
+                        closed_trades=len(trades_df),
+                        realized_profit=float(trades_df['profit'].sum()) if len(trades_df) else 0))
+            from backtest_workbook_layout import organize_backtest_workbook, trade_result_view
+            organize_backtest_workbook(wb, capital if monthly_report is not None else [],
+                trade_result_view(summary_values, overview_metrics or {}, len(trades_df)),
+                trade_rows=trades_df.to_dict('records') if monthly_report is not None else None,
+                side_summary=side_summary.to_dict('records'), trade_book=True)

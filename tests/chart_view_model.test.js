@@ -221,3 +221,22 @@ test('visible range statistics use candle bounds and realized exit PnL only', ()
   assert.deepEqual(M.rangeStats(data, {start: 1, end: 4}), {high: 16, low: 9, volume: 9, executions: 3, exits: 2, pnl: 8, change: 50});
   assert.equal(M.rangeStats({candles: {}, events: []}, {start: 0, end: 0}).change, null);
 });
+
+test('journal execution details show actual UTC, fees and zero PnL alongside strategy notes', () => {
+  const event = {kind: 'close', side: 'long', bar: 1, price: 100,
+    execution_time: '2025-01-02 00:14:59.999', tooltip: 'Custom exit signal',
+    result: {profit: 0, fee_paid: .2, leverage: 3, amount: 50}};
+  const text = M.eventText(event);
+  assert.match(text, /Execution UTC: 2025-01-02 00:14:59.999/);
+  assert.match(text, /Net profit \(account currency\): 0/);
+  assert.match(text, /Fees \(account currency\): 0.2/);
+  assert.match(text, /Custom exit signal/);
+  assert.doesNotMatch(text, /Trade return/);
+  const percentages = M.eventText({...event, result: {profit_percent: 1, pnl_percent: 4}});
+  assert.match(percentages, /recorded balance before close \(%\): 1/);
+  assert.match(percentages, /trade margin \(%\): 4/);
+  const entry = {kind: 'open', side: 'long', bar: 0, price: 100, trade_id: 'a'};
+  const exit = {...event, trade_id: 'a'};
+  const catalog = M.tradeIndex([entry, exit]);
+  assert.equal(M.describeTrade(catalog.trades[0], ['2025-01-01', '2025-01-02']).fees, .2);
+});
