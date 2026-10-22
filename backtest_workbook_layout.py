@@ -193,15 +193,17 @@ def organize_backtest_workbook(book, capital, result, *, trade_rows=None, side_s
     sheet['A4'] = f"Period: {_display_time(result.get('backtest_start'))} to {_display_time(result.get('backtest_end_exclusive'))}. UTC; end exclusive."
     sheet['A4'].font = _font(color=MUTED)
     _reader_months(book, capital, direction)
+    from backtest_chart_dashboard import add_backtest_chart_dashboard
+    chart_coverage = add_backtest_chart_dashboard(book, capital, direction, result, reason)
     visible = ['Dashboard','Monthly Report']
     if not trade_book:
         _performance(book,result)
-        visible += ['Performance','Parameters']
+        visible += ['Performance','Parameters','Charts']
     else:
         visible += ['All Trades','Exit Reasons','Charts']
     for address,target,label in [('F2','Monthly Report','Monthly results'),
             ('I2','All Trades' if trade_book else 'Performance','Trade journal' if trade_book else 'Performance'),
-            ('L2','Charts' if trade_book else 'Parameters','More charts' if trade_book else 'Parameters')]:
+            ('L2','Charts','More charts')]:
         _link(sheet,address,target,label)
     for row,title in ((6,'Account results'),(16,'Direction comparison')):
         sheet.merge_cells(start_row=row,start_column=1,end_row=row,end_column=4)
@@ -334,6 +336,7 @@ def organize_backtest_workbook(book, capital, result, *, trade_rows=None, side_s
     if 'Parameters' in book.sheetnames:
         book['Parameters'].column_dimensions['A'].width=52
         book['Parameters'].column_dimensions['B'].width=32
+    return chart_coverage
 
 
 def trade_result_view(summary, overview, count):

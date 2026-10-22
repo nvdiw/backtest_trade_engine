@@ -1,0 +1,4 @@
+{
+  "name": "range_reversion",
+  "entrypoint": "strategies.range_reversion.strategy:run"
+}

@@ -150,7 +150,10 @@ class ReportJob:
             metric_sheet.cell(index, 5).alignment = Alignment(wrap_text=True, vertical='center')
             metric_sheet.row_dimensions[index].height = 30
         from backtest_workbook_layout import organize_backtest_workbook
-        organize_backtest_workbook(book, capital, result, trade_rows=trade_rows)
+        dashboard_coverage = organize_backtest_workbook(book, capital, result, trade_rows=trade_rows)
+        coverage += dashboard_coverage
+        for item in dashboard_coverage:
+            coverage_sheet.append([item['chart'], item['status'], item['reason']])
         with atomic_export_path(self.directory / 'run_report.xlsx') as temporary:
             book.save(temporary)
         write_json(self.directory / 'chart_coverage.json', coverage)

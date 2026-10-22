@@ -17,8 +17,12 @@ def research_chart_spec(indicators, overlays, strategy, market):
         if key in indicators:
             panels.append(ChartPanel(label, {name: values for name, values in indicators.items()
                 if name.removeprefix('long_').removeprefix('short_') == key}, limits))
-    return ChartSpec(overlays, tuple(panels),
+    spec = ChartSpec(overlays, tuple(panels),
         {'long': strategy.signal_long, 'short': strategy.signal_short},
         'Closed-candle signals; next-open fills. Intrabar stops/targets use stop-first '
         'collision handling; adverse gaps and costs apply. Trailing updates apply to the next candle. '
         'Open terminal positions are marked to market. All times are UTC.')
+    # Presentation-only extension: the plugin owns indicator names and panels.
+    # No strategy identifiers or financial decisions belong in this helper.
+    customize = getattr(strategy, 'customize_chart_spec', None)
+    return customize(spec) if callable(customize) else spec

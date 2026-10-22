@@ -389,3 +389,45 @@ def segmented_ema(close, period, times_ns, interval_ns):
     series = pd.Series(close)
     return series.groupby(segments, sort=False).transform(
         lambda part: part.ewm(span=period, adjust=False, min_periods=period).mean()).to_numpy()
+
+
+def stochastic_oscillator(high, low, close, period=14, smooth_k=3, smooth_d=3):
+    """Slow stochastic K/D, full rolling windows, flat range neutral at 50.
+
+    K = SMA(100 * (close - lowest(low, n)) / range(n), smooth_k).
+    D = SMA(K, smooth_d). Inputs must be one contiguous OHLC segment.
+    """
+    if any(type(p) is not int or p < 1 for p in (period, smooth_k, smooth_d)):
+        raise ValueError('Stochastic periods must be positive integers')
+    high, low, close = (np.asarray(v, dtype=float) for v in (high, low, close))
+    if not (high.ndim == low.ndim == close.ndim == 1 and len(high) == len(low) == len(close)):
+        raise ValueError('Stochastic needs aligned one-dimensional OHLC')
+    upper = pd.Series(high).rolling(period, min_periods=period).max()
+    lower = pd.Series(low).rolling(period, min_periods=period).min()
+    width = upper-lower
+    raw = (100*(pd.Series(close)-lower)/width.replace(0, np.nan)).mask(width == 0, 50.)
+    k = raw.rolling(smooth_k, min_periods=smooth_k).mean()
+    d = k.rolling(smooth_d, min_periods=smooth_d).mean()
+    return k.to_numpy(), d.to_numpy()
+
+
+def choppiness_index(high, low, close, period=14):
+    """100*log10(sum(TR,n)/(highest(high,n)-lowest(low,n)))/log10(n).
+
+    First segment TR is high-low. A fully flat window is assigned 100;
+    incomplete windows remain NaN. No future values or smoothing seeds.
+    """
+    if type(period) is not int or period < 2:
+        raise ValueError('Choppiness period must be an integer >=2')
+    high, low, close = (np.asarray(v, dtype=float) for v in (high, low, close))
+    if not (high.ndim == low.ndim == close.ndim == 1 and len(high) == len(low) == len(close)):
+        raise ValueError('Choppiness needs aligned one-dimensional OHLC')
+    if not len(close):
+        return np.array([], dtype=float)
+    tr = true_range(high, low, close)
+    tr[0] = high[0]-low[0]
+    path = pd.Series(tr).rolling(period, min_periods=period).sum()
+    width = (pd.Series(high).rolling(period, min_periods=period).max()
+             - pd.Series(low).rolling(period, min_periods=period).min())
+    ratio = path/width.replace(0, np.nan)
+    return (100*np.log10(ratio)/np.log10(period)).mask((path == 0) & (width == 0), 100.).to_numpy()

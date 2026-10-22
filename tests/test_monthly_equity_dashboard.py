@@ -107,7 +107,9 @@ class MonthlyEquityTests(unittest.TestCase):
             finally:
                 book.close()
             coverage = json.loads((root/'chart_coverage.json').read_text())
-            self.assertEqual({r['chart'] for r in coverage if r['status']=='GENERATED'}, {'monthly_returns', 'monthly_capital'})
+            self.assertEqual({r['chart'] for r in coverage if r['status']=='GENERATED'},
+                             {'monthly_returns', 'monthly_capital', 'charts_equity',
+                              'charts_monthly_return', 'charts_monthly_profit', 'charts_month_end_drawdown'})
             artifacts = json.loads((root/'artifact_manifest.json').read_text())['artifacts']
             self.assertIn('monthly/monthly_equity.csv', [r['path'] for r in artifacts])
             self.assertIn('monthly_dashboard.html', [r['path'] for r in artifacts])

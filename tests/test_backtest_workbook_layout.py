@@ -32,8 +32,8 @@ class BacktestWorkbookLayoutTests(unittest.TestCase):
             book=load_workbook(root/'run_report.xlsx')
             try:
                 visible=[s.title for s in book if s.sheet_state=='visible']
-                self.assertEqual(visible,['Dashboard','Monthly Report','Performance','Parameters'])
-                self.assertEqual(book.sheetnames[:4],visible)
+                self.assertEqual(visible,['Dashboard','Monthly Report','Performance','Parameters','Charts'])
+                self.assertEqual(book.sheetnames[:5],visible)
                 self.assertEqual(book.active.title,'Dashboard')
                 self.assertEqual(book['Monthly Capital'].sheet_state,'hidden')
                 self.assertEqual(book['Monthly Direction'].sheet_state,'hidden')
