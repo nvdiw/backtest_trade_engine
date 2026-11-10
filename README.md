@@ -97,4 +97,9 @@ Generated logs, profiling captures and temporary verification snapshots are
 ignored by Git. Keep new development outputs under `outputs/verification/`,
 `outputs/benchmarks/` or `outputs/audits/`; see [output layout](outputs/README.md).
 
+Backtest reports also include an offline **temporal atlas** comparing market
+movement and strategy trades by month half, weekday, hour and intraday window.
+It supports standalone OHLCV studies and rebuilding from saved backtests.
+See [the temporal atlas guide](docs/TEMPORAL_ATLAS_FA.md).
+
 The project is a backtesting/research system. A live bot needs a separate exchange adapter and state reconciliation. Backtest results do not establish future performance.

@@ -48,7 +48,8 @@ class BacktestJob:
             report_phase(engine.output_dir)
             ReportJob(engine.output_dir).publish_result(result, parameters,
                 excel=getattr(engine, 'write_excel', True),
-                trade_rows=getattr(getattr(engine, 'csv_logger', None), 'rows', None))
+                trade_rows=getattr(getattr(engine, 'csv_logger', None), 'rows', None),
+                market=self.runner.market)
         return result
 
 

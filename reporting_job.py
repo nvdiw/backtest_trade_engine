@@ -29,7 +29,8 @@ class ReportJob:
         self.directory = Path(self.directory)
         self.directory.mkdir(parents=True, exist_ok=True)
 
-    def publish_result(self, result, parameters, *, excel=True, trade_rows=None):
+    def publish_result(self, result, parameters, *, excel=True, trade_rows=None,
+                       market=None, temporal_config=None):
         """Accept any result mapping; preserve the complete payload alongside a fixed view."""
         from collections.abc import Mapping
         if not isinstance(result, Mapping) or not isinstance(parameters, Mapping):
@@ -59,17 +60,19 @@ class ReportJob:
               f"[{row['unit']}]" + (f" | {row['reason']}" if row['reason'] else '') for row in rows]])+'\n'
         with atomic_export_path(self.directory / 'job.log') as temporary:
             temporary.write_text(log, encoding='utf-8')
+        if trade_rows is None:
+            # Offline re-publication may use the journal saved beside this
+            # result; each consumer exposes whether its totals reconcile.
+            journal = self.directory / 'trades/data_orders.csv'
+            from monthly_equity import finite_number
+            if (journal.is_file() and finite_number(result.get('closed_trades')) is not None
+                    and finite_number(result.get('realized_profit')) is not None):
+                import csv
+                with journal.open(encoding='utf-8-sig', newline='') as file:
+                    trade_rows = list(csv.DictReader(file))
+        from temporal_reporting import publish_for_result
+        publish_for_result(self.directory, result, trade_rows, market=market, config=temporal_config)
         if excel:
-            if trade_rows is None:
-                # Offline re-publication may use the journal already saved
-                # beside this exact result; directional_months verifies totals.
-                journal = self.directory / 'trades/data_orders.csv'
-                from monthly_equity import finite_number
-                if (journal.is_file() and finite_number(result.get('closed_trades')) is not None
-                        and finite_number(result.get('realized_profit')) is not None):
-                    import csv
-                    with journal.open(encoding='utf-8-sig', newline='') as file:
-                        trade_rows = list(csv.DictReader(file))
             self._result_workbook(summary, rows, payload, params, capital, trade_rows)
         else:
             (self.directory / 'run_report.xlsx').unlink(missing_ok=True)
@@ -174,11 +177,13 @@ class ReportJob:
                         '</a> <span>'+f"{item['bytes']:,}"+' bytes</span></li>' for item in artifacts)
         monthly_link = ('<p><a href="monthly_dashboard.html">Monthly capital and profit dashboard</a></p>'
                         if (self.directory / 'monthly_dashboard.html').is_file() else '')
+        temporal_link = ('<p><a href="temporal_report.html">اطلس زمانی بازار و عملکرد استراتژی | Temporal atlas</a></p>'
+                         if (self.directory / 'temporal_report.html').is_file() else '')
         page = ('<!doctype html><html lang="en"><meta charset="utf-8"><title>Report outputs</title>'
                 '<style>body{font:16px system-ui;max-width:1000px;margin:40px auto;padding:20px;'
                 'color:#183153}a{color:#1463a5}li{padding:7px}span{color:#53677c}</style>'
                 '<h1>Report outputs</h1><p>'+html.escape(kind)+' | schema '+str(SCHEMA_VERSION)+
-                '</p>'+monthly_link+'<ul>'+links+'</ul></html>')
+                '</p>'+monthly_link+temporal_link+'<ul>'+links+'</ul></html>')
         with atomic_export_path(self.directory / 'report_index.html') as temporary:
             temporary.write_text(page, encoding='utf-8')
 

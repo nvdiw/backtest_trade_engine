@@ -36,6 +36,7 @@
 
 - [تنظیمات جهت‌دار MA](DIRECTIONAL_AUTO_GUIDE_FA.md)
 - [گزارش‌های ماهانه](MONTHLY_REPORTS_FA.md)
+- [اطلس زمانی حرکت بازار، نیمه‌های ماه، روز هفته و بازه‌های ۱۵ دقیقه](TEMPORAL_ATLAS_FA.md)
 - [خروجی‌های مشترک](UNIFIED_OUTPUTS_FA.md)
 - [پروتکل تحقیق و holdout](RESEARCH_GUIDE_FA.md)
 - [ساخت استراتژی جدید](STRATEGY_PLUGIN_GUIDE_FA.md)

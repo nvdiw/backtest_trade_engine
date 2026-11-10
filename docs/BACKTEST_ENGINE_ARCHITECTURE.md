@@ -147,6 +147,15 @@ explicit references with execution costs, all exit routes, preservation of a
 remaining tranche and capital-policy receipts. Frozen MA/Pulse parity tests
 continue to cover existing strategy behavior.
 
+## Temporal research reports
+
+The shared `ReportJob` also publishes a descriptive temporal atlas from the
+native job's exact market window and journal. `temporal_analysis.py` owns
+calendar aggregation; `temporal_reporting.py` owns offline publication and
+rebuilding; `temporal_ui/` owns presentation. Calendar dimensions do not enter
+the trading loop, financial result or optimizer scoring. See
+[the temporal atlas contract](TEMPORAL_ATLAS_FA.md).
+
 ## Optimizer and best parameters
 
 The adapter exposes `parameter_domains`, `build_config(params)` and
