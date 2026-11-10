@@ -23,6 +23,7 @@ htmlcov/
 /terminal.txt
 /strategy_config copy.py
 /local_notes/
+/.codex-remote-attachments/
 *.log
 ~$*
 .DS_Store
