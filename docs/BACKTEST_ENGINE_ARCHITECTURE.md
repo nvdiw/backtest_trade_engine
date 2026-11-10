@@ -118,6 +118,35 @@ fallback cache is session-local. Only timestamp conversion is cached: elapsed
 intervals and funding charges still use the existing shared arithmetic. No
 per-candidate indicator history or per-candle pandas frame is introduced.
 
+### Shared close lifecycle
+
+`BacktestExecution._execute_close` owns strategy-requested closes for both
+next-open and phased execution. Each route applies tracking metadata, fees,
+funding, cooldown, profit buckets, report groups and the requested capital
+policy through the same implementation. Cooldown uses the actual execution
+candle index. The capital policy retains the decision index, which is the
+signal index for next-open orders and the current index for phased orders.
+Phased execution receipts include the resulting monthly stop reason/value
+and refreshed account snapshot, just like next-open receipts.
+
+An explicit `reference_price` remains an opening-hook capability. It changes
+the close reference without modifying market data or resetting the execution
+index. Next-open closes continue to fill at the following candle's open.
+Costs and side-specific settlement remain in `TradeEngine`.
+
+All close routes obtain other tranches' collateral and marked equity through
+`_remaining_position_state`. After a successful settlement, `_release_position`
+removes the closed tranche, stop, stop reason and fixed target together. This
+also covers protective exits, data gaps and legacy liquidation. Stop reasons
+set by `update_stop` reach the trade journal on both execution clocks.
+Strategy-requested profit buckets, report groups and capital policy apply to
+explicit close decisions; protective exits retain their separate event policy.
+
+`tests/test_execution_lifecycle.py` checks both directions, clock equivalence,
+explicit references with execution costs, all exit routes, preservation of a
+remaining tranche and capital-policy receipts. Frozen MA/Pulse parity tests
+continue to cover existing strategy behavior.
+
 ## Optimizer and best parameters
 
 The adapter exposes `parameter_domains`, `build_config(params)` and

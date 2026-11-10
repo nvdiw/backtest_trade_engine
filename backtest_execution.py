@@ -125,6 +125,20 @@ class BacktestExecution(TradeEngine):
         return sum(self.position_equity(p, price) - self.accrued_position_costs(p, time)
                    for p in self.positions if p is not excluded)
 
+    def _remaining_position_state(self, excluded, price, time):
+        """Supply the same portfolio valuation to every settlement route."""
+        return dict(
+            remaining_open_margin=sum(p.margin for p in self.positions if p is not excluded),
+            remaining_open_margin_no_fee=sum(p.margin_no_fee for p in self.positions if p is not excluded),
+            remaining_open_equity=self.remaining_marked_equity(excluded, price, time))
+
+    def _release_position(self, position):
+        """Release a settled tranche and all of its protective state together."""
+        self.positions.remove(position)
+        self.stops.pop(position.trade_id, None)
+        self.stop_reasons.pop(position.trade_id, None)
+        self.targets.pop(position.trade_id, None)
+
     def reset_period(self, bucket=''):
         a = self.account
         reason, value = self.pending_monthly_stop_reason, self.pending_monthly_stop_value
@@ -165,6 +179,8 @@ class BacktestExecution(TradeEngine):
         if execution_i >= len(market['open_prices']):
             return None, None
         open_prices, open_times = market['open_prices'], market['open_times']
+        if decision.action == 'close':
+            return self._execute_close(decision, index, execution_i, market, at_open=at_open)
         if decision.action == 'open' and decision.risk is not None:
             if self.positions:
                 raise ValueError('risk-budgeted entry requires a flat account')
@@ -188,10 +204,6 @@ class BacktestExecution(TradeEngine):
                 self.targets[position.trade_id] = position.entry_price + sign * risk.stop_distance * risk.target_multiple
             self._refresh_snapshot()
             return {'stop': stop, 'sizing': self.last_risk_sizing}, self.position_snapshots[-1]
-        if decision.action == 'close' and at_open:
-            position = next(p for p in self.positions if p.trade_id == decision.position_id)
-            reference = open_prices[execution_i] if decision.reference_price is None else decision.reference_price
-            return self.close_reference(position, reference, open_times[execution_i], decision.reason)
         if decision.action in ('open', 'scale'):
             if decision.action == 'scale' and not any(p.side == decision.side for p in self.positions):
                 raise ValueError('scale requires an existing position on the requested side')
@@ -217,50 +229,48 @@ class BacktestExecution(TradeEngine):
                 if decision.stop_price is not None:
                     self.stops[position.trade_id] = decision.stop_price
                 self.next_trade_id += 1
-        elif decision.action == 'close':
-            position = next(p for p in self.positions if p.trade_id == decision.position_id)
-            self.apply_tracking(position, decision.metadata)
-            remaining = sum(p.margin for p in self.positions if p is not position)
-            remaining_no_fee = sum(p.margin_no_fee for p in self.positions if p is not position)
-            method = self.close_long if position.side == 'long' else self.close_short
-            result = method(execution_i, open_prices, open_times, position, a,
-                fee_rate=self.fee_rate, cooldown_after_big_pnl=decision.cooldown,
-                remaining_open_margin=remaining, remaining_open_margin_no_fee=remaining_no_fee,
-                remaining_open_equity=self.remaining_marked_equity(
-                    position, open_prices[execution_i], open_times[execution_i]),
-                reason_to_close=decision.reason or None)
-            self.positions.remove(position)
-            self.stops.pop(position.trade_id, None)
-            if decision.profit_bucket:
-                self.profit_buckets[decision.profit_bucket] = self.profit_buckets.get(decision.profit_bucket, 0) + result['profit']
-            if decision.report_group:
-                metrics = self.group_metrics.setdefault((decision.report_group, position.side),
-                    dict(total=0, wins=0, losses=0, total_profit=0.0))
-                metrics['total'] += 1
-                metrics['wins' if result['profit'] > 0 else 'losses'] += 1
-                metrics['total_profit'] += result['profit']
-            if decision.settle_policy:
-                reason, value = self.apply_capital_policy(a, remaining, index)
-                self.pending_monthly_stop_reason, self.pending_monthly_stop_value = reason, value
         else:
             raise ValueError(f'unsupported execution action: {decision.action}')
         self._refresh_snapshot()
         return result, self.position_snapshot(position) if position is not None else None
 
+    def _execute_close(self, decision, index, execution_i, market, *, at_open):
+        """Apply close intent identically on the next-open and phased clocks."""
+        position = next(p for p in self.positions if p.trade_id == decision.position_id)
+        prices, times = market['open_prices'], market['open_times']
+        if at_open and decision.reference_price is not None:
+            # A sparse execution-price lookup preserves the actual candle index
+            # for cooldowns without copying or modifying the market series.
+            prices = {execution_i: decision.reference_price}
+        remaining = self._remaining_position_state(position, prices[execution_i], times[execution_i])
+        self.apply_tracking(position, decision.metadata)
+        method = self.close_long if position.side == 'long' else self.close_short
+        result = method(execution_i, prices, times, position, self.account,
+            fee_rate=self.fee_rate, cooldown_after_big_pnl=decision.cooldown,
+            reason_to_close=decision.reason or None, **remaining)
+        self._release_position(position)
+        if decision.profit_bucket:
+            self.profit_buckets[decision.profit_bucket] = self.profit_buckets.get(decision.profit_bucket, 0) + result['profit']
+        if decision.report_group:
+            metrics = self.group_metrics.setdefault((decision.report_group, position.side),
+                dict(total=0, wins=0, losses=0, total_profit=0.0))
+            metrics['total'] += 1
+            metrics['wins' if result['profit'] > 0 else 'losses'] += 1
+            metrics['total_profit'] += result['profit']
+        if decision.settle_policy:
+            reason, value = self.apply_capital_policy(self.account, remaining['remaining_open_margin'], index)
+            self.pending_monthly_stop_reason, self.pending_monthly_stop_value = reason, value
+        self._refresh_snapshot()
+        return result, self.position_snapshot(position)
+
     def close_reference(self, position, reference, timestamp, reason, event=None):
         """Settle one order and publish an immutable position observation."""
-        remaining = dict(
-            remaining_open_margin=sum(p.margin for p in self.positions if p is not position),
-            remaining_open_margin_no_fee=sum(p.margin_no_fee for p in self.positions if p is not position),
-            remaining_open_equity=self.remaining_marked_equity(position, reference, timestamp))
+        remaining = self._remaining_position_state(position, reference, timestamp)
         result = (self.execute_protective_exit(event, position, self.account, timestamp, **remaining)
                   if event else self.close_at_reference(position, self.account, reference, timestamp,
                                                        reason=reason, **remaining))
         snapshot = self.position_snapshot(position)
-        self.positions.remove(position)
-        self.stops.pop(position.trade_id, None)
-        self.stop_reasons.pop(position.trade_id, None)
-        self.targets.pop(position.trade_id, None)
+        self._release_position(position)
         self._refresh_snapshot()
         return result, snapshot
 
@@ -327,30 +337,25 @@ class BacktestExecution(TradeEngine):
                     continue
                 if tracking:
                     self.apply_tracking(p, tracking(p.trade_id))
-                remaining = sum(x.margin for x in self.positions if x is not p)
-                shadow = sum(x.margin_no_fee for x in self.positions if x is not p)
+                remaining = self._remaining_position_state(p, threshold, market['close_times'][index])
                 method = self.check_liquidation_long if p.side == 'long' else self.check_liquidation_short
                 result = method(index, extreme, market['close_times'], p, self.account,
-                    remaining_open_margin=remaining, remaining_open_margin_no_fee=shadow,
-                    remaining_open_equity=self.remaining_marked_equity(
-                        p, threshold, market['close_times'][index]))
+                    **remaining)
                 if not result['liquidated']:
                     continue
             else:
                 event = self.resolve_intrabar_exit(position=p,
                     open_price=market['open_prices'][index], high_price=market['high_prices'][index],
-                    low_price=market['low_prices'][index], stop_price=self.stops.get(p.trade_id))
+                    low_price=market['low_prices'][index], stop_price=self.stops.get(p.trade_id),
+                    stop_reason=self.stop_reasons.get(p.trade_id, 'stop_exit'))
                 if event is None:
                     continue
                 if tracking:
                     self.apply_tracking(p, tracking(p.trade_id))
                 time = market['open_times'][index] if event.execution_phase == 'open' else market['close_times'][index]
                 result = self.execute_protective_exit(event, p, self.account, time,
-                    remaining_open_margin=sum(x.margin for x in self.positions if x is not p),
-                    remaining_open_margin_no_fee=sum(x.margin_no_fee for x in self.positions if x is not p),
-                    remaining_open_equity=self.remaining_marked_equity(p, event.reference_price, time))
-            self.positions.remove(p)
-            self.stops.pop(p.trade_id, None)
+                    **self._remaining_position_state(p, event.reference_price, time))
+            self._release_position(p)
             events.append((self.position_snapshot(p), result))
         if events:
             self._refresh_snapshot()

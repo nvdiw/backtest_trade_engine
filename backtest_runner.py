@@ -248,7 +248,8 @@ class BacktestRunner:
                     self._check_termination(i, market['open_prices'][i] if at_open else close_prices[i],
                                             open_times[i] if at_open else close_times[i])
                 receipt = ExecutionReceipt(observe(i, gap, at_open),
-                    execution_observation(result), position)
+                    execution_observation(result), position,
+                    engine.pending_monthly_stop_reason, engine.pending_monthly_stop_value)
 
         self.last_static = engine.initial_equity
         for i in range(count):
