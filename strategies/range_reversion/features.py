@@ -2,7 +2,51 @@
 import numpy as np
 import pandas as pd
 
-from indicators import rolling_extreme, adx_wilder, stochastic_oscillator, choppiness_index
+from indicators import (rolling_extreme, adx_wilder, stochastic_oscillator,
+                        choppiness_index, bollinger, efficiency_ratio, rsi_wilder)
+
+
+def prepare_rejection_features(market, cfg):
+    """Prior-candle bands/regime, closed-candle RSI; reset at every data gap.
+
+    Reuse indicators.py. Mask the efficiency helper's zero-filled warmup so an
+    incomplete or newly restarted history cannot be mistaken for a flat range.
+    """
+    times = market['history_open_time_ns']
+    close = np.asarray(market['history_close_prices'], dtype=float)
+    edges = np.r_[0, np.flatnonzero(np.diff(times) != 900_000_000_000)+1, len(times)]
+    names = ('rejection_mean', 'rejection_upper', 'rejection_lower',
+             'rejection_efficiency', 'rejection_rsi', 'rejection_mean_change')
+    output = {name: np.full(len(times), np.nan) for name in names}
+    if cfg.use_rejection_structure:
+        output.update({name: np.full(len(times), np.nan) for name in
+                       ('rejection_structure_low', 'rejection_structure_high', 'rejection_width_growth')})
+    for start, end in zip(edges[:-1], edges[1:]):
+        prices = close[start:end]
+        middle, upper, lower = bollinger(prices, cfg.bb_period, cfg.bb_std_mult)
+        prior = lambda values: np.r_[np.nan, values[:-1]] if len(values) else values
+        middle, upper, lower = map(prior, (middle, upper, lower))
+        efficiency = efficiency_ratio(prices, cfg.rejection_efficiency_period)
+        efficiency[:cfg.rejection_efficiency_period] = np.nan
+        efficiency = prior(efficiency)
+        change = pd.Series(middle).diff(cfg.slope_lookback).to_numpy()
+        for key, values in dict(rejection_mean=middle, rejection_upper=upper,
+            rejection_lower=lower, rejection_efficiency=efficiency,
+            rejection_rsi=rsi_wilder(prices, cfg.rejection_rsi_period),
+            rejection_mean_change=change).items():
+            output[key][start:end] = values
+        if cfg.use_rejection_structure:
+            output['rejection_structure_low'][start:end] = rolling_extreme(
+                market['history_low_prices'][start:end], cfg.rejection_structure_lookback,
+                maximum=False, prior=False)
+            output['rejection_structure_high'][start:end] = rolling_extreme(
+                market['history_high_prices'][start:end], cfg.rejection_structure_lookback,
+                prior=False)
+            width = upper-lower
+            previous_width = pd.Series(width).shift(cfg.slope_lookback).to_numpy()
+            output['rejection_width_growth'][start:end] = np.divide(width, previous_width,
+                out=np.full(len(width), np.nan), where=previous_width > 0)
+    return {key: values[market['warmup_offset']:] for key, values in output.items()}
 
 
 def prepare_oscillator_features(market, cfg):
