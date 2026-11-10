@@ -1,0 +1,23 @@
+<div id="study-controls" class="study-controls">
+<label>جهت خلاصه<select id="study-direction"><option value="both">لانگ و شورت</option><option value="up">فقط لانگ</option><option value="down">فقط شورت</option></select></label>
+<label>حداقل شواهد در خلاصه<select id="study-evidence"><option value="aligned">واجد معیارها و همسو در جدیدتر</option><option value="eligible">واجد معیارهای قدیمی‌تر</option></select></label>
+<p class="caption">این دو فیلتر فقط نمایش خلاصه را تغییر می‌دهند. بازهٔ تاریخ برای تمام پژوهش‌هاست.</p>
+</div>
+<section id="study-summary" data-study-pane="summary" aria-labelledby="study-summary-title" role="tabpanel" tabindex="-1">
+<div class="section-title"><div><span class="eyebrow">خلاصهٔ بررسی</span><h2 id="study-summary-title">کدام زمان ارزش بررسی دارد؟</h2></div><button type="button" data-study-go="research">پژوهش پیشرفته</button></div>
+<p id="study-summary-status" class="caption" role="status">در حال آماده‌کردن جمع‌بندی…</p>
+<div class="panel study-summary-panel"><div class="scroll"><table id="study-summary-table" aria-label="خلاصهٔ زمان‌ها برای لانگ و شورت"></table></div><p id="study-summary-empty" class="caption" hidden></p></div>
+<details class="panel"><summary>این خلاصه را چطور بخوانم؟</summary><p>هر ردیف، رتبهٔ اولِ واجد معیارهای بخش قدیمی‌تر را برای لانگ و شورت نشان می‌دهد. «همسو در جدیدتر» یعنی رفتار جهت و میانهٔ حرکت در بخش جدیدتر هم از معیارهای اعلام‌شده عبور کرده‌اند. اگر رتبهٔ اول تأیید نشود، گزینهٔ دیگری با دیدن جدیدتر جای آن انتخاب نمی‌شود.</p><p>درصد جهت، سهم مشاهده‌هایی است که هم‌جهت بسته شده‌اند؛ اندازهٔ حرکت و میانگین آن را در جزئیات بخوانید. این درصد، احتمال سود معامله نیست. ماه‌ها و روزها میلادی‌اند و ساعت‌ها به وقت درج‌شدهٔ گزارش هستند.</p><p>برای شروع روی نام یک زمان بزنید. «بررسی دلیل‌ها» جدول همان مقیاس را در پژوهش باز می‌کند. تعریف‌ها، آستانه‌ها، تقویم‌ها و تمام داده‌های خام در پژوهش پیشرفته در دسترس‌اند.</p></details>
+<div class="study-shortcuts"><button type="button" id="study-quarter-hours">بررسی پنجره‌های ۱۵ دقیقه‌ای</button><button type="button" id="study-method-link">روش محاسبه و تنظیم معیارها</button></div>
+</section>
+<section id="study-details" data-study-pane="details" aria-labelledby="study-details-title" role="tabpanel" tabindex="-1" hidden>
+<div class="section-title"><div><span class="eyebrow">یک گروه، تمام شواهد</span><h2 id="study-details-title">جزئیات زمان انتخاب‌شده</h2></div><button type="button" data-study-go="summary">بازگشت به خلاصه</button></div>
+<div id="study-detail-empty" class="panel empty-state"><p>از خلاصه یا جدول پژوهش، یک زمان را انتخاب کنید.</p><button type="button" data-study-go="summary">انتخاب از خلاصه</button></div>
+<p id="study-detail-sample-note" class="caption" hidden></p><div id="study-detail-overview" class="study-detail-overview" hidden></div><p id="study-detail-caution" class="notice" hidden></p>
+<div id="study-detail-content"></div>
+</section>
+<section id="study-research" data-study-pane="research" aria-labelledby="study-research-title" role="tabpanel" tabindex="-1" hidden>
+<div class="section-title"><div><span class="eyebrow">پژوهش پیشرفته</span><h2 id="study-research-title">ابزارها، تقویم‌ها و داده‌های کامل</h2></div><button type="button" data-study-go="summary">بازگشت به خلاصه</button></div>
+<p class="caption">هر ابزار فیلترهای خودش را دارد؛ نام واحد، تعریف شارپ و تعداد نمونه کنار همان نتیجه آمده است. تنظیم معیارهای جمع‌بندی، خلاصه را هم به‌روز می‌کند.</p>
+<div id="study-research-content"></div>
+</section>

@@ -8,6 +8,7 @@ Candle-by-candle backtesting and parameter optimization in Python. Strategies em
 
 | Goal | Entry point |
 |---|---|
+| Compare raw 15m candles by month half, weekday and hour | [Standalone candle study](docs/CANDLE_STUDY_FA.md) |
 | Write your first strategy on 1m or 15m candles | [Example authoring guide](docs/STRATEGY_AUTHORING.md) |
 | Understand the strategy contract | [Plugin guide](docs/STRATEGY_PLUGIN_GUIDE_FA.md) |
 | Find implementation modules | [Code map](docs/CODE_MAP.md) |

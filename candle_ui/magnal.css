@@ -1,0 +1,122 @@
+/* Magnal presentation adapter. Keep host integration changes in these tokens. */
+.magnal-candle-study {
+  --magnal-bg:#080f1d;
+  --magnal-panel:#101d30;
+  --magnal-raised:#14233a;
+  --magnal-inset:#091524;
+  --magnal-text:#e7effb;
+  --magnal-muted:#a2b5ce;
+  --magnal-line:#8ca6c32b;
+  --magnal-accent:#b9adff;
+  --magnal-positive:#83e2b2;
+  --magnal-negative:#ff9aab;
+  --magnal-warning:#edc18a;
+  --magnal-button:#b9adff;
+  --magnal-button-text:#14172c;
+  --magnal-button-hover:#cdc4ff;
+  --bg:var(--magnal-bg);
+  --panel:var(--magnal-panel);
+  --text:var(--magnal-text);
+  --muted:var(--magnal-muted);
+  --line:var(--magnal-line);
+  --accent:var(--magnal-accent);
+  --soft:var(--magnal-raised);
+  min-height:100vh;
+  background:radial-gradient(ellipse at 5% 0,#5440790c,transparent 40%),var(--bg);
+  color:var(--text);
+  font-family:Vazirmatn,Tahoma,sans-serif;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+  color-scheme:dark;
+}
+:root[data-theme=light] .magnal-candle-study {
+  --magnal-bg:#f4f3fa;
+  --magnal-panel:#fff;
+  --magnal-raised:#eeecf7;
+  --magnal-inset:#f8f7fc;
+  --magnal-text:#202a40;
+  --magnal-muted:#536079;
+  --magnal-line:#d9deeb;
+  --magnal-accent:#6344b7;
+  --magnal-positive:#086b4d;
+  --magnal-negative:#b33355;
+  --magnal-warning:#94610f;
+  --magnal-button:#6d4cc2;
+  --magnal-button-text:#fff;
+  --magnal-button-hover:#5939a9;
+  color-scheme:light;
+}
+.magnal-candle-study ::selection{background:#6850a6;color:#fff}
+.magnal-candle-study>header{background:radial-gradient(ellipse at 0 0,#54407920,transparent 60%),var(--magnal-inset);border-top:0;border-bottom:1px solid var(--line);padding:24px 0}
+.magnal-study-heading{display:flex;align-items:center;gap:38px}
+.magnal-study-brand{display:flex;align-items:center;gap:12px;flex:0 0 auto;padding-inline-end:30px;border-inline-end:1px solid var(--line)}
+.magnal-study-brand img{display:block;width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 3px 8px #9080ea16)}
+.magnal-study-brand strong{display:block;color:var(--text);font-size:20px;font-weight:750;letter-spacing:.15em;line-height:1.5}
+.magnal-study-brand small{display:block;font-size:10px;color:var(--muted);margin-top:5px}
+.magnal-study-heading-copy{min-width:0;flex:1}
+.magnal-candle-study h1 em{color:var(--accent)}
+.magnal-candle-study header p{color:var(--muted)}
+.magnal-candle-study .eyebrow,.magnal-candle-study #time-conclusions .eyebrow{color:var(--accent);letter-spacing:0;font-size:10px}
+.magnal-candle-study .panel,.magnal-candle-study .kpi,.magnal-candle-study .answer{border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#96a4ff06,transparent 70%),var(--panel);box-shadow:0 12px 35px #0000000a}
+.magnal-candle-study .study-summary-panel{padding:0 18px;overflow:hidden}
+.magnal-candle-study .study-summary-panel tbody th{background:var(--panel)}
+.magnal-candle-study .study-summary-panel thead th{background:var(--magnal-raised);font-size:12px}
+.magnal-candle-study .study-summary-panel tbody td{border-color:var(--line)}
+.magnal-candle-study tbody tr:hover{background:color-mix(in srgb,var(--accent) 5%,var(--panel))}
+.magnal-candle-study .study-nav{background:var(--magnal-inset)}
+.magnal-candle-study .study-nav [role=tab]{border-radius:10px;min-height:42px;background:transparent;color:var(--muted);font-size:12px}
+.magnal-candle-study .study-nav [aria-selected=true]{background:color-mix(in srgb,var(--accent) 12%,var(--panel));color:var(--text);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:none}
+.magnal-candle-study button,.magnal-candle-study select,.magnal-candle-study input{border-radius:10px;border-color:var(--line);font-family:inherit}
+.magnal-candle-study button{min-height:38px;background:color-mix(in srgb,var(--muted) 4%,var(--panel));transition:background .18s ease,border-color .18s ease}
+.magnal-candle-study button:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.magnal-candle-study input,.magnal-candle-study select{background:var(--magnal-inset);min-height:44px}
+.magnal-candle-study input[type=checkbox]{min-height:0;accent-color:var(--accent)}
+.magnal-candle-study .primary{min-height:44px;background:var(--magnal-button);border-color:var(--magnal-button);color:var(--magnal-button-text);font-weight:650;box-shadow:none}
+.magnal-candle-study .primary:hover{background:var(--magnal-button-hover);border-color:var(--magnal-button-hover);color:var(--magnal-button-text)}
+.magnal-candle-study :is(a,button,input,select,summary):focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.magnal-candle-study td button,.magnal-candle-study th button,.magnal-candle-study .priority-pick-name{background:none;border:0;min-height:0;box-shadow:none}
+.magnal-candle-study .study-candidate-name{color:var(--accent);min-height:32px}
+.magnal-candle-study .study-candidate-name:hover{text-decoration:underline;text-underline-offset:5px}
+.magnal-candle-study .summary-line{border-color:var(--line);border-radius:10px;background:var(--magnal-raised)}
+.magnal-candle-study .section-help{background:var(--panel);border-color:var(--line);border-radius:12px}
+.magnal-candle-study .notice{background:var(--magnal-raised);border-right-color:var(--magnal-warning);border-radius:10px;color:var(--text)}
+.magnal-candle-study .tags span{border-color:var(--line);background:var(--magnal-raised);border-radius:8px}
+.magnal-candle-study .priority-badge{border-radius:6px;padding:3px 8px}
+.magnal-candle-study .priority-aligned{background:color-mix(in srgb,var(--magnal-positive) 12%,var(--panel));color:var(--magnal-positive)}
+.magnal-candle-study .priority-not_aligned{background:color-mix(in srgb,var(--magnal-negative) 12%,var(--panel));color:var(--magnal-negative)}
+.magnal-candle-study .priority-insufficient,.magnal-candle-study .priority-weak{background:var(--magnal-inset);color:var(--muted)}
+:root[data-theme] .magnal-candle-study .dir-up,:root[data-theme] .magnal-candle-study .priority-pick-up .priority-pick-heading>b{color:var(--magnal-positive)}
+:root[data-theme] .magnal-candle-study .dir-down,:root[data-theme] .magnal-candle-study .priority-pick-down .priority-pick-heading>b{color:var(--magnal-negative)}
+.magnal-candle-study .limited{color:var(--magnal-warning)}
+.magnal-candle-study .research-subnav{border-radius:14px;background:var(--panel);border-color:var(--line)}
+.magnal-candle-study .research-subnav a{color:var(--muted)}
+.magnal-candle-study .research-subnav a:hover{color:var(--accent)}
+.magnal-candle-study #priority-tabs .selected{color:var(--text);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.magnal-candle-study .chart text{fill:var(--muted)}
+.magnal-candle-study .chart .line{stroke:var(--accent)}
+.magnal-candle-study .chart .second{stroke:var(--magnal-positive)}
+.magnal-candle-study .chart [fill="#159b97"]{fill:var(--magnal-positive)}
+.magnal-candle-study .chart [fill="#cf7279"]{fill:var(--magnal-negative)}
+.magnal-candle-study .chart [fill="#a4afba"]{fill:var(--muted)}
+.magnal-candle-study .chart [stroke="#159b97"]{stroke:var(--magnal-positive)}
+.magnal-candle-study .chart [stroke="#bd9141"]{stroke:var(--magnal-warning)}
+.magnal-candle-study .chart [stroke="#7c8b9a"]{stroke:var(--muted)}
+.magnal-candle-study .chart svg{color:var(--text)}
+.magnal-candle-study dialog{background:var(--panel);border-color:var(--line);border-radius:18px;box-shadow:0 30px 100px #0009}
+.magnal-candle-study dialog::backdrop{background:#030917c9;backdrop-filter:blur(5px)}
+.magnal-candle-study .dialog-title{background:var(--panel)}
+@media(max-width:650px){
+ .magnal-candle-study>header{padding:20px 0}
+ .magnal-study-heading{gap:15px;align-items:start;flex-wrap:wrap}
+ .magnal-study-brand{padding-inline-end:0;border:0;gap:10px;width:100%}
+ .magnal-study-brand img{width:42px;height:42px}
+ .magnal-study-brand strong{font-size:17px}
+ .magnal-study-brand small{font-size:9px;margin-top:2px}
+ .magnal-candle-study .study-nav [role=tab]{font-size:10px;padding:7px 8px}
+ .magnal-candle-study .study-nav #theme{font-size:10px;min-height:38px}
+ .magnal-candle-study .study-summary-panel{padding:0;border-radius:14px}
+ .magnal-candle-study .study-summary-panel thead th{font-size:10px}
+ .magnal-candle-study .study-summary-panel .priority-badge{padding:3px 5px}
+ .magnal-candle-study .panel{border-radius:14px}
+}
+@media(prefers-reduced-motion:reduce){.magnal-candle-study button{transition:none}}

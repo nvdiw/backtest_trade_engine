@@ -1,0 +1,32 @@
+<section id="probability-research">
+<div class="section-title"><h2>احتمال تجربیِ تکرار رنگ کندل</h2><button id="export-probability-table">CSV جدول احتمال‌ها</button></div>
+<div class="panel">
+<p class="caption">مثلاً چند درصد کندل‌های ۱۶:۰۰ تا ۱۶:۱۵ سبز بوده‌اند؟ یا روز ۱۵ ژوئن در سال‌های مختلف چند بار مثبت بسته شده؟ هر درصد از رخدادهای واقعی همین بازه محاسبه می‌شود.</p>
+<details class="section-help" data-section-help="probability"><summary>راهنمای احتمال تکرار رنگ؛ درصد، مبنا و فرصت تقویمی چیست؟</summary><p>این بخش روی یک رخداد مشخص، صعود یا نزول یا خنثی، تمرکز می‌کند. برش «هر پنجره» همهٔ کندل‌های همان ربع ساعت را کنار هم می‌گذارد؛ «روز هفته × ۱۵ دقیقه» مثلاً فقط شنبه‌های ۱۶:۰۰ را جدا می‌کند. در برش ساعت و روز، رأی از OHLC کل همان دوره می‌آید.</p><p>«رخ داد / رخ نداد» از نمونه‌های واردشده در آمار است. «فرصت تقویمی» تعداد زمان‌هایی است که تقویم انتظار آن گروه را داشته؛ فرصت بدون نماینده، دادهٔ مفقود یا نمونهٔ کنارگذاشته‌شده است و شکست رخداد محسوب نمی‌شود. نرخ مبنا، همهٔ مشاهدات هم‌واحد با پوشش مشابه است؛ اختلاف با مبنا را کنار درصد خام ببینید.</p><p>برای سنجش تکرار، بازهٔ ۹۵٪، دو نیمهٔ زمانی و تک‌تک سال‌ها را بررسی کنید. در تاریخ سالانه، مثلاً ۱۵ ژوئن، معمولاً در هر سال فقط یک روز داریم؛ ۱۰۰٪ در چند مشاهده را با ۱۰۰٪ در صدها مشاهده یکسان نخوانید. حداقل درصد و تعداد، فیلتر جدول‌اند و نقشهٔ همهٔ گروه‌ها را تغییر نمی‌دهند.</p></details>
+<div class="filters probability-filters">
+<label>برش زمانی<select id="prob-unit"><option value="slot">هر پنجرهٔ ۱۵ دقیقه‌ای</option><option value="weekday_slot">روز هفته × ۱۵ دقیقه</option><option value="hour">ساعت؛ OHLC یک‌ساعته</option><option value="day">شمارهٔ روز ماه</option><option value="weekday">روز هفته؛ OHLC روزانه</option><option value="annual_day">روز و ماه در سال‌های مختلف؛ میلادی</option></select></label>
+<label>تعریف رنگ<select id="prob-model"><option value="raw">رنگ واقعی؛ Close در برابر Open</option><option value="band">جهت با محدودهٔ خنثی تنظیم‌شده</option></select></label>
+<label>رخداد مورد بررسی<select id="prob-target"><option value="up">سبز / صعودی</option><option value="down">قرمز / نزولی</option><option value="neutral">بدون تغییر / خنثی</option></select></label>
+<label>پوشش داده<select id="prob-sample"><option value="observed">همهٔ مشاهدات</option><option value="complete">فقط ساعت / روز کامل</option></select></label>
+<label>حداقل فراوانی مشاهده‌شده %<input id="prob-min-p" type="number" min="0" max="100" step="0.1" value="0" required dir="ltr"></label>
+<label>حداقل تعداد نمونه<input id="prob-min-n" type="number" min="1" step="1" value="100" required dir="ltr"></label>
+<label>مرتب‌سازی<select id="prob-sort"><option value="lower">کران پایین بازهٔ ۹۵٪</option><option value="rate">فراوانی مشاهده‌شده</option><option value="stable">کمترین نرخ در دو نیمهٔ زمانی</option><option value="calendar">ترتیب تقویمی</option></select></label>
+<label>جست‌وجوی گروه<input id="prob-search" type="search" placeholder="مثلاً 16:00 یا 15/06" dir="auto"></label>
+</div>
+<p id="prob-definition" class="caption"></p><div id="prob-summary" class="summary-line" role="status"></div>
+<div class="scroll"><table id="prob-table"></table></div>
+<div class="pager"><span id="prob-count"></span><div><button id="prob-prev">قبلی</button><span id="prob-page"></span><button id="prob-next">بعدی</button></div></div>
+<h3>نقشهٔ احتمال در تمام گروه‌ها</h3><p class="caption">فیلترهای جدول روی این نقشه اعمال نمی‌شوند؛ خانهٔ هاشوردار کمتر از ۳۰ نمونه دارد. روی نمودار یا خانه بزنید تا شواهد آن گروه باز شود. عددها درصد رخداد انتخابی‌اند؛ خانهٔ بدون نمونه، خط تیره دارد.</p>
+<div id="prob-chart" class="chart probability-chart"></div>
+</div>
+<div id="prob-focus-section" class="panel">
+<div class="section-title"><h3>شواهد و تکرار در سال‌های مختلف</h3><label>گروه انتخابی<select id="prob-focus"></select></label></div>
+<div id="prob-focus-summary" class="summary-line"></div><p id="prob-period-note" class="caption"></p>
+<div class="scroll"><table id="prob-period-table"></table></div>
+<h3>همین گروه، سال به سال؛ با بازهٔ ۹۵٪</h3><div id="prob-year-chart" class="chart"></div>
+<div class="scroll"><table id="prob-year-table"></table></div><button id="export-probability-years">CSV مقایسهٔ سال‌ها</button>
+<div class="section-title"><h3>تک‌تک رخدادها؛ OHLC و رنگ واقعی</h3><label>نمایش سابقه<select id="prob-proof-limit"><option value="30">۳۰ رخداد آخر</option><option value="90" selected>۹۰ رخداد آخر</option><option value="365">۳۶۵ رخداد آخر</option><option value="all">همهٔ رخدادها</option></select></label></div>
+<p id="prob-proof-note" class="caption"></p><div class="scroll"><table id="prob-proof-table"></table></div><button id="export-probability-proof">CSV تمام شواهد این گروه</button>
+</div>
+<details class="panel"><summary>روش محاسبه و معنای احتمال‌ها</summary><p class="caption">این درصدها فراوانی مشاهده‌شده در داده‌های گذشته‌اند و نرخ برد معامله نیستند. رنگ واقعی یعنی Close بزرگ‌تر، کوچک‌تر یا برابر Open؛ حالت محدودهٔ خنثی از تنظیم بخش جهت و ساختار استفاده می‌کند. دادهٔ مفقود یا روز / ساعت ناقصِ حذف‌شده، شکست رخداد محسوب نمی‌شود. فرصت‌های تقویمی از تمام روزهای محلیِ بازه ساخته می‌شوند و ابتدا و انتهای ناقص را هم شامل می‌شوند. ساعت‌های تکراری در تغییر ساعت رسمی جداگانه شمرده می‌شوند و اختلاف UTC در شواهد مشخص است.</p><p class="caption">بازهٔ Wilson با سطح ۹۵٪، تقریب تک‌گروهی برای نمونه‌های مستقل است؛ وابستگی زمانی و جست‌وجوی هم‌زمان بین گروه‌های زیاد در آن اصلاح نشده‌اند. رتبه‌بندی بر اساس کران پایین، اندازهٔ نمونه را هم در نظر می‌گیرد؛ اثبات برتری آینده نیست. دو نیمهٔ زمانی و جدول سال‌ها، تغییر رفتار در طول زمان را نشان می‌دهند. تاریخ تکرارشونده بر مبنای میلادی است؛ 15/06 یعنی ۱۵ ژوئن، با OHLC کل همان روز محلی. احتمال سالانه معمولاً نمونهٔ کمی دارد.</p></details>
+</section>
