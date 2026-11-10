@@ -4,7 +4,7 @@ from dataclasses import asdict
 import numpy as np
 from strategies.ma.strategy import (required_indicator_warmup, _get_cached_indicator,
     _side_indicators, _side_cross_events, _new_cross_state, DISPLAY_NAME, SYMBOL, TIMEFRAME, DATA_FILE)
-from strategies.ma.config import build_validated_ma_strategy_config, directional_config
+from strategies.ma.config import build_validated_ma_strategy_config, directional_config, ma_phase_config, MA_PERIOD_FIELDS
 from strategy_workspace import claim_output
 from trade_engine import TradeEngine
 from backtest_execution import BacktestExecution
@@ -254,8 +254,19 @@ def prepare_ma_backtest(
     first_open_time = open_times[0]
     last_close_time = close_times[-1]
 
-    long_arrays = _side_indicators(long_cfg, market, _cached_indicator, indicator_warmup_candles)
-    short_arrays = _side_indicators(short_cfg, market, _cached_indicator, indicator_warmup_candles)
+    long_arrays = _side_indicators(ma_phase_config(long_cfg, 'entry'), market, _cached_indicator, indicator_warmup_candles)
+    short_arrays = _side_indicators(ma_phase_config(short_cfg, 'entry'), market, _cached_indicator, indicator_warmup_candles)
+    exit_arrays = {}
+    exit_cross_events = {}
+    for side, side_cfg, entry_arrays in (('long', long_cfg, long_arrays), ('short', short_cfg, short_arrays)):
+        exit_cfg = ma_phase_config(side_cfg, 'exit')
+        exit_arrays[side] = (entry_arrays if all(getattr(exit_cfg, name) == getattr(side_cfg, name)
+                                               for name in MA_PERIOD_FIELDS) else
+                             _side_indicators(exit_cfg, market, _cached_indicator, indicator_warmup_candles))
+        exit_cross_events[side] = _cached_indicator('sharp_moves',
+            (exit_cfg.ema_16_period, exit_cfg.ma_50_period, exit_cfg.sharp_move_lookback_candles,
+             required_indicator_warmup(exit_cfg), int(indicator_warmup_candles or 0)),
+            lambda a=exit_arrays[side], c=exit_cfg: _side_cross_events(a, close_prices, c.sharp_move_lookback_candles))
     long_ema_16 = long_arrays['ema_16']
     long_ma_50 = long_arrays['ma_50']
     long_ma_100 = long_arrays['ma_100']
@@ -280,12 +291,12 @@ def prepare_ma_backtest(
     rsi_list = long_rsi_list
     long_cross_events = _cached_indicator(
         'sharp_moves',
-        (long_cfg.ema_16_period, long_cfg.ma_50_period, long_cfg.sharp_move_lookback_candles, required_indicator_warmup(long_cfg), int(indicator_warmup_candles or 0)),
+        (long_cfg.ema_16_period, long_cfg.ma_50_period, long_cfg.sharp_move_lookback_candles, required_indicator_warmup(ma_phase_config(long_cfg, 'entry')), int(indicator_warmup_candles or 0)),
         lambda: _side_cross_events(long_arrays, close_prices, long_cfg.sharp_move_lookback_candles),
     )
     short_cross_events = _cached_indicator(
         'sharp_moves',
-        (short_cfg.ema_16_period, short_cfg.ma_50_period, short_cfg.sharp_move_lookback_candles, required_indicator_warmup(short_cfg), int(indicator_warmup_candles or 0)),
+        (short_cfg.ema_16_period, short_cfg.ma_50_period, short_cfg.sharp_move_lookback_candles, required_indicator_warmup(ma_phase_config(short_cfg, 'entry')), int(indicator_warmup_candles or 0)),
         lambda: _side_cross_events(short_arrays, close_prices, short_cfg.sharp_move_lookback_candles),
     )
 
@@ -368,6 +379,11 @@ def prepare_ma_backtest(
                     role = {'ema_16': 'EMA', 'ma_50': 'MA50', 'ma_100': 'MA100', 'ma_200': 'MA200'}[key]
                     name = f'{side} {role} ({period})'
                     chart_overlays[name] = arrays[key]
+                if any(getattr(ma_phase_config(side_cfg, 'exit'), name) != getattr(side_cfg, name) for name in MA_PERIOD_FIELDS):
+                    for key in ('ema_16', 'ma_50', 'ma_100', 'ma_200'):
+                        period = getattr(ma_phase_config(side_cfg, 'exit'), key + '_period')
+                        chart_overlays[f'{side} Exit {key.upper()} ({period})'] = exit_arrays[side.lower()][key]
+
         return trade_engine.finalize_backtest(
             optimize=optimize,
             strategy_parameters=asdict(cfg),
@@ -482,6 +498,8 @@ def prepare_ma_backtest(
         'chart_data': chart_data,
         'atr_ratio': atr_ratio,
         'cfg': cfg,
+        'exit_arrays': exit_arrays,
+        'exit_cross_events': exit_cross_events,
         'close_prices': close_prices,
         'consecutive_losses': consecutive_losses,
         'consecutive_losses_month_stop_filter': consecutive_losses_month_stop_filter,

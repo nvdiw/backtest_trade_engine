@@ -1,5 +1,5 @@
 import json
-from dataclasses import dataclass, fields, make_dataclass
+from dataclasses import dataclass, fields, make_dataclass, replace
 from pathlib import Path
 
 
@@ -23,8 +23,9 @@ def _apply_common_tune(config, tune):
     for key, value in tune.items():
         if key in field_names:
             current = getattr(config, key)
-            if key.startswith(('long_', 'short_')) and key.split('_', 1)[1] in DIRECTIONAL_FIELDS:
-                current = getattr(config, key.split('_', 1)[1])
+            if key in EXIT_MA_FIELDS or (key.startswith(('long_', 'short_')) and key.split('_', 1)[1] in DIRECTIONAL_FIELDS):
+                name = key.split('_', 1)[1] if key.startswith(('long_', 'short_')) else key
+                current = getattr(config, name.removeprefix('exit_')) if name in EXIT_MA_FIELDS else getattr(config, name)
                 value = None if value is None else _coerce_like(current, value)
                 setattr(config, key, value)
             else:
@@ -178,6 +179,11 @@ class EntryContextConfig:
 
 @dataclass
 class ExitRuleConfig:
+    # None inherits this direction's entry period, preserving saved strategies.
+    exit_ema_16_period: int | None = None
+    exit_ma_50_period: int | None = None
+    exit_ma_100_period: int | None = None
+    exit_ma_200_period: int | None = None
     # Minimum score needed to open a trade.
     entry_score_threshold: int = 9
     # Minimum score needed to close a trade.
@@ -370,6 +376,20 @@ class BaseStrategyConfig(
     """Settings shared by MA's signal features and directional configuration."""
 
 
+MA_PERIOD_FIELDS = ('ema_16_period', 'ma_50_period', 'ma_100_period', 'ma_200_period')
+EXIT_MA_FIELDS = tuple('exit_' + name for name in MA_PERIOD_FIELDS)
+
+
+def ma_phase_config(config, phase):
+    """Resolve MA periods without allowing exit warmup to alter entry EMA seeds."""
+    if phase not in ('entry', 'exit'):
+        raise ValueError('phase must be entry or exit')
+    periods = {name: (getattr(config, 'exit_' + name) if phase == 'exit' and
+                     getattr(config, 'exit_' + name) is not None else getattr(config, name))
+               for name in MA_PERIOD_FIELDS}
+    return replace(config, **periods, **dict.fromkeys(EXIT_MA_FIELDS))
+
+
 # Portfolio capital, monthly stops, costs and loss-streak controls remain shared.
 # None explicitly means inherit the legacy common value, including in saved JSON.
 DIRECTIONAL_FIELDS = tuple(dict.fromkeys([
@@ -431,7 +451,14 @@ def build_validated_ma_strategy_config(tune=None):
         unknown = set(tune) - MAStrategyConfig.__dataclass_fields__.keys() - _TUNE_ALIASES - {'optimize'}
         if unknown:
             raise ValueError('unknown strategy parameter(s): ' + ', '.join(sorted(unknown)))
-    return build_ma_strategy_config(tune)
+    config = build_ma_strategy_config(tune)
+    if tune and any('exit_' + name in key for key in tune for name in MA_PERIOD_FIELDS):
+        for side in ('long', 'short'):
+            periods = [getattr(ma_phase_config(directional_config(config, side), 'exit'), name)
+                       for name in MA_PERIOD_FIELDS]
+            if any(value < 1 for value in periods) or periods != sorted(periods):
+                raise ValueError(f'{side} exit MA periods must be positive and ordered')
+    return config
 
 
 _TUNE_ALIASES = {
@@ -689,6 +716,12 @@ _DIRECTIONAL_INDICATOR_DOMAINS = {'ema_16_period': [5,
  'ma_200_period': [100, 120, 140, 160, 180, 198, 200, 220, 240, 260, 280, 300, 325, 350, 375, 400]}
 CANONICAL_PARAMETER_DOMAINS.update({side + "_" + key: sorted(set(CANONICAL_PARAMETER_DOMAINS[key] + values))
     for side in ("long", "short") for key, values in _DIRECTIONAL_INDICATOR_DOMAINS.items()})
+for _name in MA_PERIOD_FIELDS:
+    CANONICAL_PARAMETER_DOMAINS['exit_' + _name] = list(CANONICAL_PARAMETER_DOMAINS['long_' + _name])
+    for _side in ('long', 'short'):
+        CANONICAL_PARAMETER_DOMAINS[_side + '_exit_' + _name] = list(CANONICAL_PARAMETER_DOMAINS['exit_' + _name])
+OPTIMIZER_PARAMETER_GROUPS['exit'] += EXIT_MA_FIELDS
+OPTIMIZER_PARAMETER_GROUPS['moving_averages'] += EXIT_MA_FIELDS
 
 
 def is_valid_shared_candidate(candidate):

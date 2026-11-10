@@ -25,6 +25,7 @@ from strategies.ma.config import (
     CANONICAL_PARAMETER_DOMAINS, OPTIMIZER_PROFILE_SOURCES, validate_parameter_grid,
     OPTIMIZER_PARAMETER_GROUPS, is_valid_shared_candidate, canonicalize_shared_candidate,
     STAGED_AUTO_PHASES,
+    ma_phase_config, MA_PERIOD_FIELDS,
 )
 
 DEFAULT_BEST_PARAMS_PATH = output_path("ma_strategy:ma_strategy", "optimize") / "best_params.json"
@@ -82,6 +83,7 @@ def required_indicator_warmup(config):
         return max(required_indicator_warmup(directional_config(config, side))
                    for side in ('long', 'short'))
     return max(
+        *(getattr(ma_phase_config(config, 'exit'), name) for name in MA_PERIOD_FIELDS),
         config.ema_16_period,
         config.ma_50_period,
         config.ma_100_period,
@@ -119,6 +121,9 @@ def maximum_optimizer_warmup(parameter_grid, base_tune=None):
         largest("ma_50_period"),
         largest("ma_100_period"),
         largest("ma_200_period"),
+        *(max([getattr(config, name.removeprefix('exit_')),
+               getattr(config, name) or 0, *parameter_grid.get(name, ())])
+          for name in ('exit_ema_16_period', 'exit_ma_50_period', 'exit_ma_100_period', 'exit_ma_200_period')),
         largest("period_adx") * 2,
         largest("period_atr") + largest("period_atr_ma"),
         largest("period_vol_avg"),
@@ -217,6 +222,13 @@ def is_valid_candidate(params):
     """Reject invalid side-specific periods and leverage tiers before evaluation."""
     if not is_valid_shared_candidate(params):
         return False
+    config = build_ma_strategy_config(params)
+    for side in ('long', 'short'):
+        for phase in ('entry', 'exit'):
+            resolved = ma_phase_config(directional_config(config, side), phase)
+            periods = [getattr(resolved, name) for name in MA_PERIOD_FIELDS]
+            if any(v < 1 for v in periods) or periods != sorted(periods):
+                return False
     for side in ('long', 'short'):
         for names in (('ema_16_period', 'ma_50_period', 'ma_100_period', 'ma_200_period'),
                       ('safe_leverage_low', 'safe_leverage_med', 'safe_leverage_high', 'leverage')):
@@ -373,6 +385,11 @@ def _make_handlers(prepared):
     stop_trading_until_new_month_by_losses = prepared.get('stop_trading_until_new_month_by_losses')
     verbose = prepared.get('verbose')
     volume_prices = prepared.get('volume_prices')
+    exit_arrays = prepared['exit_arrays']
+    long_exit_ema, long_exit_ma50, long_exit_ma100, long_exit_ma200 = (exit_arrays['long'][k] for k in ('ema_16', 'ma_50', 'ma_100', 'ma_200'))
+    short_exit_ema, short_exit_ma50, short_exit_ma100, short_exit_ma200 = (exit_arrays['short'][k] for k in ('ema_16', 'ma_50', 'ma_100', 'ma_200'))
+    long_exit_state, short_exit_state = _new_cross_state(), _new_cross_state()
+    exit_events = prepared['exit_cross_events']
     position_tracking = {}
     def build_score_reason_text(title, reasons, total_score, threshold):
         lines = [title]
@@ -416,6 +433,10 @@ def _make_handlers(prepared):
             elif p.side == 'short':
                 if close_prices[i] <= position_tracking[p.trade_id]['target_close_price_loss'] * (1 - short_cfg.loss_lock_step_pct):
                     position_tracking[p.trade_id]['target_close_price_loss'] *= 1 - short_cfg.loss_lock_step_pct
+        if i in exit_events['long']:
+            long_exit_state.update(exit_events['long'][i])
+        if i in exit_events['short']:
+            short_exit_state.update(exit_events['short'][i])
         if i in long_cross_events:
             long_state.update(long_cross_events[i])
         if short_state is not long_state and i in short_cross_events:
@@ -855,13 +876,13 @@ def _make_handlers(prepared):
                     exit_reasons.append(
                         (f'Profit guard triggered ({long_cfg.profit_exit_pct_1 * 100:.0f}%+ profit)', long_cfg.exit_score_profit_guard_1),
                     )
-                if i - long_cfg.slope_window >= 0 and long_ema_16[i] < long_ema_16[i - long_cfg.slope_window]:
+                if long_exit_ema[i] is not None and i - long_cfg.slope_window >= 0 and long_exit_ema[i - long_cfg.slope_window] is not None and long_exit_ema[i] < long_exit_ema[i - long_cfg.slope_window]:
                     exit_score += long_cfg.exit_score_ema_slope
                     exit_reasons.append(('EMA16 slope weakness', long_cfg.exit_score_ema_slope))
-                if long_ema_16[i] < long_ma_50[i]:
+                if long_exit_ema[i] is not None and long_exit_ma50[i] is not None and long_exit_ema[i] < long_exit_ma50[i]:
                     exit_score += long_cfg.exit_score_ema_cross
                     exit_reasons.append(('EMA16 crossed below MA50', long_cfg.exit_score_ema_cross))
-                if long_ma_100[i] < long_ma_200[i]:
+                if long_exit_ma100[i] is not None and long_exit_ma200[i] is not None and long_exit_ma100[i] < long_exit_ma200[i]:
                     exit_score += long_cfg.exit_score_ma_trend
                     exit_reasons.append(('MA100 below MA200', long_cfg.exit_score_ma_trend))
                 if p.entry_index is not None and i > p.entry_index:
@@ -886,18 +907,18 @@ def _make_handlers(prepared):
                                 ('Strong opposite bearish candle', long_cfg.exit_score_opposite_candle),
                             )
                 if (
-                    long_state['last_cross_index'] is not None
-                    and i > long_state['last_cross_index']
+                    long_exit_state['last_cross_index'] is not None
+                    and i > long_exit_state['last_cross_index']
                     and long_cfg.post_cross_penalty_candles > 0
                 ):
-                    candles_since_cross = i - long_state['last_cross_index']
+                    candles_since_cross = i - long_exit_state['last_cross_index']
                     if (
-                        long_state['last_cross_strongest_up_move_pct'] >= long_cfg.sharp_move_threshold_pct
+                        long_exit_state['last_cross_strongest_up_move_pct'] >= long_cfg.sharp_move_threshold_pct
                         and candles_since_cross < long_cfg.post_cross_penalty_candles
-                        and long_ema_16[i] < long_ma_50[i]
+                        and long_exit_ema[i] < long_exit_ma50[i]
                     ):
                         exit_score -= long_cfg.post_cross_penalty_score
-                        penalty_reason_text = f"Post-cross sharp-move penalty ({candles_since_cross} candles since cross, up-move={long_state['last_cross_strongest_up_move_pct']:.2f}%)"
+                        penalty_reason_text = f"Post-cross sharp-move penalty ({candles_since_cross} candles since cross, up-move={long_exit_state['last_cross_strongest_up_move_pct']:.2f}%)"
                         exit_reasons.append((penalty_reason_text, -long_cfg.post_cross_penalty_score))
                         if penalty_long_points is not None:
                             penalty_long_points.append((i, close_prices[i]))
@@ -1196,13 +1217,13 @@ def _make_handlers(prepared):
                     exit_reasons.append(
                         (f'Profit guard triggered ({short_cfg.profit_exit_pct_1 * 100:.0f}%+ profit)', short_cfg.exit_score_profit_guard_1),
                     )
-                if i - short_cfg.slope_window >= 0 and short_ema_16[i] > short_ema_16[i - short_cfg.slope_window]:
+                if short_exit_ema[i] is not None and i - short_cfg.slope_window >= 0 and short_exit_ema[i - short_cfg.slope_window] is not None and short_exit_ema[i] > short_exit_ema[i - short_cfg.slope_window]:
                     exit_score += short_cfg.exit_score_ema_slope
                     exit_reasons.append(('EMA16 slope weakness (short)', short_cfg.exit_score_ema_slope))
-                if short_ema_16[i] > short_ma_50[i]:
+                if short_exit_ema[i] is not None and short_exit_ma50[i] is not None and short_exit_ema[i] > short_exit_ma50[i]:
                     exit_score += short_cfg.exit_score_ema_cross
                     exit_reasons.append(('EMA16 crossed above MA50', short_cfg.exit_score_ema_cross))
-                if short_ma_100[i] >= short_ma_200[i]:
+                if short_exit_ma100[i] is not None and short_exit_ma200[i] is not None and short_exit_ma100[i] >= short_exit_ma200[i]:
                     exit_score += short_cfg.exit_score_ma_trend
                     exit_reasons.append(('MA100 above/equal MA200', short_cfg.exit_score_ma_trend))
                 if p.entry_index is not None and i > p.entry_index:
@@ -1227,18 +1248,18 @@ def _make_handlers(prepared):
                                 ('Strong opposite bullish candle', short_cfg.exit_score_opposite_candle),
                             )
                 if (
-                    short_state['last_cross_index'] is not None
-                    and i > short_state['last_cross_index']
+                    short_exit_state['last_cross_index'] is not None
+                    and i > short_exit_state['last_cross_index']
                     and short_cfg.post_cross_penalty_candles > 0
                 ):
-                    candles_since_cross = i - short_state['last_cross_index']
+                    candles_since_cross = i - short_exit_state['last_cross_index']
                     if (
-                        short_state['last_cross_strongest_down_move_pct'] >= short_cfg.sharp_move_threshold_pct
+                        short_exit_state['last_cross_strongest_down_move_pct'] >= short_cfg.sharp_move_threshold_pct
                         and candles_since_cross < short_cfg.post_cross_penalty_candles
-                        and short_ema_16[i] > short_ma_50[i]
+                        and short_exit_ema[i] > short_exit_ma50[i]
                     ):
                         exit_score -= short_cfg.post_cross_penalty_score
-                        penalty_reason_text = f"Post-cross sharp-move penalty ({candles_since_cross} candles since cross, down-move={short_state['last_cross_strongest_down_move_pct']:.2f}%)"
+                        penalty_reason_text = f"Post-cross sharp-move penalty ({candles_since_cross} candles since cross, down-move={short_exit_state['last_cross_strongest_down_move_pct']:.2f}%)"
                         exit_reasons.append((penalty_reason_text, -short_cfg.post_cross_penalty_score))
                         if penalty_short_points is not None:
                             penalty_short_points.append((i, close_prices[i]))

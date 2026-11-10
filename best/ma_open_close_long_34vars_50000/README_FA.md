@@ -1,0 +1,1 @@
+پارامتر منتخب جست‌وجوی ۵۰٬۰۰۰ ترکیبی با ۳۴ متغیر مستقل ورود و خروج MA. شواهد در C:\my_codes\python_codes\backtest_trade_engine\outputs\ma\final test\open_close_separate\long_joint_34vars_50000 نگهداری می‌شوند. warmup مقایسه ۱۹۸ کندل و پایان غیرشامل ۲۰۲۶-۰۸-۰۱ است. این نتیجهٔ توسعه است؛ ماه‌های بعدی آزمایش نشده‌اند.

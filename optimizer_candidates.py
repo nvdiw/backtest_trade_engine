@@ -78,6 +78,9 @@ class SmartCandidateGenerator:
             defaults_hook = getattr(strategy_adapter, 'candidate_defaults', None)
             defaults = (defaults_hook(self.grid, baseline_params) if callable(defaults_hook)
                         else strategy_adapter.default_values(baseline_params))
+        # Focused proposals contain only grid keys. Relationships may also
+        # depend on fixed values from the selected base (e.g. exit MA100).
+        self.validation_defaults = dict(defaults) if isinstance(defaults, dict) else vars(defaults).copy()
         self.baseline = {
             key: _nearest_value(
                 values,
@@ -111,7 +114,7 @@ class SmartCandidateGenerator:
         if signature in self.seen:
             stats['previously_seen'] += 1
             return None
-        if not is_valid_candidate(canonical, self.strategy_adapter):
+        if not is_valid_candidate({**self.validation_defaults, **canonical}, self.strategy_adapter):
             stats['invalid'] += 1
             return None
         self.seen.add(signature)
@@ -331,7 +334,7 @@ class SmartCandidateGenerator:
                     if (
                         signature not in self.seen
                         and signature not in self.local_queued
-                        and is_valid_candidate(candidate, self.strategy_adapter)
+                        and is_valid_candidate({**self.validation_defaults, **candidate}, self.strategy_adapter)
                     ):
                         self.local_queue.append(candidate)
                         self.local_queued.add(signature)
