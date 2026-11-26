@@ -12,6 +12,14 @@ from strategy_output import result_from_row
 from optimization_ranking import enabled, number, rejection_reasons, research_metrics
 
 
+EVALUATION_FIELDS = frozenset(('candidate_id', 'test_index', 'cycle', 'stage', 'range_start', 'range_end',
+    'range_candles', 'duration_s', 'error', 'objective_score', 'time_normalized_score', 'search_stability_score',
+    'search_stability_penalty', 'search_stability_json', 'required_trades', 'required_directional_trades',
+    'maximum_allowed_drawdown', 'all_rejection_reasons', 'evaluation_timestamp', 'evaluation_started_at',
+    'evaluation_finished_at', 'observation_reused_from', 'parameters_json', 'result_json', 'extra_metrics_json',
+    'monthly_returns_json'))
+
+
 def read_json(path, default=None):
     return json.loads(Path(path).read_text(encoding='utf-8')) if Path(path).is_file() else default
 
@@ -132,12 +140,13 @@ def load_candidates(directory, analysis_config, progress=None, *, compact=False)
                        if not compact or key in projected}
                 if raw.get('extra_metrics_json'):
                     row.update({key: value for key, value in json.loads(raw['extra_metrics_json']).items()
-                                if key not in raw and (not compact or key in projected)})
+                                if key not in raw and key not in EVALUATION_FIELDS and (not compact or key in projected)})
                 if raw.get('result_json'):
                     # Keep evaluation identity/gates separate from arbitrary
                     # strategy keys while exposing its metrics to analysis.
                     for key, value in result_from_row(raw, ()).items():
-                        if (not compact or key in projected) and (key not in raw or key in ('score', 'closed_trades', 'total_profit_percent')):
+                        if key not in EVALUATION_FIELDS and (not compact or key in projected) and (key not in raw or raw[key] in (None, '')
+                                or key in ('score', 'closed_trades', 'total_profit_percent')):
                             row[key] = value
                 # Preserve every original field, including infinities and blanks.
                 if not compact:

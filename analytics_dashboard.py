@@ -222,8 +222,9 @@ def chart_tables(snapshot):
             risk = population[population.cohort_id.eq(cohort)].drop_duplicates('configuration_id', keep='last')
             cols = [c for c in ('candidate_id','cohort_id','stage','objective_score','total_profit_percent','maximum_drawdown','closed_trades') if c in risk]
             risk = risk[cols].copy()
-            for key in ('maximum_drawdown','total_profit_percent'):
-                risk[key] = pd.to_numeric(risk[key], errors='coerce').replace([np.inf,-np.inf],np.nan)
+            for key in ('maximum_drawdown','total_profit_percent','objective_score'):
+                if key in risk:
+                    risk[key] = pd.to_numeric(risk[key], errors='coerce').replace([np.inf,-np.inf],np.nan)
             risk = risk.dropna(subset=['maximum_drawdown','total_profit_percent'])
             risk['drawdown_magnitude_percent'] = risk.maximum_drawdown.abs()
             ids = set(snapshot.top_candidates.get('candidate_id', []))

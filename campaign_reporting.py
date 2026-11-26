@@ -119,8 +119,14 @@ def publish_campaign(directory, state=None, excel=True, rebuild=False, cycle=Non
     if not state:
         raise ValueError(f'No Auto checkpoint found in {directory}')
     exports = export_evaluations(directory, cycle=cycle, combined=rebuild)
-    evidence = (collect_stage_evidence(directory, cycle, state=state) if rebuild or cycle is not None
-                else read_json(directory / 'stage_evidence.json', {}))
+    evidence = read_json(directory / 'stage_evidence.json', {})
+    if rebuild or not evidence:
+        evidence = collect_stage_evidence(directory, state=state)
+    else:
+        # The active journal may contain work after the last completed cycle.
+        for target in sorted({int(value) for value in (cycle, state.get('cycle'), state.get('cycles_completed'))
+                              if value is not None and int(value) > 0}):
+            evidence = collect_stage_evidence(directory, target, state=state)
     hall = read_json(directory / 'hall_of_fame.json', [])
     from optimizer_selection import _auto_candidate_decision
     decisions = [_auto_candidate_decision(record)['decision'] for record in hall]

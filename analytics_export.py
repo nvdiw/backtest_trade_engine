@@ -1,6 +1,7 @@
 """Bounded lossless reporting serialization; no production result storage policy."""
 import gzip
 import io
+import os
 from pathlib import Path
 import queue
 import threading
@@ -13,6 +14,14 @@ def atomic_export_path(path):
     """Publish a report only after its writer has closed successfully."""
     path = Path(path)
     temporary = path.with_name('.'+path.stem+'.'+uuid.uuid4().hex+'.tmp'+path.suffix)
+    if os.name == 'nt' and max(len(str(path.resolve())), len(str(temporary.resolve()))) >= 240:
+        # Atomic names add a UUID to otherwise valid Windows report paths.
+        def extended(value):
+            absolute = str(value.resolve())
+            if absolute.startswith('\\\\?\\'):
+                return Path(absolute)
+            return Path('\\\\?\\UNC\\' + absolute[2:] if absolute.startswith('\\\\') else '\\\\?\\' + absolute)
+        path, temporary = extended(path), extended(temporary)
     try:
         yield temporary
         temporary.replace(path)
