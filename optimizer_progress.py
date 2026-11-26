@@ -38,11 +38,13 @@ class StageProgress:
     Replayed checkpoint rows are counted once on construction by the caller.
     """
 
-    def __init__(self, minimum_trades, maximum_drawdown, base_params=None, start=None, end=None):
+    def __init__(self, minimum_trades, maximum_drawdown, base_params=None, start=None, end=None,
+                 *, candidate_rank=None):
         self.start, self.end = start, end
         self.best_score = None
         self.minimum_trades = minimum_trades
         self.maximum_drawdown = maximum_drawdown
+        self.candidate_rank = candidate_rank
         self.base_params = base_params or {}
         self.eligible = self.rejected = self.errors = 0
         self.profitable = self.losing = self.flat = 0
@@ -77,7 +79,8 @@ class StageProgress:
         if eligible:
             self.eligible += 1
             from strategy_scoring import selection_key
-            rank = lambda row: selection_key(row.get('result'), search_score=self._selection_score(row))
+            rank = self.candidate_rank or (
+                lambda row: selection_key(row.get('result'), search_score=self._selection_score(row)))
             if self.best_eligible is None or rank(record) > rank(self.best_eligible['record']):
                 self.best_eligible = observation
         else:
@@ -124,21 +127,29 @@ class StageProgress:
         return 'ELIGIBLE' if observation['eligible'] else 'REJECTED: ' + ', '.join(observation['reasons'])
 
     def _scoreboard(self):
+        label = 'Raw Score' if self.candidate_rank else 'Score'
         return [
-            f"  Current Score : {self._metric(self.current, 'score'):>12}  |  Current Profit : {self._metric(self.current, 'total_profit_percent', True):>12}",
-            f"  Best Score    : {self._metric(self.best_score, 'score'):>12}  |  Best Profit    : {self._metric(self.best_observed, 'total_profit_percent', True):>12}",
+            f"  {f'Current {label}':<14}: {self._metric(self.current, 'score'):>12}  |  Current Profit : {self._metric(self.current, 'total_profit_percent', True):>12}",
+            f"  {f'Best {label}':<14}: {self._metric(self.best_score, 'score'):>12}  |  Best Profit    : {self._metric(self.best_observed, 'total_profit_percent', True):>12}",
         ]
 
     def render(self, completed, total, speed, elapsed, eta, workers=None, reused=None):
         resources = (f' | workers={workers}' if workers is not None else '') + (f' | reused={reused}' if reused is not None else '')
+        best_score_label = 'Raw Score' if self.candidate_rank else 'Score'
+        eligible_score = self._metric(self.best_eligible, 'score')
+        eligible_label = 'Score'
+        if self.candidate_rank:
+            score = self._selection_score(self.best_eligible['record']) if self.best_eligible else None
+            eligible_score = f'{score:.4f}' if score is not None else '-'
+            eligible_label = 'Stability score'
         lines = ([self.render_test(completed, total)] if self.current else []) + [
                  f'  SUMMARY [{completed:,}/{total:,}] | {speed:.2f} tests/s | {speed*60:.1f} candidates/min | elapsed={elapsed:.1f}s | ETA={eta:.0f}s{resources}',
                  f'  eligible={self.eligible} rejected={self.rejected} errors={self.errors} | '
                  f'PROFIT={self.profitable} LOSS={self.losing} FLAT={self.flat}',
-                 f'  Best Score test: {self._identity(self.best_score)} | {self._status(self.best_score)}',
+                 f'  Best {best_score_label} test: {self._identity(self.best_score)} | {self._status(self.best_score)}',
                  f'  Best Profit test: {self._identity(self.best_observed)} | {self._status(self.best_observed)}',
                  f'  Best Eligible: {self._identity(self.best_eligible)} | '
-                 f"Score {self._metric(self.best_eligible, 'score')} | Profit {self._metric(self.best_eligible, 'total_profit_percent', True)}"]
+                 f"{eligible_label} {eligible_score} | Profit {self._metric(self.best_eligible, 'total_profit_percent', True)}"]
         if self.current and self.current['record'].get('error'):
             lines.append('  ' + self._status(self.current))
         if self.reasons:

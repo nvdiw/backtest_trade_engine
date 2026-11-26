@@ -72,8 +72,8 @@ def build_parser():
         help="run the resumable Auto campaign (overrides --mode); positional strategy enables Auto only without explicit --mode",
     )
     search.add_argument(
-        "--mode", choices=("smart", "grid"), default="smart",
-        help="non-auto search algorithm on exactly --start/--end; positional strategy + --mode does not enable Auto",
+        "--mode", choices=("smart", "grid", "walk-forward"), default="smart",
+        help="smart/grid search, or walk-forward: Smart and finalist replays on trailing months, then one locked reporting month; positional strategy + --mode does not enable Auto",
     )
     search.add_argument(
         "--tests", type=int, default=5000, metavar="N",
@@ -180,6 +180,14 @@ def build_parser():
         "--start", default=DEFAULT_DEVELOPMENT_START, metavar="DATE|INDEX",
         help="inclusive smart/grid search start; used directly without --date-policy fixed",
     )
+    ranges.add_argument('--monthly-evaluation', action='store_true',
+                        help='evaluate Smart/Auto one calendar month at a time; --start/--end are reporting months, outcomes never feed selection')
+    ranges.add_argument('--monthly-train-months', type=int, default=12,
+                        help='fixed trailing search window before inner validation')
+    ranges.add_argument('--monthly-validation-months', type=int, default=3,
+                        help='fixed inner-validation months before each reporting-only month')
+    ranges.add_argument('--monthly-auto-cycles', type=int, default=1,
+                        help='finite Auto cycles inside each monthly selection (no feedback from reporting months)')
     ranges.add_argument(
         "--end", default=DEFAULT_DEVELOPMENT_END, metavar="DATE|INDEX",
         help="exclusive smart/grid search end; no Auto date ranges are applied",

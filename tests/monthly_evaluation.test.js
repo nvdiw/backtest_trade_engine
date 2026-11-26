@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const {body,monthName}=require('../engine_ui/assets/monthly.js');
+const folds=Array.from({length:12},(_,i)=>({fold:i+1,month:`2025-${String(i+1).padStart(2,'0')}`,train:['2023-10-01','2024-10-01'],validation:['2024-10-01','2025-01-01'],test:[`2025-${String(i+1).padStart(2,'0')}-01`,'2026-01-01'],status:i===0?'completed':'planned',result:i===0?{total_profit_percent:-6.87,maximum_drawdown:-15.75,closed_trades:16}:null}));
+const data={protocol:{algorithm:'smart',initial_balance:1000},folds,summary:{initial_balance:1000,completed_months:1,planned_months:12,positive_months:0,median_month_return:-6.87,worst_month_return:-6.87,worst_month_drawdown:15.75,year_complete:false,year:[{normalized_equity:931.3}],year_end_equity:null,year_return_percent:null}};
+test('Gregorian month labels stay Persian and deterministic',()=>{assert.match(monthName('2025-01'),/۲۰۲۵/);assert.match(monthName('2025-01'),/ژانویه/);});
+test('partial evaluation never invents an annual return',()=>{const html=body(data,0,true);assert.match(html,/هنوز قابل محاسبه نیست/);assert.match(html,/پیش‌بینی ۱۲ ماه آینده محسوب نمی‌شود/);assert.match(html,/آخرین ماه ارزیابی‌شده/);assert.match(html,/ماه‌های ناموجود رسم نمی‌شوند/);});
+test('pending months have no plotted positive return',()=>{const html=body(data,1,false);assert.match(html,/هنوز انتخاب نشده/);assert.match(html,/class="me-pending"/);assert.match(html,/data-step="-1"/);});
+test('external text is escaped and demo results are marked',()=>{const demo={...data,protocol:{...data.protocol,demo:true},error:'<script>alert(1)</script>'};const html=body(demo,0,true);assert.match(html,/داده‌های ساختگی/);assert.ok(!html.includes('<script>'));assert.match(html,/&lt;script&gt;/);});

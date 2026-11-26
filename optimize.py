@@ -76,6 +76,7 @@ from optimizer_objective import (
 )
 from optimizer_targets import DEFAULT_TARGETS, economic_evidence
 from monthly_reporting import MONTHLY_COLUMNS
+from optimizer_monthly_selection import STABILITY_POLICY, training_monthly_evidence
 from campaign_reporting import publish_campaign
 
 import argparse
@@ -1383,6 +1384,7 @@ def _write_best_files(output_dir, best, mode, requested_tests, completed, elapse
         _write_json(Path(output_dir) / 'optimization_summary.json', {
             **(metadata or {}), 'mode': mode, 'requested_tests': requested_tests,
             'completed_tests': completed, 'seed': seed, 'elapsed_seconds': round(elapsed, 3),
+            'search_finished': bool(final),
             'status': 'no_qualified_candidate', 'recommended_params_file': None,
             'best_params': None, 'best_metrics': None})
         return
@@ -1415,24 +1417,31 @@ def _write_best_files(output_dir, best, mode, requested_tests, completed, elapse
         economically_qualified_params_file='best_params.json' if selection_qualified else None)
     if metadata:
         summary.update(metadata)
+    monthly_search = (metadata or {}).get('monthly_search')
+    if monthly_search:
+        summary['best_native_objective_breakdown'] = summary.pop('best_objective_breakdown')
+        summary['best_objective_breakdown'] = training_monthly_evidence(
+            best['result'], monthly_search['months'], min_trades=metadata['minimum_trades'],
+            max_drawdown=metadata['maximum_allowed_drawdown'])
+    summary['search_finished']=bool(final)
     _write_json(Path(output_dir) / "optimization_summary.json", summary)
     if final and not selection_qualified:
         print('ECONOMIC TARGET / VALIDATION NOT MET: best_params.json is an exploration seed, not an accepted winner.')
     validated = bool(metadata and metadata.get("best_robust_score") is not None)
+    if validated:
+        selection_basis = "rank #1 by validation-adjusted robust score"
+        selected_score = metadata["best_robust_score"]
+    elif monthly_search:
+        selection_basis = f"rank #1 in the training search by {monthly_search['policy']}"
+        selected_score = best["objective_score"]
+    else:
+        selection_basis = "rank #1 by optimizer objective score"
+        selected_score = _objective_score(best["result"])
     _write_best_params_manifest(
         output_dir,
         status="final" if final else "provisional_checkpoint",
-        selection_basis=(
-            "rank #1 by validation-adjusted robust score"
-            if validated else "rank #1 by optimizer objective score"
-        ),
-        metrics={
-            **best["result"],
-            "objective_score": (
-                metadata.get("best_robust_score")
-                if validated else _objective_score(best["result"])
-            ),
-        },
+        selection_basis=selection_basis,
+        metrics={**best["result"], "objective_score": selected_score},
         candidate_id=f"test-{best['index']}",
         selection_qualified=selection_qualified,
     )
@@ -8528,6 +8537,9 @@ def run_optimization(args, grid=None):
                             base_config_fingerprint=fingerprint(_adapter_from_args(args).default_values(base_tune)))
     if learning_version:
         profile_manifest['search_learning_version'] = learning_version
+    monthly_search_months = getattr(args, '_monthly_search_months', None)
+    if monthly_search_months:
+        profile_manifest['monthly_search'] = dict(policy=STABILITY_POLICY, months=monthly_search_months)
     if not previous_manifest or 'observation_environment' in previous_manifest:
         adapter = _adapter_from_args(args)
         data_file = _strategy_data_file(args, adapter)
@@ -8576,9 +8588,15 @@ def run_optimization(args, grid=None):
     fixed_warmup = strategy_adapter.maximum_optimizer_warmup(grid, base_tune)
 
     def objective(result):
+        if monthly_search_months:
+            evidence = training_monthly_evidence(result, monthly_search_months,
+                min_trades=min_trades, max_drawdown=max_drawdown)
+            return evidence['score'] if evidence is not None else -math.inf
         return _objective_score(result, min_trades=min_trades, max_drawdown=max_drawdown)
 
     def candidate_rank(record):
+        if monthly_search_months:
+            return record['objective_score']
         return selection_key(record['result'], search_score=record['objective_score'])
 
     resume = bool(getattr(args, "resume", False))
@@ -8632,9 +8650,11 @@ def run_optimization(args, grid=None):
         "maximum_allowed_drawdown": max_drawdown,
         "resumed": resume,
     }
+    if monthly_search_months:
+        run_metadata['monthly_search'] = profile_manifest['monthly_search']
 
     print(f"Mode: {args.mode} | tests: {requested_tests:,} | workers: {workers}")
-    print(f"Objective: {OBJECTIVE_POLICY}")
+    print(f"Objective: {STABILITY_POLICY if monthly_search_months else OBJECTIVE_POLICY}")
     print(f"Profile: {profile} ({len(keys)} parameters) | base: {base_description}")
     print(f"Range: {start} -> {end}")
 
@@ -8643,7 +8663,8 @@ def run_optimization(args, grid=None):
     from live_progress import StageConsole
     from optimizer_progress import StageProgress
     console = StageConsole(args, args.mode, requested_tests, completed, workers)
-    display_evidence = StageProgress(min_trades, max_drawdown, base_tune, start, end)
+    display_evidence = StageProgress(min_trades, max_drawdown, base_tune, start, end,
+        candidate_rank=candidate_rank if monthly_search_months else None)
     if best is not None:
         console.best_score = objective(best['result'])
 
@@ -8862,7 +8883,7 @@ def run_optimization(args, grid=None):
         run_metadata["excel_report"] = str(workbook_path)
     _write_best_files(
         output_dir, best, args.mode, requested_tests, completed, elapsed,
-        args.seed, run_metadata, final=True,
+        args.seed, {**run_metadata,'failed_tests':failed}, final=True,
     )
     top_n = max(1, int(getattr(args, "top_n", 20)))
     _write_json(output_dir / "top_results.json", [
@@ -8938,6 +8959,8 @@ def _main(argv=None):
     except (OSError, ValueError) as error:
         raise SystemExit(str(error)) from error
     try:
+        from optimizer_monthly import configure_walk_forward
+        configure_walk_forward(args, arguments)
         from evaluation_termination import set_policy
         set_policy(getattr(args,'max_drawdown_termination_limit',None))
         configure_runtime(args, arguments)
@@ -8983,7 +9006,8 @@ def _main(argv=None):
         raise SystemExit('Direction changes require a new campaign: use evolve SOURCE --trade-side/--optimize-side ...')
     explicit = lambda flag: any(a == flag or a.startswith(flag + '=') for a in arguments)
     _apply_strategy_date_defaults(args, args._strategy_adapter.module, arguments)
-    workflow = 'research' if args.research else 'holdout' if args.sealed_holdout else 'optimize'
+    workflow = ('monthly_evaluation' if getattr(args, 'monthly_evaluation', False) else
+                'research' if args.research else 'holdout' if args.sealed_holdout else 'optimize')
     identifier = args._strategy_adapter.identifier
     if not explicit('--output-dir'):
         args.output_dir = str(output_path(identifier, workflow))
@@ -9026,6 +9050,11 @@ def _main(argv=None):
         return
     try:
         _activate_strategy_market_data(args, args._strategy_adapter)
+        if getattr(args, 'monthly_evaluation', False):
+            if args.monthly_auto_cycles < 1:
+                raise ValueError('--monthly-auto-cycles must be positive')
+            from optimizer_monthly import run as run_monthly_evaluation
+            return run_monthly_evaluation(args)
         from optimization_dates import apply_activity_defaults
         apply_activity_defaults(args, arguments, args._strategy_adapter.identifier)
         print(f'Performance: {args.performance} | workers: {args.workers} | timeframe: {getattr(args, "_detected_timeframe", "unknown")}')

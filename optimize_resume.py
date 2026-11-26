@@ -11,7 +11,7 @@ def restore_campaign(parser, args, arguments):
     directory = Path(target)
     if isinstance(args.resume, str) and not directory.is_dir():
         matches = sorted({p.parent.resolve() for name in
-                          ('campaign_config.json', 'auto_state.json', 'staged_state.json', 'research_manifest.json')
+                          ('campaign_config.json', 'auto_state.json', 'staged_state.json', 'research_manifest.json', 'monthly_protocol.json')
                           for p in Path('outputs').rglob(name)
                           if p.parent.name == target})
         if len(matches) != 1:
@@ -22,7 +22,10 @@ def restore_campaign(parser, args, arguments):
     def read(name):
         path = directory / name
         return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
-    saved = read('campaign_config.json') or read('research_manifest.json').get('resolved_config', {})
+    monthly = read('monthly_protocol.json')
+    saved = (monthly.get('settings', {}) if monthly else None) or read('campaign_config.json') or read('research_manifest.json').get('resolved_config', {})
+    if monthly and args.resume:
+        args._resume_base_tune = read('monthly_base_params.json')
     state = read('auto_state.json')
     if state and not args.resume and not args.auto:
         raise ValueError('This folder contains an Auto campaign. For smart/grid, choose a new --output-dir; '
@@ -39,6 +42,10 @@ def restore_campaign(parser, args, arguments):
     transient = {'resume', 'output_dir', 'dry_run', 'list_profiles', 'refresh_auto_report',
                  'workers', 'performance', 'auto_cycles', 'seed_campaign',
                  'verbose_optimize', 'runtime_events', 'debug_optimize', 'profile_optimize'}
+    if monthly:
+        # The monthly protocol freezes batching/resource settings as search
+        # inputs too; restore them before configure_runtime derives defaults.
+        transient -= {'workers', 'performance'}
     for key, value in saved.items():
         if hasattr(args, key) and key not in explicit | transient and not key.startswith('_'):
             setattr(args, key, value)
