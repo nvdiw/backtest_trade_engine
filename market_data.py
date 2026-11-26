@@ -213,6 +213,8 @@ class MarketDataSource:
         return [int(index) for index in window.index[keep]]
 
     def load(self, start: Any, end: Any, warmup_candles: int = 0) -> dict[str, Any]:
+        from market_identity import validate_market_identity
+        identity = validate_market_identity(self.data_file, self.timeframe)
         interval = self.interval()
         start_index = self.resolve_index(start)
         end_index = self.resolve_index(end)
@@ -222,7 +224,7 @@ class MarketDataSource:
             raise ValueError('Requested candle indices are outside the dataset')
         warmup_candles = max(0, int(warmup_candles))
         data_start = max(0, start_index - warmup_candles)
-        return _load_market_window(
+        window = _load_market_window(
             self.path_key,
             timeframe_label(interval),
             data_start,
@@ -230,6 +232,8 @@ class MarketDataSource:
             end_index,
             _file_revision(self.data_file),
         )
+        window['market_identity'] = identity
+        return window
 
 
 @lru_cache(maxsize=4)

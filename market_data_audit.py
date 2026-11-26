@@ -16,6 +16,7 @@ import gzip
 import hashlib
 import json
 import math
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -725,11 +726,13 @@ def fingerprint_code(
     *,
     root: str | Path | None = None,
     extensions: Sequence[str] | None = (".py",),
+    exclude_dirs: Sequence[str] = (),
 ) -> str:
     """Hash code files together with their stable relative paths.
 
-    Directory inputs are traversed recursively.  By default only ``.py`` files
-    are included; pass ``extensions=None`` to include every file.
+    Directory inputs are traversed recursively. Exclusions apply to directory
+    traversal only; explicitly named source files always retain their provenance.
+    By default only ``.py`` files are included; pass ``extensions=None`` for all.
     """
 
     if isinstance(paths, (str, Path)):
@@ -743,9 +746,17 @@ def fingerprint_code(
         if extensions is None
         else {extension.lower() for extension in extensions}
     )
+    excluded = {name.casefold() for name in exclude_dirs}
+
+    def directory_files(path):
+        for directory, names, files_in_directory in os.walk(path):
+            names[:] = [name for name in names if name.casefold() not in excluded]
+            for name in files_in_directory:
+                yield Path(directory) / name
+
     for requested_path in requested:
         if requested_path.is_dir():
-            candidates = requested_path.rglob("*")
+            candidates = directory_files(requested_path)
         else:
             candidates = (requested_path,)
         for candidate in candidates:
@@ -804,7 +815,8 @@ def build_run_fingerprints(
 
     parts = {
         "data_sha256": fingerprint_data(data_source),
-        "code_sha256": fingerprint_code(code_paths, root=code_root),
+        "code_sha256": fingerprint_code(code_paths, root=code_root,
+            exclude_dirs=('outputs', '.git', '.venv', 'venv', '__pycache__')),
         "config_sha256": fingerprint_config(config),
     }
     combined = hashlib.sha256(_canonical_json(parts).encode("utf-8")).hexdigest()

@@ -26,6 +26,8 @@ class BacktestJob:
         from run_reporting import metadata_session
         with metadata_session():
             result = self.runner.run(strategy, features=self.features, finalize=self.finalize)
+        if self.runner.market.get('market_identity'):
+            result['market_identity'] = dict(self.runner.market['market_identity'])
         if self.runner.trace is not None:
             result['decision_trace'] = [dict(candle_index=index, timestamp=timestamp,
                 action=decision.action, side=decision.side, reason=decision.reason,

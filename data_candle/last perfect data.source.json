@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "market": "mixed",
+  "symbol": "BTCUSDT",
+  "timeframe": "15m",
+  "csv_sha256": "da0e7823496d089625ba9c159dd6ede659b7795024ba0b73976244970b66fa62",
+  "evidence": {
+    "audit": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\market\\bitcoin_data_audit_2026-11-12\\audit.json",
+    "diagnosis": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\ma\\market_trust_20261113\\source_trace.json"
+  }
+}
