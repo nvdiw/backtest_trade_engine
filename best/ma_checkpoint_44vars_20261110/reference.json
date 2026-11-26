@@ -1,0 +1,18 @@
+{
+  "status": "preserved_seed_before_new_search",
+  "archive_origin": {
+    "path": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\ma\\final test\\open_close_separate\\rolling_open_close_expanded_44vars\\current_best_evidence.json",
+    "sha256": "74739a53520be61855bfa32f4423177dc2a1afdb9f70aabfc494388df67d17a9",
+    "scope": "checkpoint from eleven completed rolling batches; stopped partial twelfth batch excluded"
+  },
+  "historical_window": {
+    "start": "2025-02-01",
+    "end_exclusive": "2026-08-01",
+    "normal_return": 1421.905635,
+    "cost2_return": 878.311192
+  },
+  "monthly_stops": false,
+  "leverage": 5,
+  "new_window_reference": "C:\\my_codes\\python_codes\\backtest_trade_engine\\outputs\\ma\\final test\\signal_diversity_eight_20261110\\baseline_new_window.json",
+  "file_sha256": "5ae885dca420a401eaec7aeabf48c239260861d2b068b09804ea2b4ab026459e"
+}
