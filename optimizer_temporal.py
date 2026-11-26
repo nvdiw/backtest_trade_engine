@@ -409,6 +409,7 @@ def run_periodic_audit(args, records, output_dir, cycle, state, grid, adapter, b
         cache_state_path = cache_dir / 'state.json'
         local = opt._load_json(cache_state_path) or dict(config=state['config'], optimizer_features=state.get('optimizer_features', {}),
                                                       total_evaluations=0, cycle=cycle)
+        local.setdefault('temporal_fingerprints', fingerprints)
         # Fix warmup to the entire candidate plan and include it in the cache stage identity.
         # Per-candidate warmup executes via the existing worker infrastructure; no shared
         # candidate-dependent maximum may change an observation on cache replay.

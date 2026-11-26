@@ -20,12 +20,12 @@ from optimizer_learning import _finite_number
 
 
 def save(path, data):
-    from optimize import _json_safe
+    from optimize import _json_safe, _replace_with_retry
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(path.suffix + '.tmp')
     temp.write_text(json.dumps(_json_safe(data), indent=2, allow_nan=False), encoding='utf-8')
-    temp.replace(path)
+    _replace_with_retry(temp, path)
 
 
 def signature(value):

@@ -18,6 +18,78 @@ def finalist(profit, dd=10):
 
 
 class SearchRecoveryTests(unittest.TestCase):
+    def test_new_auto_and_pulse_defaults_use_5000_base_budget_and_continuous_cycles(self):
+        from strategy_adapter import resolve_strategy
+        parser = optimize.build_parser()
+        for defaults in ({}, resolve_strategy('pulse').module.OPTIMIZER_DEFAULTS):
+            parser.set_defaults(**defaults)
+            args = parser.parse_args(['--auto'])
+            self.assertEqual(args.auto_tests, 5000)
+            self.assertEqual(args.auto_halving_rungs, 0)
+            self.assertEqual(args.auto_cycles, 0)
+            self.assertEqual(args.stagnation_stop_cycles, 0)
+            args = parser.parse_args(['--auto', '--auto-tests', '12000', '--auto-halving-rungs', '2',
+                                      '--cycles', '4', '--stagnation-stop-cycles', '100'])
+            self.assertEqual((args.auto_tests, args.auto_halving_rungs,
+                              args.auto_cycles, args.stagnation_stop_cycles), (12000, 2, 4, 100))
+
+    @patch('ma_strategy.validate_parameter_grid', lambda grid: None)
+    def test_explicit_8000_fixed_discovery_observations_survive_interruption_without_repeats(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args = optimize.build_parser().parse_args(['--auto', '--cycles', '1', '--auto-tests', '8000', '--date-policy', 'fixed',
+                '--auto-stress-start', '0', '--auto-validation-start', '20',
+                '--auto-discovery-start', '30', '--auto-end', '40', '--workers', '1',
+                '--log-every', '0', '--excel-top', '0', '--output-dir', directory])
+            observed = []
+            interrupted = False
+
+            def strategy(tune, start, end):
+                nonlocal interrupted
+                if len(observed) == 137 and not interrupted:
+                    interrupted = True
+                    raise KeyboardInterrupt
+                observed.append((tune['x'], start, end))
+                # No trades: all requested candidates are observed, none promoted.
+                return dict(score=0, total_profit=0, total_profit_percent=0,
+                            closed_trades=0, maximum_drawdown=0)
+
+            with contextlib.redirect_stdout(io.StringIO()), patch('optimize._init_worker'), \
+                    patch('optimize.ma_strategy', side_effect=strategy), \
+                    patch('optimize._run_random_window_audit', return_value=None):
+                optimize.run_auto_optimization(args, grid={'x': list(range(16000))})
+                state_path = Path(directory) / 'auto_state.json'
+                state = json.loads(state_path.read_text(encoding='utf-8'))
+                self.assertEqual(state['status'], 'interrupted')
+                self.assertEqual(state['total_evaluations'], 137)
+                args.resume = True
+                optimize.run_auto_optimization(args, grid={'x': list(range(16000))})
+            state = json.loads(state_path.read_text(encoding='utf-8'))
+            self.assertEqual(state['cycles_completed'], 1)
+            self.assertEqual(state['status'], 'completed')
+            self.assertEqual(state['total_evaluations'], 8000)
+            self.assertEqual(len(observed), 8000)
+            self.assertEqual(len({x for x, _, _ in observed}), 8000)
+            self.assertEqual({(start, end) for _, start, end in observed}, {(30, 40)})
+            self.assertFalse(list((Path(directory) / 'cycles').rglob('discovery_rung_*')))
+
+    def test_continuous_campaign_repeats_recovery_and_resumes_beyond_200_stalled_cycles(self):
+        state = {'config': {'ranges': {'final': [0, 100]}, 'stagnation_stop_cycles': 0}}
+        update_search_progress(state, [finalist(10)], 1, 1, 8000)
+        for cycle in range(2, 222):
+            progress = update_search_progress(state, [finalist(10.01)], cycle, 1, 8000)
+            stalled = cycle - 1
+            self.assertEqual(recovery_active(progress), stalled >= 50 and (stalled - 50) % 50 < 30)
+            self.assertFalse(progress['stop_due'])
+            self.assertLessEqual(len(progress['history']), 50)
+            state = json.loads(json.dumps(state))
+        before = json.dumps(state, sort_keys=True)
+        update_search_progress(state, [finalist(20)], 221, 1, 8000)
+        self.assertEqual(json.dumps(state, sort_keys=True), before)
+        progress = update_search_progress(state, [finalist(10.2)], 222, 1, 8000)
+        self.assertEqual(progress['stalled_cycles'], 0)
+        self.assertFalse(recovery_active(progress))
+        self.assertEqual(progress['random_boost'], 0)
+
     def test_recovery_boundaries_resume_and_meaningful_reset(self):
         state = {'config': {'ranges': {'final': [0, 100]}}}
         update_search_progress(state, [finalist(10)], 1, 1, 100)

@@ -1,6 +1,42 @@
 """Shared date defaults and strategy-owned activity gates for new campaigns."""
 
 
+def auto_cycle_schedule(args, protocol):
+    """Only new automatic campaigns adopt the shared expanding search schedule."""
+    if (getattr(args, 'auto', False) and not getattr(args, 'research', False)
+            and not getattr(args, 'sealed_holdout', False)
+            and int(args.rolling_development_months) >= 36):
+        return dict(version=1, months=[12, 18, 36], budget_ratios=[1., .6, .4],
+                    anchor_end=protocol['development_end'],
+                    reference_range=[protocol['development_start'], protocol['development_end']])
+    return None
+
+
+def auto_cycle_plan(protocol, base_ranges, base_tests, cycle):
+    """Derive a cycle from its frozen protocol; never drift with the wall clock."""
+    from datetime import datetime
+    import calendar
+    schedule = protocol.get('cycle_schedule')
+    if not schedule:
+        return dict(tests=int(base_tests), ranges={k: list(v) for k, v in base_ranges.items()})
+    if schedule.get('version') != 1:
+        raise ValueError('Unsupported Auto cycle schedule version')
+    step = (int(cycle) - 1) % len(schedule['months'])
+    months = int(schedule['months'][step])
+    end = datetime.fromisoformat(schedule['anchor_end'])
+    month_index = end.year * 12 + end.month - 1 - months
+    year, month = divmod(month_index, 12)
+    month += 1
+    start = end.replace(year=year, month=month,
+                        day=min(end.day, calendar.monthrange(year, month)[1]))
+    bound = start.isoformat(sep=' ') if start.time().isoformat() != '00:00:00' else start.date().isoformat()
+    ranges = {k: list(v) for k, v in base_ranges.items()}
+    ranges['discovery'] = [bound, schedule['anchor_end']]
+    ranges['final'] = list(schedule['reference_range'])
+    return dict(version=1, step=step, months=months,
+                tests=max(1, round(int(base_tests) * schedule['budget_ratios'][step])), ranges=ranges)
+
+
 def standard_search_protocol(args):
     """Smart/grid own one start/end interval, independently of campaign dates."""
     if any(getattr(args, name, False) for name in ('auto', 'research', 'sealed_holdout')):

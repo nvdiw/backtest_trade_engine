@@ -17,6 +17,9 @@ from optimizer_defaults import (
     DEFAULT_ROLLING_STRESS_MONTHS,
     DEFAULT_ROLLING_VALIDATION_MONTHS,
     DEFAULT_OUTPUT_DIR,
+    DEFAULT_AUTO_TESTS,
+    DEFAULT_AUTO_HALVING_RUNGS,
+    DEFAULT_STAGNATION_STOP_CYCLES,
     AUTO_STAGE_ORDER,
     AUTO_STAGE_WEIGHTS,
     DEFAULT_EXECUTION_SCENARIOS
@@ -370,9 +373,9 @@ def build_parser():
 
     auto = parser.add_argument_group("auto campaign (used only with --auto)")
     auto.add_argument(
-        "--auto-tests", type=int, default=2000,
+        "--auto-tests", type=int, default=DEFAULT_AUTO_TESTS,
         metavar="N",
-        help="new candidates per Auto cycle; later stages add backtests; Pulse default: 256",
+        help="Discovery base budget; automatic 12/18/36-month cycles use 100/60/40 percent (default 5000/3000/2000); fixed dates use this budget every cycle",
     )
     auto.add_argument(
         "--auto-validation-top", type=int, default=500,
@@ -397,10 +400,10 @@ def build_parser():
     auto.add_argument(
         "--auto-cycles", "--cycles", type=int, default=0,
         metavar="N",
-        help="TOTAL completed Auto cycles, including prior cycles on resume; 0 has no cycle limit (stagnation stop still applies)",
+        help="TOTAL completed Auto cycles, including prior cycles on resume; 0 continues until stopped or the space is exhausted",
     )
-    auto.add_argument('--stagnation-stop-cycles', type=int, default=100, metavar='N',
-                      help='stop after N cycles without meaningful improvement; 0 disables; staged waits for a full block')
+    auto.add_argument('--stagnation-stop-cycles', type=int, default=DEFAULT_STAGNATION_STOP_CYCLES, metavar='N',
+                      help='optional stop after N stagnant cycles; default 0 keeps searching with periodic recovery')
     auto.add_argument('--stagnation-min-improvement', type=float, default=.1, metavar='PP',
                       help='minimum Final return gain in percentage points to reset stagnation (default: 0.1)')
     auto.add_argument(
@@ -444,8 +447,8 @@ def build_parser():
         help="minimum cycle size that activates halving/surrogate/walk-forward",
     )
     auto.add_argument(
-        "--auto-halving-rungs", type=int, default=2, metavar="N",
-        help="cheap expanding Discovery rungs before full Discovery (0 disables)",
+        "--auto-halving-rungs", type=int, default=DEFAULT_AUTO_HALVING_RUNGS, metavar="N",
+        help="optional cheap screening before full Discovery; default 0 evaluates the full candidate budget",
     )
     auto.add_argument(
         "--auto-discovery-first-months", type=int, default=12, metavar="N",

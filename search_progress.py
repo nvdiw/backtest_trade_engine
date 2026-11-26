@@ -5,8 +5,11 @@ from optimizer_learning import _finite_number
 
 
 def recovery_active(progress):
-    """One 30-cycle recovery window after 50 stagnant completed cycles."""
-    return 50 <= int(progress.get('stalled_cycles', 0)) < 80
+    """Repeat broad exploration in continuous campaigns; retain bounded legacy runs."""
+    stalled = int(progress.get('stalled_cycles', 0))
+    if progress.get('repeat_recovery'):
+        return stalled >= 50 and (stalled - 50) % 50 < 30
+    return 50 <= stalled < 80
 
 
 def stagnation_stop_due(progress, limit=100, *, block_complete=True):
@@ -21,8 +24,11 @@ def update_search_progress(state, finalists, cycle, elapsed_seconds, evaluations
         progress = {'scope': scope, 'history': [], 'best_final_return': None, 'stalled_cycles': 0}
     if progress['history'] and progress['history'][-1]['cycle'] >= cycle:
         return progress  # A resumed boundary must not count a cycle twice.
-    metrics = [row.get('stage_metrics', {}).get('final', {})
-               for row in finalists if _finite_number(row.get('robust_score')) is not None]
+    stable_policy = bool(state.get('optimizer_features', {}).get('stability_policy_version'))
+    observed = [row for row in finalists if _finite_number(row.get('robust_score')) is not None
+                and not (stable_policy and (row.get('decision') == 'REJECT' or
+                         row.get('robustness_audit', {}).get('hard_failure')))]
+    metrics = [row.get('stage_metrics', {}).get('final', {}) for row in observed]
     returns = [_finite_number(row.get('total_profit_percent')) for row in metrics]
     returns = [value for value in returns if value is not None]
     best = max(returns) if returns else None
@@ -49,6 +55,14 @@ def update_search_progress(state, finalists, cycle, elapsed_seconds, evaluations
     elif previous_dd is None and anchor is not None and best is not None and best >= anchor - minimum:
         progress['meaningful_final_drawdown'] = drawdown
     improved = improved or risk_improved
+    if stable_policy:
+        stable_best = max((_finite_number(row.get('robust_score')) for row in observed), default=None)
+        anchor_score = progress.get('meaningful_stability_score')
+        stability_improved = stable_best is not None and (anchor_score is None or stable_best > anchor_score + .25)
+        if stability_improved:
+            progress['meaningful_stability_score'] = stable_best
+        progress['stability_improved'] = stability_improved
+        improved = improved or stability_improved
     if best is not None and (previous is None or best > previous):
         progress['best_final_return'] = best
     progress['stalled_cycles'] = 0 if improved else progress['stalled_cycles'] + 1
@@ -67,6 +81,7 @@ def update_search_progress(state, finalists, cycle, elapsed_seconds, evaluations
             evaluations=sum(row['evaluations'] for row in rows), elapsed_seconds=sum(row['seconds'] for row in rows),
             seconds_per_accepted_candidate=sum(row['seconds'] for row in rows)/count if count else None)
     progress['random_boost'] = min(.20, .05 * (progress['stalled_cycles'] // 20))
+    progress['repeat_recovery'] = int(state.get('config', {}).get('stagnation_stop_cycles', 100)) == 0
     progress['recovery_active'] = recovery_active(progress)
     if progress['recovery_active']:
         progress['random_boost'] = .20
@@ -75,6 +90,8 @@ def update_search_progress(state, finalists, cycle, elapsed_seconds, evaluations
     progress['minimum_return_improvement_percentage_points'] = minimum
     progress['stop_due'] = stagnation_stop_due(progress, int(state.get('config', {}).get('stagnation_stop_cycles', 100)))
     progress['metric'] = 'best gated Final net return on the same saved window; not market OOS'
+    if stable_policy:
+        progress['metric'] = 'gated Final return, drawdown or monthly-stability utility on the saved window; not market OOS'
     progress['timing_scope'] = 'time in this process for completed cycles; interrupted work before resume is not included'
     state['search_progress'] = progress
     return progress

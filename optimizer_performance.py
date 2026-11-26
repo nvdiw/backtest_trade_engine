@@ -1,11 +1,12 @@
-"""Opt-in parent-process runtime diagnostics, independent of optimizer decisions.
+"""Runtime resources and optional diagnostics for the existing optimizer.
 
-Component timers are inclusive elapsed times, not additive CPU attribution.
-No worker payload, checkpoint schema, or resume fingerprint is changed.
+Reusable workers reactivate the exact evaluation context between stages.
+Diagnostic component timers are inclusive elapsed, not additive CPU time.
 """
 from contextlib import contextmanager
 from functools import wraps
 import json
+import multiprocessing
 import hashlib
 import os
 from pathlib import Path
@@ -193,3 +194,72 @@ def run_with_diagnostics(function, argv, module):
                 write_json(path,report)
             except (OSError,ValueError,TypeError,AttributeError) as error:
                 print(f'Optimizer diagnostics export failed: {error}',file=sys.stderr)
+
+
+class CampaignWorkers:
+    def __init__(self):
+        self.pool = None
+        self.capacity = 0
+        self.report = dict(version=1, pools_created=0, worker_tasks=0, context_activations=0,
+                           preparation_seconds=0., pool_start_seconds=0., worker_pids=[],
+                           indicator_cache_hits=0, indicator_cache_misses=0, indicator_cache_evictions=0,
+                           indicator_build_seconds=0., cache_telemetry_tasks=0, cache_telemetry_errors=0,
+                           scope='observed worker elapsed and cache counters; not CPU utilization')
+
+    def evaluate(self, function, tasks, context, workers, chunksize):
+        if self.pool is None or workers > self.capacity:
+            self.close()
+            began = time.perf_counter()
+            # Lazy context setup in each task carries the exact stage semantics;
+            # no assumption that a broadcast visits every worker exactly once.
+            self.pool = multiprocessing.Pool(workers)
+            self.capacity = workers
+            self.report['pools_created'] += 1
+            self.report['pool_start_seconds'] += time.perf_counter() - began
+        try:
+            for evaluation, metrics in self.pool.imap_unordered(
+                    function, ((context, task) for task in tasks), chunksize=chunksize):
+                self.report['worker_tasks'] += 1
+                pid = metrics['pid']
+                if pid not in self.report['worker_pids']:
+                    self.report['worker_pids'].append(pid)
+                    self.report['worker_pids'].sort()
+                for key in ('context_activations', 'preparation_seconds', 'indicator_cache_hits',
+                            'indicator_cache_misses', 'indicator_cache_evictions', 'indicator_build_seconds',
+                            'cache_telemetry_tasks', 'cache_telemetry_errors'):
+                    self.report[key] += metrics.get(key, 0)
+                yield evaluation
+        except BaseException:
+            self.close(terminate=True)
+            raise
+
+    def close(self, terminate=False):
+        pool, self.pool = self.pool, None
+        self.capacity = 0
+        if pool is not None:
+            try:
+                pool.terminate() if terminate else pool.close()
+            finally:
+                pool.join()
+
+
+def worker_session(function):
+    @wraps(function)
+    def wrapped(args, *positional, **kwargs):
+        previous = getattr(args, '_campaign_workers', None)
+        manager = CampaignWorkers()
+        args._campaign_workers = manager
+        failed = True
+        try:
+            result = function(args, *positional, **kwargs)
+            failed = False
+            return result
+        finally:
+            try:
+                manager.close(terminate=failed)
+            finally:
+                if previous is None:
+                    del args._campaign_workers
+                else:
+                    args._campaign_workers = previous
+    return wrapped

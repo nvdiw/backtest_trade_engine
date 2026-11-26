@@ -210,7 +210,7 @@ class FullPathExperiment:
         return result
 
     def _observations(self,args,cycle,stage,candidates,start,end,base,folder,state,state_path,
-                      min_trades_override=None,fixed_warmup_override=None):
+                      min_trades_override=None,fixed_warmup_override=None,execution_audit=None):
         import optimize
         warmup = fixed_warmup_override
         if warmup is None:
@@ -227,13 +227,14 @@ class FullPathExperiment:
         if saved.exists() and not destination.exists():
             shutil.copyfile(saved,destination)
         rows, interrupted = self.native_observations(args,cycle,stage,candidates,start,end,base,
-            folder,state,state_path,min_trades_override,fixed_warmup_override)
+            folder,state,state_path,min_trades_override,fixed_warmup_override,
+            **({'execution_audit':execution_audit} if execution_audit is not None else {}))
         if not interrupted and len(rows)==len(candidates) and destination.exists() and not saved.exists():
             temporary=saved.with_suffix('.tmp'); shutil.copyfile(destination,temporary); temporary.replace(saved)
         return rows,interrupted
 
     def _stage(self,args,cycle,stage,candidates,start,end,base,folder,state,state_path,
-               min_trades_override=None,fixed_warmup_override=None):
+               min_trades_override=None,fixed_warmup_override=None,execution_audit=None):
         import optimize
         from optimizer_evidence import finite
         policy_stage = stage == 'discovery_rung_02' or (stage == 'discovery' and
@@ -267,7 +268,8 @@ class FullPathExperiment:
             self.selections[str(cycle)] = selection
             write_report(self.campaign/'benchmark_selections.json',self.selections)
         rows,interrupted = self.native_stage(args,cycle,stage,candidates,start,end,base,folder,state,state_path,
-            min_trades_override,fixed_warmup_override)
+            min_trades_override,fixed_warmup_override,
+            **({'execution_audit':execution_audit} if execution_audit is not None else {}))
         self.snapshots.setdefault(str(cycle),{})[stage]=rows
         optimize._write_json(self.campaign/f'benchmark_cycle_{cycle:06d}_{stage}.json',rows)
         write_report(self.campaign/'benchmark_selections.json',self.selections)

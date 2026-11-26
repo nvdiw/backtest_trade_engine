@@ -230,7 +230,9 @@ class TimeframeContractTests(unittest.TestCase):
                                     if value['total_profit_percent'] == result['total_profit_percent'])
                     self.assertEqual(set(matching), set(result))
                     self.assertEqual(matching['monthly_returns'], json.loads(dumps(result['monthly_returns'])))
-                    self.assertEqual(len(pd.read_csv(output/'all_evaluations.csv')), 2)
+                    # A shared Pulse dimension expands into independent long
+                    # and short axes. Every actual evaluation must be exported.
+                    self.assertEqual(len(pd.read_csv(output/'all_evaluations.csv')),len(recorded))
                     if strategy == 'pulse':
                         self.assertIn('diagnostics', matching)
                         self.assertIn('daily_results', matching)

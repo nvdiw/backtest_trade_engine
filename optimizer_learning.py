@@ -1,4 +1,6 @@
 """Learning targets, parameter importance and the surrogate model."""
+from collections import defaultdict
+import itertools
 import math
 import random
 import statistics
@@ -10,13 +12,16 @@ from optimizer_progress import _show_loading_progress
 def _finite_number(value):
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return number if math.isfinite(number) else None
 
 def _record_comparable_score(record):
-    if hard_rejected(record):
+    if record.get('error') or hard_rejected(record):
         return None
+    stable = _finite_number(record.get('search_stability_score'))
+    if stable is not None:
+        return stable
     normalized = _finite_number(record.get("time_normalized_score"))
     return normalized if normalized is not None else _finite_number(
         record.get("objective_score")
@@ -24,13 +29,56 @@ def _record_comparable_score(record):
 
 def _surrogate_target(record):
     """Return a range-comparable learning label, preferring funnel feedback."""
-    if hard_rejected(record):
+    if record.get('error') or hard_rejected(record):
         return None
-    for key in ("learning_score", "robust_score", "time_normalized_score"):
+    for key in ("learning_score", "robust_score", "search_stability_score", "time_normalized_score"):
         value = _finite_number(record.get(key))
         if value is not None:
             return value
     return _finite_number(record.get("objective_score"))
+
+
+def monthly_stability_evidence(result):
+    """Bounded Auto search preference; account returns and shared scores stay intact."""
+    from monthly_consistency import monthly_consistency
+    from economic_targets import DEFAULT_TARGETS
+    nested = result.get('objective_observations')
+    if nested is not None:
+        rows = [monthly_stability_evidence(r) for r in nested]
+        available = bool(rows) and all(r['available'] for r in rows)
+        penalties = [r['penalty'] for r in rows]
+        return dict(available=available, penalty=(.5 * statistics.fmean(penalties) + .5 * max(penalties)) if penalties else 40.,
+                    scope='separate fold observations; not a continuous account', folds=rows)
+    evidence = monthly_consistency(result)
+    dd = _finite_number(result.get('maximum_drawdown'))
+    if not evidence['monthly_consistency_available'] or dd is None:
+        return dict(available=False, penalty=40., scope='monthly or drawdown evidence unavailable')
+    values = [float(v) for v in result['monthly_returns']]
+    expected = float(result.get('calendar_months', len(values)))
+    downside = 100 * math.fsum(max(0., -v) for v in values) / expected
+    worst_loss = 100 * max(0., -min(values))
+    loss_risk = .5 * downside / (downside + DEFAULT_TARGETS.monthly_floor_percent) + \
+                .5 * worst_loss / (worst_loss + DEFAULT_TARGETS.maximum_drawdown_percent)
+    drawdown_risk = abs(dd) / (abs(dd) + DEFAULT_TARGETS.maximum_drawdown_percent)
+    penalty = 20 * (1 - evidence['monthly_reliability_score'] / 100) + 10 * loss_risk + 10 * drawdown_risk
+    return dict(available=True, penalty=penalty, calendar_months=int(expected),
+                positive_months=sum(v > 0 for v in values), losing_months=sum(v < 0 for v in values),
+                positive_ratio=evidence['monthly_positive_ratio'], reliability=evidence['monthly_reliability_score'],
+                history_coverage=evidence['monthly_history_coverage'], mean_monthly_downside_percent=downside,
+                worst_month_percent=100 * min(values), maximum_drawdown=dd,
+                scope='bounded search preference, not future profitability or a success probability')
+
+
+def annotate_auto_stability(records):
+    for record in records:
+        evidence = monthly_stability_evidence(record.get('result') or {})
+        base = _finite_number(record.get('time_normalized_score'))
+        if base is None:
+            base = _finite_number(record.get('objective_score'))
+        record['search_stability'] = evidence
+        record['search_stability_score'] = (base - evidence['penalty']
+            if base is not None and not record.get('error') and not hard_rejected(record) else None)
+    return records
 
 def _score_percentiles(records, score_getter=_record_comparable_score):
     """Return tie-aware [0, 1] percentiles without assuming score scale."""
@@ -105,8 +153,10 @@ def _apply_funnel_learning_scores(history, stage_records):
             # fabricated financial return. Weak absolute quality stays weak
             # even if this candidate was the best of its batch.
             coverage = sum(w for r,w in measured) / total_weight
+            stable = [r['search_stability']['penalty'] for r, w in measured if r.get('search_stability')]
+            penalty = .5 * statistics.fmean(stable) + .5 * max(stable) if stable else 0.
             absolute_targets[candidate_id] = max(0., min(1.,
-                (evidence['robust_objective_score'] + 100.) / 200.) - (1. - coverage))
+                (evidence['robust_objective_score'] - penalty + 100.) / 200.) - (1. - coverage))
     for record in history:
         candidate_id = record.get("candidate_id")
         if candidate_id in absolute_targets:
@@ -394,3 +444,121 @@ class ExtraTreesSurrogate:
             ):
                 _show_loading_progress(progress_label, index, total)
         return output
+
+
+def _effect(rows, pair):
+    """Joint explained variance beyond the two marginals, with cell support."""
+    if len(rows) < 24:
+        return None
+    cells, left, right = defaultdict(list), defaultdict(list), defaultdict(list)
+    targets = [y for _, y in rows]
+    variance = statistics.pvariance(targets)
+    if variance <= 1e-15:
+        return None
+    mean = statistics.fmean(targets)
+    for params, y in rows:
+        a, b = (params[k] for k in pair)
+        cells[a, b].append(y)
+        left[a].append(y)
+        right[b].append(y)
+    # Sparse/high-cardinality tables must not manufacture interaction credit.
+    if len(cells) < 4 or len(left) < 2 or len(right) < 2 or min(map(len, cells.values())) < 3:
+        return None
+    def explained(groups):
+        return sum(len(v) * (statistics.fmean(v) - mean) ** 2 for v in groups.values()) / (len(rows) * variance)
+    return max(0., min(1., explained(cells) - explained(left) - explained(right)))
+
+
+def learn_interactions(records, grid, previous=None, *, cycle=1, seed=42,
+                       hints=(), pair_budget=96, sample_limit=2048):
+    """Screen a bounded rotating panel; require effects in two disjoint cohorts.
+
+    Numeric axes use at most four ordinal bins. Categorical axes are unordered.
+    A shuffled-label control subtracts a noise floor. These are predictive
+    associations in adaptively collected search observations, not causal effects.
+    The generator's RNG is never touched.
+    """
+    previous = previous or {}
+    keys = [k for k, values in grid.items() if len(values) > 1]
+    usable = [r for r in records if not r.get('error') and _surrogate_target(r) is not None
+              and all(k in r.get('params', {}) and r['params'][k] in grid[k] for k in keys)]
+    # Deduplicate configurations before splitting so repeated rows cannot leak.
+    unique = {tuple((type(r['params'][k]).__name__, r['params'][k]) for k in keys): r for r in usable}
+    ordered = sorted(unique.values(), key=lambda r: str(r.get('candidate_id', '')))
+    rng = random.Random(seed + cycle * 104729)
+    if len(ordered) > sample_limit:
+        ordered = rng.sample(ordered, sample_limit)
+    report = dict(version=1, cycle=cycle, samples=len(ordered), pairs_tested=0,
+                  pairs=[], scope='disjoint search cohorts; predictive association, not causal or market OOS',
+                  minimum_samples=96, pair_budget=pair_budget, sample_limit=sample_limit)
+    if len(ordered) < 96 or len(keys) < 2:
+        report['reason'] = 'insufficient_distinct_search_observations'
+        return report
+    encoded = {}
+    for key in keys:
+        values = grid[key]
+        numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values)
+        distinct = sorted(set(values)) if numeric else list(dict.fromkeys(values))
+        encoded[key] = {v: (min(3, i * 4 // len(distinct)) if numeric else (type(v).__name__, v))
+                        for i, v in enumerate(distinct)}
+    rows = [({k: encoded[k][r['params'][k]] for k in keys}, float(_surrogate_target(r))) for r in ordered]
+    # Identifiable cycles use earlier -> later validation; otherwise split by
+    # shuffled unique configurations without consuming market validation data.
+    from surrogate_history import cycle_number
+    cycles = sorted({cycle_number(r) for r in ordered})
+    if len(cycles) >= 3 and cycles[0] >= 0:
+        boundary = cycles[max(1, len(cycles) * 2 // 3)]
+        fit = [row for r, row in zip(ordered, rows) if cycle_number(r) < boundary]
+        held = [row for r, row in zip(ordered, rows) if cycle_number(r) >= boundary]
+        report['split'] = 'earlier_to_later_search_cycles'
+    else:
+        rng.shuffle(rows)
+        fit, held = rows[:len(rows) // 2], rows[len(rows) // 2:]
+        report['split'] = 'disjoint_unique_configurations'
+    shuffled = [y for _, y in held]
+    rng.shuffle(shuffled)
+    null_rows = [(params, y) for (params, _), y in zip(held, shuffled)]
+    all_pairs = list(itertools.combinations(keys, 2))
+    available = {tuple(sorted(p)): p for p in all_pairs}
+    preferred = [tuple(p.get('parameters', ())) for p in previous.get('pairs', [])]
+    preferred += [tuple(p) for p in hints]
+    selected = []
+    for pair in preferred:
+        actual = available.get(tuple(sorted(pair)))
+        if actual and actual not in selected and len(selected) < pair_budget // 2:
+            selected.append(actual)
+    # Reserve at least half the panel for systematic coverage, including pairs
+    # whose individual main effects are zero (e.g. XOR).
+    start = ((cycle - 1) * max(1, pair_budget // 2)) % len(all_pairs)
+    for offset in range(len(all_pairs)):
+        pair = all_pairs[(start + offset) % len(all_pairs)]
+        if pair not in selected:
+            selected.append(pair)
+        if len(selected) >= pair_budget:
+            break
+    survivors = []
+    for pair in selected:
+        train, valid, null = (_effect(cohort, pair) for cohort in (fit, held, null_rows))
+        if train is None or valid is None:
+            continue
+        strength = min(train, max(0., valid - (null or 0.)))
+        if strength >= .05:
+            survivors.append(dict(parameters=list(pair), strength=strength,
+                                  training_effect=train, validation_effect=valid,
+                                  shuffled_effect=null, samples=len(rows)))
+    report.update(pairs_tested=len(selected), pairs=sorted(survivors, key=lambda p: (-p['strength'], p['parameters']))[:24],
+                  reason='measured' if survivors else 'no_supported_pair_in_tested_panel')
+    return report
+
+
+def interaction_importance(importance, interactions):
+    """Add bounded pair credit without permanently freezing any other axis."""
+    result = {key: dict(item) for key, item in importance.items()}
+    for pair in interactions.get('pairs', []):
+        for key in pair['parameters']:
+            if key in result:
+                result[key]['interaction_credit'] = max(result[key].get('interaction_credit', 0.), .25 * pair['strength'])
+    total = sum(item.get('weight', 0.) + item.get('interaction_credit', 0.) for item in result.values()) or 1.
+    for item in result.values():
+        item['weight'] = (item.get('weight', 0.) + item.get('interaction_credit', 0.)) / total
+    return result

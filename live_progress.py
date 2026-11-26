@@ -201,7 +201,7 @@ class LiveProgress:
                             if isinstance(result.get(key),(int,float)) and math.isfinite(result[key]))
         text = f'NEW BEST [{stage}] {record.get("candidate_id")} | comparable score {score:.2f}' + (' | '+metrics if metrics else '')
         previous = self._displayed_best
-        meaningful = (previous is None or previous['stage'] != stage or
+        meaningful = (previous is None or previous['stage'] != stage or score < previous['score'] or
                       score-previous['score'] >= .02*max(abs(previous['score']), 1e-12) or
                       completed-previous['evaluation_index'] >= 50 or
                       event['elapsed_seconds']-previous['elapsed_seconds'] >= 10)
@@ -272,8 +272,7 @@ class StageConsole:
                 stage=self.stage, candidate_id=record.get('candidate_id'), error=str(record['error']))
             if self.live.interactive and self.live._status:
                 self.live.status(self.live._status)
-        if is_new_best and score is not None and math.isfinite(score) and not record.get('error') and (
-                self.best_score is None or score > self.best_score):
+        if is_new_best and score is not None and math.isfinite(score) and not record.get('error'):
             self.best_score = score
             self.best_record = record
             self.live.new_best(record, score, count, self.stage)

@@ -44,18 +44,22 @@ class SmartCandidateGenerator:
         mutation_guidance=None,
         refinement_round=1,
         strategy_adapter=None,
+        parameter_interactions=None,
     ):
         if not grid or any(not values for values in grid.values()):
             raise ValueError("param_grid must contain at least one value per parameter")
         self.grid = {key: tuple(values) for key, values in grid.items()}
         self.keys = tuple(self.grid)
         self.mutable_keys = tuple(key for key, values in self.grid.items() if len(values) > 1)
+        self.seed = seed
         self.random = random.Random(seed)
         self.strict_profile = strategy_adapter is not None
         # Registered JSON arrays enumerate the search space, including gaps.
         self.continuous_refinement = bool(continuous_refinement) and not self.strict_profile
         self.refinement_round = max(1, int(refinement_round))
         self.strategy_adapter = strategy_adapter
+        self.parameter_interactions = list(parameter_interactions or ())
+        self._interaction_evidence = {}
         supplied_importance = parameter_importance or {}
         self.parameter_importance = {
             key: max(0.01, float(supplied_importance.get(key, 1.0)))
@@ -99,6 +103,22 @@ class SmartCandidateGenerator:
                     lower, upper = self._search_bounds(key)
                     if lower <= value <= upper:
                         self.baseline[key] = value
+
+    def learn_from(self, records, iteration=1):
+        """Adapt the existing Smart proposals using good and poor completed trials."""
+        from optimizer_learning import (_surrogate_target, _learn_parameter_importance,
+            _learn_mutation_guidance, learn_interactions, interaction_importance)
+        usable = [r for r in records if not r.get('error') and _surrogate_target(r) is not None]
+        if len(usable) < 8:
+            return
+        learned = _learn_parameter_importance(usable, self.keys)
+        hints = getattr(self.strategy_adapter.module, 'OPTIMIZER_INTERACTION_HINTS', ()) if self.strategy_adapter else ()
+        self._interaction_evidence = learn_interactions(usable, self.grid, self._interaction_evidence,
+            cycle=iteration, seed=self.seed, hints=hints)
+        learned = interaction_importance(learned, self._interaction_evidence)
+        self.parameter_importance = {key: max(.01, item['weight']) for key, item in learned.items()}
+        self.mutation_guidance = _learn_mutation_guidance(usable, self.keys, self.grid)
+        self.parameter_interactions = self._interaction_evidence.get('pairs', [])
 
     def _signature(self, candidate):
         return tuple(candidate[key] for key in self.keys)
@@ -274,6 +294,15 @@ class SmartCandidateGenerator:
         for bundle in bundles:
             if set(selected).intersection(bundle) and self.random.random() < .35:
                 selected.extend(key for key in bundle if key in allowed and key not in selected)
+        # Learned pairs only affect new campaigns which explicitly supplied
+        # evidence. Both members must be mutable in the current local scope.
+        original = set(selected)
+        for pair in self.parameter_interactions:
+            fields = tuple(pair.get('parameters', ()))
+            if len(fields) == 2 and set(fields).issubset(allowed) and original.intersection(fields):
+                strength = max(0., min(1., float(pair.get('strength', 0.))))
+                if self.random.random() < .25 + .5 * strength:
+                    selected.extend(key for key in fields if key not in selected)
         return selected
 
     def _elite_choice(self, elites):
@@ -370,6 +399,17 @@ class SmartCandidateGenerator:
                 or len(candidates) % max(1, math.ceil(count / 20)) == 0
             ):
                 _show_loading_progress(progress_label, len(candidates), count)
+        return candidates
+
+    def generate_random(self, count):
+        """Reserve an explicit, reproducible global exploration share in Auto."""
+        candidates = []
+        for _ in range(max(1000, count * 200)):
+            if len(candidates) >= count:
+                break
+            candidate = self._accept_generated(self._random_candidate(), 'random')
+            if candidate is not None:
+                candidates.append(candidate)
         return candidates
 
     def generate_auto(self, count, elites=None, progress_label=None, recovery=False):

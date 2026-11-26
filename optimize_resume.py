@@ -45,6 +45,11 @@ def restore_campaign(parser, args, arguments):
     if state:
         args._resume_state = state
         config = state.get('config', {})
+        # Older campaigns may only have auto_state.json. Preserve their stop
+        # policy while allowing an explicit CLI override for this invocation.
+        for key in ('stagnation_stop_cycles', 'stagnation_min_improvement'):
+            if key not in explicit and key not in saved and key in config:
+                setattr(args, key, config[key])
         for key in ('strategy', 'profile', 'data_file', 'timeframe'):
             if key not in explicit and config.get(key) is not None:
                 setattr(args, key, config[key])

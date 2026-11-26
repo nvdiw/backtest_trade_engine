@@ -154,12 +154,14 @@ class OptimizerSearchTests(unittest.TestCase):
                 },
             },
             "optimizer_features": {
-                "surrogate_trees": 32, "walk_forward_top": 10,
+                "surrogate_trees": 32, "walk_forward_top": 10, "halving_rungs": 2,
             },
         }
 
         _restore_auto_resume_args(args, state)
 
+        self.assertEqual(args.auto_tests, 2000)
+        self.assertEqual(args.auto_halving_rungs, 2)
         self.assertEqual(args.auto_validation_top, 30)
         self.assertEqual(args.auto_stress_top, 10)
         self.assertEqual(args.auto_final_top, 3)
@@ -359,7 +361,7 @@ class OptimizerSearchTests(unittest.TestCase):
 
         auto_args = build_parser().parse_args(["--auto"])
         self.assertTrue(auto_args.auto)
-        self.assertEqual(auto_args.auto_tests, 2000)
+        self.assertEqual(auto_args.auto_tests, 5000)
         self.assertEqual(auto_args.auto_validation_top, 500)
         self.assertEqual(auto_args.auto_stress_top, 250)
         self.assertEqual(auto_args.auto_walk_forward_top, 150)
@@ -758,6 +760,7 @@ class OptimizerSearchTests(unittest.TestCase):
             "--auto-stress-start", "0", "--auto-validation-start", "60",
             "--auto-discovery-start", "90", "--auto-end", "120",
             "--auto-surrogate-min-samples", "4", "--workers", "1",
+            "--auto-halving-rungs", "2",
             "--log-every", "0", "--excel-top", "0",
         ])
 

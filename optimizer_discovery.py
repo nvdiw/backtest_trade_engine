@@ -43,10 +43,11 @@ def annotate_rung(records, policy, start, end, base, max_drawdown=40):
 
 def promote_with_uncertainty(records, count):
     from evaluation_termination import hard_rejected
-    records = [r for r in records if not hard_rejected(r)]
+    from optimizer_learning import _record_comparable_score
+    records = [r for r in records if not r.get('error') and not hard_rejected(r)]
     uncertain = sorted((r for r in records if r.get('sample_uncertain')), key=lambda r: str(r['candidate_id']))
-    valid = sorted((r for r in records if not r.get('sample_uncertain') and finite(r.get('objective_score'), None) is not None),
-                   key=lambda r: finite(r['objective_score']), reverse=True)
+    valid = sorted((r for r in records if not r.get('sample_uncertain') and _record_comparable_score(r) is not None),
+                   key=_record_comparable_score, reverse=True)
     reserve = min(len(uncertain), max(1, math.ceil(count * .2))) if uncertain else 0
     selected = valid[:max(0, count-reserve)] + uncertain[:reserve]
     selected += (valid[max(0, count-reserve):] + uncertain[reserve:])[:max(0, count-len(selected))]

@@ -67,7 +67,7 @@ class StageProgress:
                'required_directional_trades': record.get('required_directional_trades'),
                'maximum_allowed_drawdown': self.maximum_drawdown,
                'objective_score': record.get('objective_score'), 'error': record.get('error')}
-        eligible = number(record.get('objective_score')) is not None and not record.get('error')
+        eligible = number(record.get('objective_score')) is not None and self._selection_score(record) is not None
         reasons = rejection_reasons(row, {}) if not eligible else []
         observation = dict(record=record, reasons=reasons, eligible=eligible)
         self.current = observation
@@ -76,8 +76,9 @@ class StageProgress:
             return
         if eligible:
             self.eligible += 1
-            score = self._selection_score(record)
-            if self.best_eligible is None or score > self._selection_score(self.best_eligible['record']):
+            from strategy_scoring import selection_key
+            rank = lambda row: selection_key(row.get('result'), search_score=self._selection_score(row))
+            if self.best_eligible is None or rank(record) > rank(self.best_eligible['record']):
                 self.best_eligible = observation
         else:
             self.rejected += 1
@@ -97,7 +98,8 @@ class StageProgress:
 
     @staticmethod
     def _selection_score(record):
-        return number(record.get('time_normalized_score'), number(record.get('objective_score')))
+        from optimizer_learning import _record_comparable_score
+        return _record_comparable_score(record)
 
     @staticmethod
     def _metric(observation, key, percent=False):
@@ -146,7 +148,7 @@ class StageProgress:
 
     def render_test(self, completed, total):
         record = self.current['record']
-        result = record.get('result') or {}
+        result = (record.get('result') or {}) if not record.get('error') else {}
         value = number(result.get('total_profit_percent')) if not record.get('error') else None
         outcome = ('ERROR' if record.get('error') else 'UNKNOWN' if value is None else
                    'PROFIT' if value > 0 else 'LOSS' if value < 0 else 'FLAT')

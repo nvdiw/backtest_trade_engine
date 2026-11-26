@@ -24,6 +24,9 @@ Dates: START inclusive, END exclusive. Search also accepts candle indices.
 Persian guide: docs/OPTIMIZE_COMMANDS_FA.md"""
 
 EXAMPLES = """EVERYDAY RECIPES (each command is one line):
+  Continuous Auto, repeating 12/18/36-month searches (5,000/3,000/2,000):
+    python optimize.py ma --output-dir outputs/ma/long_run
+
   Inspect available profiles / parameter values:
     python optimize.py pulse --list-profiles
     python optimize.py pulse --profile full --list-params
@@ -48,7 +51,13 @@ EXAMPLES = """EVERYDAY RECIPES (each command is one line):
 
 IMPORTANT DISTINCTIONS:
   --cycles N is the TOTAL completed Auto cycles, including already completed ones.
-  --cycles 0 runs until Ctrl+C. --auto-tests is candidates per cycle, not all funnel backtests.
+  New automatic Auto runs cycle through 12/18/36 months with 5,000/3,000/2,000 candidates.
+  Final comparisons keep a common frozen range; prior observations are reused only with identical execution context.
+  --cycles 0 runs until Ctrl+C or space exhaustion; stagnation recovery repeats automatically.
+  --auto-tests sets the base budget (100/60/40 percent); fixed-date runs keep it every cycle.
+  Validation adds backtests; optional halving reduces full-Discovery survivors.
+  New Auto runs prefer more profitable months, smaller monthly losses and lower drawdown.
+  Up to 5 finalists receive up to 50 paired neighbor/cost checks; failed costs reduce eligibility.
   --tests is the smart-search budget; for 'audit', it is the number of time windows.
   focused/full select parameter scope; smart/grid/auto select the search workflow.
   --trade-side short disables LONG trades. --optimize-side short freezes non-SHORT parameters.

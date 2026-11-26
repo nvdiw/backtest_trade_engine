@@ -49,6 +49,18 @@ class CampaignUsabilityTests(unittest.TestCase):
             self.assertEqual(args._resume_grid, {'breakout_lookback_bars': [15, 20]})
             self.assertTrue(args.auto)
 
+    def test_legacy_state_keeps_saved_stop_limit_and_accepts_explicit_continuation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / 'auto_state.json').write_text(json.dumps({'config': {
+                'strategy': 'ma_strategy:ma_strategy', 'stagnation_stop_cycles': 100,
+                'stagnation_min_improvement': .2,
+            }}))
+            args = self.restore(['--resume', temp])
+            self.assertEqual(args.stagnation_stop_cycles, 100)
+            self.assertEqual(args.stagnation_min_improvement, .2)
+            args = self.restore(['--resume', temp, '--stagnation-stop-cycles', '0'])
+            self.assertEqual(args.stagnation_stop_cycles, 0)
+
     def test_missing_and_ambiguous_folders_fail(self):
         with patch('optimize_resume.Path.rglob', return_value=[]):
             with self.assertRaisesRegex(ValueError, 'not found or ambiguous'):
@@ -66,7 +78,7 @@ class CampaignUsabilityTests(unittest.TestCase):
             marker.write_text('{"strategy": "pulse", "auto": true}')
             with patch('optimize_resume.Path.rglob', return_value=[marker]):
                 args = self.restore(['--resume', 'campaign'])
-            self.assertEqual(Path(args.output_dir), folder)
+            self.assertEqual(Path(args.output_dir), folder.resolve())
 
     def test_snapshot_default_and_legacy_flag(self):
         args = build_parser().parse_args(['--auto', '--resume'])

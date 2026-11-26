@@ -28,6 +28,12 @@ DEFAULT_ROLLING_VALIDATION_MONTHS = 6
 
 DEFAULT_OUTPUT_DIR = os.path.join("outputs", "optimize")
 
+# New automatic Auto campaigns cycle through full 12/18/36-month searches.
+# Saved campaign settings and explicit CLI limits remain authoritative.
+DEFAULT_AUTO_TESTS = 5000
+DEFAULT_AUTO_HALVING_RUNGS = 0
+DEFAULT_STAGNATION_STOP_CYCLES = 0
+
 AUTO_STAGE_ORDER = ("discovery", "validation", "stress", "walk_forward", "final")
 
 AUTO_STAGE_WEIGHTS = {
