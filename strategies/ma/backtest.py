@@ -3,7 +3,7 @@ from pathlib import Path
 from dataclasses import asdict
 import numpy as np
 from strategies.ma.strategy import (required_indicator_warmup, _get_cached_indicator,
-    _side_indicators, _side_cross_events, _new_cross_state, DISPLAY_NAME, SYMBOL, TIMEFRAME, DATA_FILE)
+    _side_indicators, _side_cross_events, _new_cross_state, DISPLAY_NAME, SYMBOL, TIMEFRAME, DATA_FILE, INDICATOR_MODEL_VERSION)
 from strategies.ma.config import build_validated_ma_strategy_config, directional_config, ma_phase_config, MA_PERIOD_FIELDS
 from strategy_workspace import claim_output
 from trade_engine import TradeEngine
@@ -264,7 +264,7 @@ def prepare_ma_backtest(
                                                for name in MA_PERIOD_FIELDS) else
                              _side_indicators(exit_cfg, market, _cached_indicator, indicator_warmup_candles))
         exit_cross_events[side] = _cached_indicator('sharp_moves',
-            (exit_cfg.ema_16_period, exit_cfg.ma_50_period, exit_cfg.sharp_move_lookback_candles,
+            (cfg.indicator_precision, exit_cfg.ema_16_period, exit_cfg.ma_50_period, exit_cfg.sharp_move_lookback_candles,
              required_indicator_warmup(exit_cfg), int(indicator_warmup_candles or 0)),
             lambda a=exit_arrays[side], c=exit_cfg: _side_cross_events(a, close_prices, c.sharp_move_lookback_candles))
     long_ema_16 = long_arrays['ema_16']
@@ -291,12 +291,12 @@ def prepare_ma_backtest(
     rsi_list = long_rsi_list
     long_cross_events = _cached_indicator(
         'sharp_moves',
-        (long_cfg.ema_16_period, long_cfg.ma_50_period, long_cfg.sharp_move_lookback_candles, required_indicator_warmup(ma_phase_config(long_cfg, 'entry')), int(indicator_warmup_candles or 0)),
+        (cfg.indicator_precision, long_cfg.ema_16_period, long_cfg.ma_50_period, long_cfg.sharp_move_lookback_candles, required_indicator_warmup(ma_phase_config(long_cfg, 'entry')), int(indicator_warmup_candles or 0)),
         lambda: _side_cross_events(long_arrays, close_prices, long_cfg.sharp_move_lookback_candles),
     )
     short_cross_events = _cached_indicator(
         'sharp_moves',
-        (short_cfg.ema_16_period, short_cfg.ma_50_period, short_cfg.sharp_move_lookback_candles, required_indicator_warmup(ma_phase_config(short_cfg, 'entry')), int(indicator_warmup_candles or 0)),
+        (cfg.indicator_precision, short_cfg.ema_16_period, short_cfg.ma_50_period, short_cfg.sharp_move_lookback_candles, required_indicator_warmup(ma_phase_config(short_cfg, 'entry')), int(indicator_warmup_candles or 0)),
         lambda: _side_cross_events(short_arrays, close_prices, short_cfg.sharp_move_lookback_candles),
     )
 
@@ -384,7 +384,7 @@ def prepare_ma_backtest(
                         period = getattr(ma_phase_config(side_cfg, 'exit'), key + '_period')
                         chart_overlays[f'{side} Exit {key.upper()} ({period})'] = exit_arrays[side.lower()][key]
 
-        return trade_engine.finalize_backtest(
+        result = trade_engine.finalize_backtest(
             optimize=optimize,
             strategy_parameters=asdict(cfg),
             research=bool(research),
@@ -494,6 +494,10 @@ def prepare_ma_backtest(
                 'chart_save_path': chart_file,
             },
         )
+        result['indicator_precision'] = cfg.indicator_precision
+        result['indicator_model_version'] = (INDICATOR_MODEL_VERSION if cfg.indicator_precision == 'full'
+                                             else 'ma-rounded-archive-v1')
+        return result
     features = {
         'chart_data': chart_data,
         'atr_ratio': atr_ratio,

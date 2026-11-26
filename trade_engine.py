@@ -2052,6 +2052,10 @@ class TradeEngine:
             result.update(dict(extra_metrics))
         monthly_summary, monthly_rows = monthly_report(
             start_time, end_time, monthly_returns, monthly_profit_target_percent, monthly_return_months)
+        # Calendar reporting cannot infer strategy stop events. Preserve an
+        # explicit measured counter instead of replacing it with its null stub.
+        if result.get('monthly_profit_stop_months') is not None:
+            monthly_summary['monthly_profit_stop_months'] = result['monthly_profit_stop_months']
         result.update(monthly_summary)
         # Report consumers need the true opening account value and the recorded
         # labels; a missing calendar month must not shift later observations.

@@ -33,6 +33,7 @@
 - [دامنهٔ پارامتر و پروفایل JSON](parameter_profiles.md)
 - [دقت تایم‌فریم و داده](TIMEFRAME_ACCURACY_FA.md)
 - [دقت حسابداری گزارش](REPORTING_ACCURACY_FA.md)
+- [اصلاح دقت MA، اعتبار مطالعات قبلی و روش بازپخش](MA_PRECISION_FIX_FA.md)
 
 - [تنظیمات جهت‌دار MA](DIRECTIONAL_AUTO_GUIDE_FA.md)
 - [گزارش‌های ماهانه](MONTHLY_REPORTS_FA.md)

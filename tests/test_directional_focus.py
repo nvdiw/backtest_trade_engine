@@ -7,7 +7,7 @@ import unittest
 from directional_focus import materialize_ma, plan_focus, generate_focused, focus_outcomes, retain_reference, guard_finalists
 from optimizer_candidates import SmartCandidateGenerator
 from strategy_adapter import resolve_strategy
-from ma_strategy_config import build_ma_strategy_config, directional_config, DIRECTIONAL_FIELDS
+from ma_strategy_config import build_ma_strategy_config, directional_config, DIRECTIONAL_FIELDS, EXIT_MA_FIELDS, ma_phase_config
 
 
 def evidence(long=1000, short=-50, trades=40):
@@ -26,11 +26,20 @@ class DirectionFocusTests(unittest.TestCase):
         tune = {'entry_score_threshold': 6.25, 'short_entry_score_threshold': 4.75}
         grid, base = materialize_ma({'entry_score_threshold': [4, 6, 8]}, tune)
         before, after = build_ma_strategy_config(tune), build_ma_strategy_config(base)
+        self.assertEqual(before.entry_score_threshold,6.25)
+        self.assertEqual(before.short_entry_score_threshold,4.75)
         for side in ('long', 'short'):
             self.assertEqual(directional_config(before, side), directional_config(after, side))
-            self.assertIn(base[side+'_entry_score_threshold'], grid[side+'_entry_score_threshold'])
+            # Preserve the off-grid baseline without changing the requested
+            # search range or its Cartesian-product budget.
+            self.assertEqual(grid[side+'_entry_score_threshold'], [4,6,8])
         self.assertNotIn('entry_score_threshold', grid)
-        self.assertTrue(all(base[side+'_'+key] is not None for side in ('long', 'short') for key in DIRECTIONAL_FIELDS))
+        # None exit periods intentionally inherit the corresponding entry period.
+        self.assertTrue(all(base[side+'_'+key] is not None for side in ('long', 'short')
+                            for key in DIRECTIONAL_FIELDS if key not in EXIT_MA_FIELDS))
+        for side in ('long','short'):
+            self.assertEqual(ma_phase_config(directional_config(before,side),'exit'),
+                             ma_phase_config(directional_config(after,side),'exit'))
 
     def test_ordinary_auto_automatically_creates_independent_space(self):
         from directional_focus import auto_search_space

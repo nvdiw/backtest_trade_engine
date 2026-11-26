@@ -331,6 +331,7 @@ class StrategyLedgerAuditTests(unittest.TestCase):
                         fee_rate=0., slippage_rate=0., funding_rate_per_8h=0.), start=300, end=1800, research=True)
                 self.assertGreater(result['closed_trades'], 0)
                 self.assertTrue(transfer.called)
+                self.assertGreater(result['monthly_profit_stop_months'], 0)
                 self.assertAlmostEqual(result['final_balance_without_fee'], result['final_balance'])
                 self.assertAlmostEqual(result['total_profit'], result['realized_profit']+result['unrealized_profit'], places=5)
                 self.assertAlmostEqual(math.prod(1+r for r in result['monthly_returns']),

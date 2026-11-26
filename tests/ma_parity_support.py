@@ -25,6 +25,8 @@ def write_candles(path):
 
 
 BASE = dict(optimize=True, atr_filter=False, volume_filter=False,
+            # Archive fixtures intentionally replay the original rounded math.
+            indicator_precision='legacy_rounded',
             # Freeze the capture-time switches independently of local defaults.
             scale_enabled=False, rsi_enabled=False,
             monthly_profit_close_filter=False, monthly_loss_close_filter=False,

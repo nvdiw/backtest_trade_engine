@@ -8793,6 +8793,9 @@ def _main(argv=None):
           f'Workers configured: {args.workers} | Seed: {args.seed}\n'
           f'Output: {args.output_dir}', strategy=args._strategy_adapter.identifier,
           profile=args.profile, workers_configured=args.workers, resume=bool(args.resume))
+    indicator_version = getattr(args._strategy_adapter.module, 'INDICATOR_MODEL_VERSION', None)
+    if indicator_version is not None:
+        resolved_cli_config['indicator_model_version'] = indicator_version
     if not campaign_config_path.exists():
         if not args.auto and not args.research and not args.sealed_holdout:
             baseline, _ = _load_base_tune(args)

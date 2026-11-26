@@ -7,6 +7,8 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 import sys
+import math
+from time import perf_counter
 import numpy as np
 
 from indicators import Indicator
@@ -31,7 +33,21 @@ from strategies.ma.config import (
 DEFAULT_BEST_PARAMS_PATH = output_path("ma_strategy:ma_strategy", "optimize") / "best_params.json"
 TIMEFRAME = "auto"
 DISPLAY_NAME = 'MA Strategy'
+INDICATOR_MODEL_VERSION = 'ma-float64-v2'
 SYMBOL = None
+# Hypotheses for the bounded learner, not unconditional joint mutations.
+OPTIMIZER_INTERACTION_HINTS = tuple(
+    tuple(side + '_' + key for key in pair)
+    for side in ('long', 'short') for pair in (
+        ('entry_score_threshold', 'entry_score_cross'),
+        ('entry_score_threshold', 'entry_score_adx'),
+        ('period_atr', 'entry_atr_threshold'),
+        ('trail_activate_pct', 'trail_retrace_pct'),
+        ('ema_16_period', 'ma_50_period'),
+        ('ma_50_period', 'ma_100_period'),
+        ('leverage', 'trade_amount_percent'),
+        ('exit_score_threshold', 'exit_score_trailing'),
+        ('exit_ema_16_period', 'exit_ma_50_period')))
 
 # Shared adapter hooks, matching every other strategy plug-in.
 build_strategy_config = build_ma_strategy_config
@@ -64,7 +80,36 @@ def resolve_parameter_source(source=None, *, params_file=None,
     return load_ma_strategy_tune(path), str(path)
 
 
+def validate_resume_campaign(directory, saved, state):
+    """Never mix archived rounded observations with full-precision evaluations."""
+    baselines = [saved.get('frozen_base_tune'), state.get('config', {}).get('base_tune')]
+    modes = {base['indicator_precision'] for base in baselines
+             if isinstance(base, dict) and 'indicator_precision' in base}
+    if modes - {'full', 'legacy_rounded'} or len(modes) > 1:
+        raise ValueError('Saved MA campaign has conflicting indicator precision settings')
+    directory = Path(directory)
+    has_observations = (directory / 'optimization_results.csv').is_file() or bool(
+        state.get('cycle', 0) or state.get('cycles_completed', 0) or
+        (directory / 'hall_of_fame.json').is_file())
+    if modes == {'full'} and has_observations:
+        versions = {value for value in (saved.get('indicator_model_version'),
+                    state.get('config', {}).get('indicator_model_version')) if value is not None}
+        if versions != {INDICATOR_MODEL_VERSION}:
+            raise ValueError('Saved MA campaign predates or conflicts with the ADX tick-tie fix. '
+                             'Create a NEW campaign; full-precision v1 and v2 observations cannot be mixed.')
+    if modes:
+        return
+    if has_observations:
+        raise ValueError('This MA campaign predates the indicator precision fix. '
+                         'Create a NEW campaign; do not mix its rounded results with full-precision tests. '
+                         'Use an explicit legacy_rounded parameter export only for archive replay.')
+
+
 _INDICATOR_CACHE_LIMIT = 64
+_INDICATOR_CACHE_MAX_BYTES = 256 * 1024 * 1024
+_INDICATOR_CACHE_LRU = OrderedDict()
+_INDICATOR_CACHE_STATS = dict(indicator_cache_hits=0, indicator_cache_misses=0,
+                            indicator_cache_evictions=0, indicator_build_seconds=0.)
 _INDICATOR_CACHE = {
     "ema": OrderedDict(),
     "ma": OrderedDict(),
@@ -139,14 +184,57 @@ def _get_cached_indicator(kind, range_key, indicator_key, builder):
     cache = _INDICATOR_CACHE[kind]
     key = (range_key, indicator_key)
     if key in cache:
+        _INDICATOR_CACHE_STATS['indicator_cache_hits'] += 1
         cache.move_to_end(key)
+        entry = _INDICATOR_CACHE_LRU.get((kind, key))
+        if entry is None or entry[0] != id(cache[key]):
+            _INDICATOR_CACHE_LRU[kind, key] = (id(cache[key]), _indicator_bytes(cache[key]))
+        _INDICATOR_CACHE_LRU.move_to_end((kind, key))
         return cache[key]
+    _INDICATOR_CACHE_STATS['indicator_cache_misses'] += 1
+    began = perf_counter()
     value = builder()
+    _INDICATOR_CACHE_STATS['indicator_build_seconds'] += perf_counter() - began
     cache[key] = value
     cache.move_to_end(key)
+    _INDICATOR_CACHE_LRU[kind, key] = (id(value), _indicator_bytes(value))
+    _INDICATOR_CACHE_LRU.move_to_end((kind, key))
     if len(cache) > _INDICATOR_CACHE_LIMIT:
-        cache.popitem(last=False)
+        removed, _ = cache.popitem(last=False)
+        _INDICATOR_CACHE_LRU.pop((kind, removed), None)
+        _INDICATOR_CACHE_STATS['indicator_cache_evictions'] += 1
+    # A persistent worker can visit several ranges. Bound the retained NumPy
+    # payload across kinds as well as the historical per-kind entry count.
+    for entry in list(_INDICATOR_CACHE_LRU):
+        if entry[1] not in _INDICATOR_CACHE[entry[0]]:
+            _INDICATOR_CACHE_LRU.pop(entry)
+    retained = sum(size for _, size in _INDICATOR_CACHE_LRU.values())
+    while retained > _INDICATOR_CACHE_MAX_BYTES and _INDICATOR_CACHE_LRU:
+        (old_kind, old_key), (_, size) = _INDICATOR_CACHE_LRU.popitem(last=False)
+        _INDICATOR_CACHE[old_kind].pop(old_key)
+        retained -= size
+        _INDICATOR_CACHE_STATS['indicator_cache_evictions'] += 1
     return value
+
+
+def _indicator_bytes(value):
+    if isinstance(value, dict):
+        return sys.getsizeof(value) + sum(sys.getsizeof(k) + _indicator_bytes(v) for k, v in value.items())
+    if isinstance(value, list):
+        # Indicator methods return flat numeric/None lists. Estimate retained
+        # scalar storage in O(1), never rescan all candles on each cache lookup.
+        return sys.getsizeof(value) + 32 * len(value)
+    if isinstance(value, tuple):
+        return sys.getsizeof(value) + sum(_indicator_bytes(v) for v in value)
+    return int(value.nbytes) if hasattr(value, 'nbytes') else sys.getsizeof(value)
+
+
+def optimizer_cache_info():
+    """Read-only counters; scalar-list bytes are conservative estimates, not RSS."""
+    return dict(_INDICATOR_CACHE_STATS,
+                indicator_payload_bytes=sum(entry[1] for (kind, key), entry in _INDICATOR_CACHE_LRU.items()
+                    if key in _INDICATOR_CACHE[kind] and entry[0] == id(_INDICATOR_CACHE[kind][key])),
+                indicator_payload_limit_bytes=_INDICATOR_CACHE_MAX_BYTES)
 
 
 def _side_indicators(config, market, cached, fixed_warmup=None):
@@ -159,8 +247,9 @@ def _side_indicators(config, market, cached, fixed_warmup=None):
     offset = market['warmup_offset'] - history_start
     original_cache = cached
     def cached(kind, key, builder):
-        return original_cache(kind, (history_start, key), builder)
-    indicator = Indicator(close, period=None)
+        return original_cache(kind, (INDICATOR_MODEL_VERSION, config.indicator_precision, history_start, key), builder)
+    indicator = Indicator(close, period=None,
+                          legacy_rounding=config.indicator_precision == 'legacy_rounded')
     arrays = {}
     for name, kind in (('ema_16', 'ema'), ('ma_50', 'ma'), ('ma_100', 'ma'), ('ma_200', 'ma')):
         period = getattr(config, name + '_period')
@@ -307,6 +396,14 @@ def _record_side_cooldown(cooldowns, side, result):
         cooldowns[side] = result['cooldown_until_index']
 
 
+def _positive_finite(value):
+    return value is not None and math.isfinite(value) and value > 0
+
+
+def _ready_price_indicators(*values):
+    return all(_positive_finite(value) for value in values)
+
+
 def _make_handlers(prepared):
     atr_ratio = prepared.get('atr_ratio')
     cfg = prepared.get('cfg')
@@ -410,20 +507,11 @@ def _make_handlers(prepared):
         nonlocal long_ready, loss_streak_until_month_stop, short_ready, stop_trading_until_new_month_by_losses
         i = context.index
         execution_i = i + 1
-        long_ready = (
-            long_ema_16[i] is not None
-            and long_ma_50[i] is not None
-            and long_ma_100[i] is not None
-            and long_ma_200[i] is not None
-        )
-        short_ready = (
-            short_ema_16[i] is not None
-            and short_ma_50[i] is not None
-            and short_ma_100[i] is not None
-            and short_ma_200[i] is not None
-        )
+        long_ready = _ready_price_indicators(long_ema_16[i], long_ma_50[i], long_ma_100[i], long_ma_200[i])
+        short_ready = _ready_price_indicators(short_ema_16[i], short_ma_50[i], short_ma_100[i], short_ma_200[i])
         if not long_ready and (not short_ready):
-            return False
+            # Do not suppress the runner's protective exits for existing positions.
+            return bool(context.positions)
         for p in context.positions:
             if position_tracking[p.trade_id]['target_close_price_loss'] is None:
                 position_tracking[p.trade_id]['target_close_price_loss'] = p.entry_price
@@ -634,8 +722,8 @@ def _make_handlers(prepared):
                     return False
         if i < min(cooldowns.values()) and len(context.positions) == 0:
             return False
-        long_ma_distance = abs(long_ema_16[i] - long_ma_50[i]) / long_ma_50[i] if long_ready else 0.0
-        short_ma_distance = abs(short_ema_16[i] - short_ma_50[i]) / short_ma_50[i] if short_ready else 0.0
+        long_ma_distance = abs(long_ema_16[i] - long_ma_50[i]) / long_ma_50[i] if long_ready and _positive_finite(long_ma_50[i]) else 0.0
+        short_ma_distance = abs(short_ema_16[i] - short_ma_50[i]) / short_ma_50[i] if short_ready and _positive_finite(short_ma_50[i]) else 0.0
         if i > 0:
             last_candle_move = abs(close_prices[i] - open_prices[i]) / open_prices[i]
         else:
@@ -651,7 +739,7 @@ def _make_handlers(prepared):
                     entry_score = 0
                     entry_reasons = []
                     if long_cfg.atr_filter == True:
-                        if long_atr[i] is None or long_atr_ma[i] is None:
+                        if not _positive_finite(long_atr[i]) or not _positive_finite(long_atr_ma[i]):
                             continue
                         atr_ratio = long_atr[i] / long_atr_ma[i]
                         if atr_ratio < long_cfg.entry_atr_threshold:
@@ -684,7 +772,7 @@ def _make_handlers(prepared):
                     if long_cfg.volume_filter:
                         vol_now = volume_prices[i]
                         vol_avg15 = long_vol_avg_15_list[i]
-                        if vol_now >= long_cfg.volume_spike_multiplier * vol_avg15:
+                        if _positive_finite(vol_avg15) and vol_now >= long_cfg.volume_spike_multiplier * vol_avg15:
                             entry_score += long_cfg.entry_score_volume
                             entry_reasons.append(('Volume spike confirmation', long_cfg.entry_score_volume))
                     if i >= long_cfg.impulse_lookback:
@@ -989,7 +1077,7 @@ def _make_handlers(prepared):
                     entry_score = 0
                     entry_reasons = []
                     if short_cfg.atr_filter == True:
-                        if short_atr[i] is None or short_atr_ma[i] is None:
+                        if not _positive_finite(short_atr[i]) or not _positive_finite(short_atr_ma[i]):
                             continue
                         atr_ratio = short_atr[i] / short_atr_ma[i]
                         if atr_ratio < short_cfg.entry_atr_threshold:
@@ -1022,7 +1110,7 @@ def _make_handlers(prepared):
                     if short_cfg.volume_filter:
                         vol_now = volume_prices[i]
                         vol_avg15 = short_vol_avg_15_list[i]
-                        if vol_now >= short_cfg.volume_spike_multiplier * vol_avg15:
+                        if _positive_finite(vol_avg15) and vol_now >= short_cfg.volume_spike_multiplier * vol_avg15:
                             entry_score += short_cfg.entry_score_volume
                             entry_reasons.append(('Volume spike confirmation', short_cfg.entry_score_volume))
                     if i >= short_cfg.impulse_lookback:

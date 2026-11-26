@@ -1,18 +1,49 @@
 import json
+import math
 from dataclasses import dataclass, fields, make_dataclass, replace
 from pathlib import Path
 
 
-def _coerce_like(current_value, new_value):
+def _coerce_like(current_value, new_value, *, integer=False):
     if isinstance(current_value, bool):
         if isinstance(new_value, str):
-            return new_value.strip().lower() in {"1", "true", "yes", "on"}
+            value = new_value.strip().lower()
+            if value in {'1', 'true', 'yes', 'on'}:
+                return True
+            if value in {'0', 'false', 'no', 'off'}:
+                return False
+            raise ValueError(f'invalid boolean value: {new_value!r}')
+        if new_value not in (True, False, 0, 1):
+            raise ValueError(f'invalid boolean value: {new_value!r}')
         return bool(new_value)
     if isinstance(current_value, int) and not isinstance(current_value, bool):
-        return int(new_value)
+        value = float(new_value)
+        if not math.isfinite(value):
+            raise ValueError('numeric configuration values must be finite')
+        if integer and (isinstance(new_value, bool) or not value.is_integer()):
+            raise ValueError(f'expected an integer, got {new_value!r}')
+        # Integer defaults do not make scores, percentages, capital or leverage
+        # integer quantities. Preserve valid fractional controls instead of
+        # silently truncating e.g. a 0.1% monthly limit to zero.
+        return int(value) if value.is_integer() else value
     if isinstance(current_value, float):
-        return float(new_value)
+        value = float(new_value)
+        if not math.isfinite(value):
+            raise ValueError('numeric configuration values must be finite')
+        return value
     return new_value
+
+
+def _integer_parameter(name):
+    if name.startswith(('long_', 'short_')):
+        name = name.split('_', 1)[1]
+    return (name.endswith('_period') or name.startswith('period_') or name in {
+        'max_open_trades', 'rsi_max_open_trades', 'cooldown_after_big_pnl',
+        'rsi_cooldown_bars', 'lowest_rsi_last_n_value', 'highest_rsi_last_n_value',
+        'slope_window', 'adx_exit_lookback', 'sharp_move_lookback_candles',
+        'post_cross_penalty_candles', 'impulse_lookback', 'consecutive_losses_stop_until_month',
+        'plot_max_candles', 'plot_end_offset', 'plot_step_candles',
+        'plot_min_zoom_candles', 'plot_max_render_candles', 'plot_drag_update_interval_ms'})
 
 
 def _apply_common_tune(config, tune):
@@ -26,10 +57,10 @@ def _apply_common_tune(config, tune):
             if key in EXIT_MA_FIELDS or (key.startswith(('long_', 'short_')) and key.split('_', 1)[1] in DIRECTIONAL_FIELDS):
                 name = key.split('_', 1)[1] if key.startswith(('long_', 'short_')) else key
                 current = getattr(config, name.removeprefix('exit_')) if name in EXIT_MA_FIELDS else getattr(config, name)
-                value = None if value is None else _coerce_like(current, value)
+                value = None if value is None else _coerce_like(current, value, integer=_integer_parameter(name))
                 setattr(config, key, value)
             else:
-                setattr(config, key, _coerce_like(current, value))
+                setattr(config, key, _coerce_like(current, value, integer=_integer_parameter(key)))
 
     # Backward-compatible tune aliases used by optimize.py and older runs.
     if 'trade_amount_percent_neworder' in tune:
@@ -50,13 +81,13 @@ def _apply_common_tune(config, tune):
         config.profit_scale_entry_atr_ratio_min = float(tune['loss_scale_entry_short_atr_ratio_min'])
 
     if 'ema_16' in tune:
-        config.ema_16_period = int(tune['ema_16'])
+        config.ema_16_period = _coerce_like(0, tune['ema_16'], integer=True)
     if 'ma_50' in tune:
-        config.ma_50_period = int(tune['ma_50'])
+        config.ma_50_period = _coerce_like(0, tune['ma_50'], integer=True)
     if 'ma_100' in tune:
-        config.ma_100_period = int(tune['ma_100'])
+        config.ma_100_period = _coerce_like(0, tune['ma_100'], integer=True)
     if 'ma_200' in tune:
-        config.ma_200_period = int(tune['ma_200'])
+        config.ma_200_period = _coerce_like(0, tune['ma_200'], integer=True)
 
     config.max_open_trades = max(1, int(config.max_open_trades))
 
@@ -374,6 +405,9 @@ class BaseStrategyConfig(
     PositionsMonthlyFilter,
 ):
     """Settings shared by MA's signal features and directional configuration."""
+    # Full precision is the runtime default, including for older parameter files.
+    # Explicit legacy mode exists to replay archived rounded-calculation studies.
+    indicator_precision: str = 'full'
 
 
 MA_PERIOD_FIELDS = ('ema_16_period', 'ma_50_period', 'ma_100_period', 'ma_200_period')
@@ -442,7 +476,10 @@ def directional_config(config, side):
 
 
 def build_ma_strategy_config(tune=None):
-    return _apply_common_tune(MAStrategyConfig(), tune)
+    config = _apply_common_tune(MAStrategyConfig(), tune)
+    if config.indicator_precision not in ('full', 'legacy_rounded'):
+        raise ValueError('indicator_precision must be full or legacy_rounded')
+    return config
 
 
 def build_validated_ma_strategy_config(tune=None):
@@ -452,12 +489,15 @@ def build_validated_ma_strategy_config(tune=None):
         if unknown:
             raise ValueError('unknown strategy parameter(s): ' + ', '.join(sorted(unknown)))
     config = build_ma_strategy_config(tune)
-    if tune and any('exit_' + name in key for key in tune for name in MA_PERIOD_FIELDS):
-        for side in ('long', 'short'):
-            periods = [getattr(ma_phase_config(directional_config(config, side), 'exit'), name)
-                       for name in MA_PERIOD_FIELDS]
+    for side in ('long', 'short'):
+        resolved = directional_config(config, side)
+        for name in ('period_adx', 'period_atr', 'period_atr_ma', 'period_vol_avg', 'period_rsi'):
+            if getattr(resolved, name) < 1:
+                raise ValueError(f'{side} {name} must be positive')
+        for phase in ('entry', 'exit'):
+            periods = [getattr(ma_phase_config(resolved, phase), name) for name in MA_PERIOD_FIELDS]
             if any(value < 1 for value in periods) or periods != sorted(periods):
-                raise ValueError(f'{side} exit MA periods must be positive and ordered')
+                raise ValueError(f'{side} {phase} MA periods must be positive and ordered')
     return config
 
 

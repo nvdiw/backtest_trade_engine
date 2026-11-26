@@ -53,7 +53,7 @@ def legacy_adx(high, low, close, period):
 
 class VectorizedIndicatorTests(unittest.TestCase):
     def assert_atr_exact(self, atr, period):
-        actual = Indicator([]).get_ATR_MA(atr,period)
+        actual = Indicator([], legacy_rounding=True).get_ATR_MA(atr,period)
         expected = reference_atr_ma(atr,period)
         self.assertEqual(len(actual),len(expected))
         for left,right in zip(actual,expected):
@@ -89,7 +89,7 @@ class VectorizedIndicatorTests(unittest.TestCase):
         if not path.exists():
             self.skipTest('local representative BTC dataset unavailable')
         frame=pd.read_csv(path,usecols=['High','Low','Close'])
-        atr=Indicator([]).get_ATR(frame.High.to_numpy(),frame.Low.to_numpy(),
+        atr=Indicator([], legacy_rounding=True).get_ATR(frame.High.to_numpy(),frame.Low.to_numpy(),
                                 frame.Close.to_numpy(),period=14)
         for period in (1,7,14,21,35,100):
             with self.subTest(period=period,rows=len(atr)):
@@ -113,7 +113,7 @@ class VectorizedIndicatorTests(unittest.TestCase):
                 with self.subTest(length=len(prices),period=period):
                     rolling=pd.Series(prices,dtype=float).rolling(period,min_periods=period).mean()
                     expected=[None if pd.isna(v) else round(float(v),2) for v in rolling]
-                    self.assertEqual(Indicator(prices).get_MA(period),expected)
+                    self.assertEqual(Indicator(prices, legacy_rounding=True).get_MA(period),expected)
 
     def test_moving_average_alignment_and_values(self):
         result = Indicator([1, 2, 3, 4, 5]).get_MA(3)

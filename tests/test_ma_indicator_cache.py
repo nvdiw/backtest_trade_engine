@@ -89,7 +89,7 @@ class MAIndicatorCacheTests(unittest.TestCase):
         close = market['history_close_prices'][start:]
         high = market['history_high_prices'][start:]
         low = market['history_low_prices'][start:]
-        indicator = Indicator(close)
+        indicator = Indicator(close, legacy_rounding=cfg.indicator_precision == 'legacy_rounded')
         atr = indicator.get_ATR(high, low, close, cfg.period_atr)
         expected = {
             'ema_16': indicator.get_EMA(cfg.ema_16_period),
