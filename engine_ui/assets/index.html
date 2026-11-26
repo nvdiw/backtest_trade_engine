@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b111d">
+  <title>Magnal · میز بک‌تست</title>
+  <link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/desk.css"><link rel="stylesheet" href="/monthly.css">
+  <script src="/time.js" defer></script><script src="/monthly.js" defer></script><script src="/desk.js" defer></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l3 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 4 12 8L8 20Z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 8a8 8 0 0 0-14-3L3 8m0-5v5h5M4 16a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h9m4 0h3"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M8 14h8m-8 3h5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="m9 15 6-6m-8 5-2 2a4 4 0 0 0 6 6l4-4a4 4 0 0 0 0-6M9 12a4 4 0 0 1 0-6l4-4a4 4 0 0 1 6 6l-2 2"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol>
+</defs></svg>
+<a href="#main" class="skip-link">رفتن به محتوای اصلی</a>
+<aside class="sidebar">
+  <a href="#new" class="brand" aria-label="مگنال، میز بک‌تست"><img src="/mark.svg" alt=""><span><b>MAGNAL<span class="brand-dot">.</span></b><small>BACKTEST WORKSPACE</small></span></a>
+  <div class="workspace-label">فضای پژوهش <span>LOCAL</span></div>
+  <nav aria-label="منوی اصلی">
+    <a href="#new" data-nav="new" class="nav-link active"><svg><use href="#i-grid"/></svg>اجرای جدید<small>01</small></a>
+    <a href="#data" data-nav="data" class="nav-link"><svg><use href="#i-data"/></svg>کتابخانهٔ داده<small id="data-nav-count">—</small></a>
+    <a href="#runs" data-nav="runs" class="nav-link"><svg><use href="#i-history"/></svg>اجراها و نتایج<span id="running-dot" class="dot" hidden></span></a>
+  </nav>
+  <div class="sidebar-note"><span class="connection"><i></i> متصل به موتور محلی</span><p>از داده تا نتیجه،<br>در یک فضای ساده.</p><div class="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div class="sidebar-footer"><span class="avatar">M</span><span>Backtest Trade Engine<small>فایل‌ها روی همین دستگاه</small></span></div>
+</aside>
+<div class="app">
+  <header class="topbar"><div class="breadcrumb">فضای کار <span>/</span> <b id="page-label">اجرای جدید</b></div><div class="topbar-end"><span id="engine-status" class="live-label"><i></i> آمادهٔ پژوهش</span><span class="version">DESK / 02</span></div></header>
+  <main id="main" tabindex="-1">
+    <div id="global-error" class="notice error" role="alert" hidden></div>
+    <section id="view-new" data-view="new">
+      <div class="page-heading"><div><span class="eyebrow">RESEARCH STARTS HERE</span><h1>یک ایده. یک تست روشن.</h1><p>داده و استراتژی را انتخاب کنید؛ بقیه را به موتور بسپارید.</p></div><span class="heading-stamp"><svg><use href="#i-bolt"/></svg>موتور مشترک · نتیجهٔ قابل بررسی</span></div>
+      <div class="workbench">
+        <form id="run-form" autocomplete="off">
+          <section class="panel mode-panel"><div class="section-heading"><div class="number">01</div><div><h2>چه کاری انجام بدهیم؟</h2><p>یک تست با پارامترهای مشخص یا جست‌وجوی پارامتر بهتر.</p></div></div>
+            <div class="mode-switch" role="group" aria-label="نوع اجرا"><button type="button" data-mode="backtest" class="mode active" aria-pressed="true"><svg><use href="#i-play"/></svg><span><b>تست استراتژی</b><small>Strategy test</small></span><span class="radio-dot"></span></button><button type="button" data-mode="optimize" class="mode" aria-pressed="false"><svg><use href="#i-sliders"/></svg><span><b>بهینه‌سازی</b><small>Optimize</small></span><span class="radio-dot"></span></button></div>
+          </section>
+          <section class="panel"><div class="section-heading"><div class="number">02</div><div><h2>استراتژی و پارامترها</h2><p>از تنظیمات اصلی شروع کنید یا یک فایل ذخیره‌شده را تست کنید.</p></div></div>
+            <div class="fields two"><label>استراتژی<select id="strategy" required aria-describedby="strategy-note"><option value="">در حال شناسایی…</option></select><small id="strategy-note" class="field-note"></small></label><label>منبع پارامترها<select id="params"><option value="">تنظیمات پیش‌فرض استراتژی</option></select><small class="field-note" id="params-note">فقط فایل‌های همین استراتژی نمایش داده می‌شوند.</small></label></div>
+            <div id="optimization-options" class="optimization-options" hidden><div class="fields two"><label>روش جست‌وجو<select id="method"><option value="grid">Grid · همهٔ ترکیب‌ها</option><option value="smart" selected>Smart · جست‌وجوی هوشمند</option><option value="auto">Auto · انتخاب خودکار ماهانه</option><option value="walk-forward">Walk-forward · حرکت رو به جلو</option></select></label><label>پروفایل جست‌وجو<select id="profile"></select></label></div><p id="method-note" class="field-note">Smart با بودجهٔ مشخص، پارامترهای پروفایل را جست‌وجو می‌کند.</p>
+              <div id="monthly-form-options" class="me-form-options"><label><input type="checkbox" id="monthly-evaluation"> ارزیابی عملکرد ماه بعد</label><p class="field-note">پنجره‌ها هر بار یک ماه جلو می‌روند؛ نتیجهٔ ماه ارزیابی وارد انتخاب پارامتر نمی‌شود.</p><div id="monthly-window-options" hidden><div class="fields two"><label>ماه‌های جست‌وجو<input id="monthly-train-months" type="number" min="1" max="120" value="12"></label><label>ماه‌های اعتبارسنجی<input id="monthly-validation-months" type="number" min="0" max="120" value="3"></label></div><p class="field-note">در Smart، مقدار ۰ یعنی انتخاب مستقیم از دورهٔ جست‌وجو و سپس ارزیابی ماه بعد. بازهٔ پایین، ماه‌های ارزیابی را مشخص می‌کند؛ تاریخچهٔ لازم باید پیش از شروع آن موجود باشد. برای جمع‌بندی یک‌ساله، ۱۲ ماه کامل انتخاب کنید.</p><button type="button" id="monthly-year-range" class="text-button">انتخاب ۱۲ ماه کامل آخر داده ←</button></div></div>
+            </div>
+          </section>
+          <section class="panel"><div class="section-heading"><div class="number">03</div><div><h2>داده و بازهٔ زمانی</h2><p>فایل‌های پروژه و Candle Desk اینجا در دسترس‌اند.</p></div><button class="icon-button" type="button" id="refresh-inline" title="تازه‌سازی داده‌ها" aria-label="تازه‌سازی داده‌ها"><svg><use href="#i-refresh"/></svg></button></div>
+            <label>فایل کندل<select id="dataset" required><option value="">در حال شناسایی…</option></select></label>
+            <div id="data-preview" class="data-preview"><span class="skeleton">در حال خواندن فایل‌های محلی…</span></div>
+            <div class="range-heading"><span>بازهٔ تست <small>میلادی · UTC · پایان غیرشامل</small></span><div class="presets" aria-label="انتخاب سریع بازه"><button type="button" data-range="30">۳۰ روز</button><button type="button" data-range="90">۹۰ روز</button><button type="button" data-range="365">یک سال</button><button type="button" data-range="all">کل داده</button></div></div>
+            <div class="fields two"><label>شروع<input type="datetime-local" id="start" step="1" required></label><label><span>پایان <span class="muted">(غیرشامل)</span></span><input type="datetime-local" id="end" step="1" required></label></div>
+            <p id="range-note" class="field-note">انتخاب بازه، فایل اصلی را تغییر نمی‌دهد.</p>
+          </section>
+          <details class="panel advanced" id="advanced"><summary><svg><use href="#i-sliders"/></svg><span>تنظیمات بیشتر<small>منابع، خروجی‌ها و تغییر پارامتر</small></span><span class="chevron">⌄</span></summary><div class="advanced-body">
+            <label>نام اجرا <small class="muted">اختیاری؛ برای پیدا کردن و مقایسهٔ سریع‌تر</small><input id="run-label" maxlength="80" placeholder="مثلاً PEPE · خروج محافظه‌کارانه"></label>
+            <div class="fields two"><label>مصرف منابع<select id="performance"><option value="normal">عادی</option><option value="power_saving">کم‌مصرف</option><option value="boost">حداکثر توان</option></select></label><label>نماد گزارش<input id="symbol" dir="ltr" placeholder="از نام فایل شناسایی می‌شود" maxlength="40"></label></div>
+            <div class="fields three" id="budget-fields" hidden><label>بودجهٔ جست‌وجو<input id="tests" type="number" value="100" min="1" max="10000000" required></label><label>پردازش هم‌زمان<input id="workers" type="number" value="2" min="1" required></label><label>بذر تصادفی<input id="seed" type="number" value="42" min="0" max="2147483647" required></label></div>
+            <div id="report-fields" class="check-fields"><label><input type="checkbox" id="excel" checked> گزارش Excel</label><label><input type="checkbox" id="chart" checked> نمودار و صفحهٔ تعاملی</label><label><input type="checkbox" id="trace"> ثبت جزئیات تصمیم‌ها</label></div>
+            <label>مسیر فایل پارامتر دلخواه <small class="muted">اختیاری؛ برای فایل‌های خارج از فهرست</small><input id="params-path" dir="ltr" placeholder="C:\…\best_params.json"></label>
+            <label>تغییر چند پارامتر <small class="muted">JSON · اختیاری</small><textarea id="overrides" dir="ltr" rows="3" placeholder='{"period": 3}' spellcheck="false"></textarea><small class="field-note">فایل پارامتر اصلی حفظ می‌شود؛ نسخهٔ ورودی کنار نتیجه ذخیره می‌شود.</small></label>
+          </div></details>
+          <div id="form-error" class="notice error" role="alert" hidden></div>
+          <div class="form-footer"><span><svg><use href="#i-check"/></svg>خروجی مستقل برای هر اجرا</span><button id="validate" class="button secondary" type="submit">بررسی تنظیمات<svg><use href="#i-arrow"/></svg></button></div>
+        </form>
+        <aside class="run-aside"><section class="panel receipt"><div class="receipt-top"><span class="eyebrow">YOUR NEXT RUN</span><span id="receipt-badge" class="badge">در حال تنظیم</span></div><h2>آمادهٔ اجرا</h2><p class="receipt-intro">یک نگاه آخر به تنظیمات پژوهش.</p><div id="receipt-content"></div><div class="receipt-divider"></div><div id="validation-result" role="status"><div class="validation-placeholder"><svg><use href="#i-check"/></svg><p>ابتدا تنظیمات را بررسی کنید.</p><small>پوشش بازه، فایل پارامتر و دستور اجرا کنترل می‌شوند.</small></div></div><div id="plan-warnings"></div><button id="launch" type="button" class="button primary" disabled><svg><use href="#i-play"/></svg><span>شروع تست</span></button><small class="receipt-foot">اجرا روی همین دستگاه انجام می‌شود.</small></section>
+          <div class="connection-card"><span class="connection-icon"><svg><use href="#i-link"/></svg></span><div><b>Candle Desk</b><p>دانلود کنید، اینجا تست بگیرید.</p><button type="button" class="text-button" id="downloader">باز کردن دانلودر <span>↗</span></button></div></div>
+          <p class="aside-note">نیازی به جابه‌جایی فایل نیست.<br>بعد از دانلود، فهرست داده‌ها را تازه کنید.</p>
+        </aside>
+      </div>
+    </section>
+    <section id="view-data" data-view="data" hidden>
+      <div class="page-heading"><div><span class="eyebrow">YOUR MARKET LIBRARY</span><h1>داده‌ها، یک‌جا.</h1><p>فایل‌های آمادهٔ پروژه، دانلودر و پوشه‌های انتخابی شما.</p></div><button id="refresh-library" class="button secondary"><svg><use href="#i-refresh"/></svg>تازه‌سازی</button></div>
+      <div class="panel library-tools"><label class="search-field"><svg><use href="#i-search"/></svg><input type="search" id="data-search" placeholder="جست‌وجوی نماد، فایل یا تایم‌فریم…" aria-label="جست‌وجوی داده‌ها"></label><div class="filter-chips" role="group" aria-label="منبع داده"><button class="active" data-source="all" aria-pressed="true">همه</button><button data-source="project" aria-pressed="false">پروژه</button><button data-source="downloader" aria-pressed="false">دانلودر</button><button data-source="custom" aria-pressed="false">پوشه‌های من</button></div></div>
+      <div id="library-summary" class="list-summary"></div><div id="data-list" class="data-list"></div>
+      <details class="panel add-directory"><summary>افزودن پوشهٔ داده</summary><form id="directory-form"><p class="muted">CSVهای OHLCV این پوشه و زیرپوشه‌هایش شناسایی می‌شوند.</p><div class="inline-form"><input id="directory" dir="ltr" aria-label="مسیر پوشهٔ داده" placeholder="C:\market_data" required><button class="button secondary" type="submit">افزودن پوشه</button></div></form></details>
+      <details class="panel"><summary>پوشه‌های متصل</summary><div id="directory-list" class="directory-list"></div></details>
+    </section>
+    <section id="view-runs" data-view="runs" hidden>
+      <div class="page-heading"><div><span class="eyebrow">EVERY RUN HAS A STORY</span><h1>اجراها و نتایج</h1><p>وضعیت، تنظیمات و گزارش هر تست را دوباره بررسی کنید.</p></div><a class="button secondary" href="#new">اجرای جدید <span>+</span></a></div>
+      <div class="panel results-toolbar"><label class="search-field"><svg><use href="#i-search"/></svg><input type="search" id="run-search" placeholder="جست‌وجوی نام اجرا، بازار یا استراتژی…" aria-label="جست‌وجوی اجراها"></label><div class="compare-selection"><span id="compare-count" aria-live="polite">۰ اجرا انتخاب شده</span><button id="compare-runs" class="button secondary" disabled>مقایسهٔ نتایج <span>↗</span></button></div></div>
+      <div id="run-summary" class="run-summary" aria-live="polite"></div>
+      <section id="comparison-panel" class="panel comparison-panel" aria-label="مقایسهٔ نتایج" hidden></section>
+      <section id="monthly-evaluation-panel" class="panel" aria-label="عملکرد ماه بعد" hidden></section>
+      <div class="runs-layout"><div><p class="selection-hint">برای مقایسه، ۲ تا ۶ تست پایان‌یافته را علامت بزنید.</p><div id="runs-list" class="runs-list"></div><details class="panel saved-reports"><summary id="saved-reports-toggle">گزارش‌های قبلی پروژه</summary><p class="muted">گزارش‌های موجود فقط خوانده می‌شوند.</p><div id="saved-reports-list"></div></details></div><section id="run-detail" class="panel run-detail"><div class="empty-state"><svg><use href="#i-history"/></svg><h2>مسیر پژوهش شما</h2><p>برای مشاهدهٔ جزئیات، یک اجرا را انتخاب کنید.</p></div></section></div>
+    </section>
+    <footer class="page-footer"><span>MAGNAL RESEARCH DESK</span><span>دادهٔ واقعی. تنظیمات مشخص. نتیجهٔ قابل پیگیری.</span></footer>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

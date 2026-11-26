@@ -6,6 +6,10 @@ Candle-by-candle backtesting and parameter optimization in Python. Strategies em
 
 ## Start here
 
+**Local Persian UI:** run `python trade_desk.py` or double-click `Trade Desk.bat`.
+Choose local/downloader data, a strategy, parameter exports and backtest or
+Smart/Grid optimization from one workspace. [UI guide](docs/TRADE_DESK_FA.md).
+
 | Goal | Entry point |
 |---|---|
 | Compare raw 15m candles by month half, weekday and hour | [Standalone candle study](docs/CANDLE_STUDY_FA.md) |
