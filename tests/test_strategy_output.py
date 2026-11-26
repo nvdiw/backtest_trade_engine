@@ -93,15 +93,16 @@ class StrategyOutputTests(unittest.TestCase):
         args = Namespace(output_dir=str(self.root), mode='grid', tests=2, workers=1,
                          batch_size=2, chunksize=1, start='0', end='10', seed=3,
                          log_every=0, elite_size=2, resume=False)
+        args._resume_base_tune = {'long_ema_16_period':10}
         def plugin(tune, start, end):
-            if tune['ema_16_period'] == 10:
+            if tune['long_ema_16_period'] == 10:
                 raise ValueError('deliberate plugin failure')
             return self.payload()
         with contextlib.redirect_stdout(io.StringIO()), patch('optimize._init_worker'), patch('optimize.ma_strategy', plugin):
-            optimize.run_optimization(args, grid={'ema_16_period': [10, 12]})
+            optimize.run_optimization(args, grid={'long_ema_16_period': [10, 12]})
         args.resume = True
         with contextlib.redirect_stdout(io.StringIO()), patch('optimize._init_worker'), patch('optimize.ma_strategy') as strategy:
-            optimize.run_optimization(args, grid={'ema_16_period': [10, 12]})
+            optimize.run_optimization(args, grid={'long_ema_16_period': [10, 12]})
             strategy.assert_not_called()
         with (self.root/'optimization_results.csv').open(newline='') as handle:
             rows = list(csv.DictReader(handle))

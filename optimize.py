@@ -1509,14 +1509,17 @@ def _read_resume_records(path, grid, base_tune, strategy_adapter=None):
             selected = {
                 key: _parse_grid_csv_value(row[key], grid[key]) for key in grid
             }
+            saved_params = json.loads(row.get('parameters_json') or '{}')
+            if not isinstance(saved_params, dict) or any(k in saved_params and saved_params[k] != v for k, v in selected.items()):
+                raise ValueError('Saved grid/smart parameter columns conflict with parameters_json')
             from strategy_output import result_from_row
             result = result_from_row(row, RESULT_COLUMNS)
             if strategy_adapter is not None and not row.get('error'):
                 strategy_adapter.validate_saved_result(
-                    {**base_tune, **selected, **json.loads(row.get('parameters_json') or '{}')}, result)
+                    {**base_tune, **selected, **saved_params}, result)
             records.append({
                 "index": int(row["test_index"]),
-                "params": {**base_tune, **selected, **json.loads(row.get('parameters_json') or '{}')},
+                "params": {**base_tune, **selected, **saved_params},
                 "result": result,
                 "duration": float(row["duration_s"]),
                 "error": row.get('error') or None,
@@ -8496,6 +8499,7 @@ def run_staged_optimization(args):
 def run_optimization(args, grid=None):
     previous_manifest = (_load_json(Path(args.output_dir) / 'parameter_profile.json', {})
                          if getattr(args, 'resume', False) else {})
+    learning_version = (int(previous_manifest.get('search_learning_version', 0)) if previous_manifest else 1) if args.mode == 'smart' else 0
     profiles = _profiles_from_args(args, refresh=bool(previous_manifest.get('active_profile')))
     profile = getattr(args, "profile", None) or (
         "focused" if "focused" in profiles else next(iter(profiles))
@@ -8522,13 +8526,26 @@ def run_optimization(args, grid=None):
                             parameter_grid=grid, grid_fingerprint=fingerprint(grid),
                             canonical_domain_fingerprint=fingerprint(_adapter_from_args(args).parameter_domains),
                             base_config_fingerprint=fingerprint(_adapter_from_args(args).default_values(base_tune)))
+    if learning_version:
+        profile_manifest['search_learning_version'] = learning_version
+    if not previous_manifest or 'observation_environment' in previous_manifest:
+        adapter = _adapter_from_args(args)
+        data_file = _strategy_data_file(args, adapter)
+        profile_manifest['observation_environment'] = dict(version=1, mode=args.mode,
+            bounds=[_format_range_bound(args.start), _format_range_bound(args.end)],
+            strategy=adapter.identifier, timeframe=getattr(args, '_detected_timeframe', adapter.timeframe),
+            data_file=str(data_file.resolve()) if data_file is not None else None,
+            data_sha256=fingerprint_data(data_file) if data_file is not None and data_file.is_file() else None,
+            min_trades=getattr(args, 'min_trades', 0), max_drawdown=getattr(args, 'max_drawdown', None),
+            termination_limit=getattr(args, 'max_drawdown_termination_limit', None),
+            warmup=adapter.maximum_optimizer_warmup(grid, base_tune))
     if getattr(args, 'resume', False) and (
             manifest_path.is_file() or (output_dir / 'optimization_results.csv').is_file()):
         previous_manifest = _load_json(manifest_path, {})
         assert_objective_policy(previous_manifest)
         assert_resume_profile(previous_manifest.get('active_profile'), active_profile or {})
         if previous_manifest != profile_manifest:
-            raise ValueError('Search profile or base configuration changed; start a new experiment')
+            raise ValueError('Search profile, base configuration or observation environment changed; start a new experiment')
     _write_json(manifest_path, profile_manifest)
     results_path = output_dir / "optimization_results.csv"
     fieldnames = _result_fieldnames(keys)
@@ -8551,6 +8568,7 @@ def run_optimization(args, grid=None):
     next_index = 1
     best = None
     ranked = []
+    search_history = []
     min_trades = getattr(args, "min_trades", 0)
     max_drawdown = getattr(args, "max_drawdown", None)
     strategy_adapter = _adapter_from_args(args)
@@ -8579,6 +8597,10 @@ def run_optimization(args, grid=None):
         }
         if ranked:
             next_index = max(record["index"] for record in ranked) + 1
+        if args.mode == 'smart' and learning_version:
+            search_history = balanced_history([
+                dict(record, candidate_id=f"test-{record['index']}") for record in ranked
+                if not record.get('error') and math.isfinite(record['objective_score'])], 1024)
         ranked = [record for record in ranked if not record.get('error')]
         ranked.sort(key=candidate_rank, reverse=True)
         best = next(
@@ -8668,7 +8690,8 @@ def run_optimization(args, grid=None):
             )
 
         def consume(batch):
-            nonlocal completed, failed, best, ranked
+            nonlocal completed, failed, best, ranked, search_history
+            observed_batch = []
             for index, params, result, duration, error in evaluate(batch):
                 completed += 1
                 if error:
@@ -8696,6 +8719,8 @@ def run_optimization(args, grid=None):
                     "result": result,
                     "duration": duration,
                 }
+                if args.mode == 'smart' and learning_version and math.isfinite(result_objective):
+                    observed_batch.append(dict(record, candidate_id=f'test-{index}'))
                 ranked.append(record)
                 ranked.sort(key=candidate_rank, reverse=True)
                 del ranked[max(
@@ -8711,6 +8736,8 @@ def run_optimization(args, grid=None):
                     objective_score=result_objective if math.isfinite(result_objective) else None)
                 display_evidence.observe(observation)
                 console.completed(observation, completed, display_evidence, improved, result_objective)
+            if observed_batch:
+                search_history = balanced_history([*search_history, *observed_batch], 1024)
             csv_file.flush()
             _write_best_files(
                 output_dir, best, args.mode, requested_tests, completed,
@@ -8735,6 +8762,8 @@ def run_optimization(args, grid=None):
                 )
                 generator.seen.update(seen_signatures)
                 while completed < requested_tests:
+                    if learning_version:
+                        generator.learn_from(search_history, iteration=completed // batch_size + 1)
                     count = min(batch_size, requested_tests - completed)
                     elites = [
                         record for record in ranked[:args.elite_size]
