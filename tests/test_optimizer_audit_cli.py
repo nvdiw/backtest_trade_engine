@@ -12,6 +12,22 @@ from optimizer_audit import resolve_audit_input
 
 
 class AuditCommandTests(unittest.TestCase):
+    def test_backtest_replays_forwarded_report_options(self):
+        from tests.test_example_strategy import write_fixture
+        import optimizer_backtest
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            data, params, output = root / 'data.csv', root / 'params.json', root / 'reports'
+            write_fixture(data)
+            params.write_text('{}', encoding='utf-8')
+            with contextlib.redirect_stdout(io.StringIO()):
+                optimizer_backtest.main([str(params), '--strategy', 'example', '--start', '0',
+                    '--end', '20', '--data-file', str(data), '--output-dir', str(output),
+                    '--no-chart', '--no-excel'])
+            self.assertEqual(json.loads((output / 'result.json').read_text())['closed_trades'], 1)
+            self.assertFalse(list(output.rglob('*.png')))
+            self.assertFalse(list(output.rglob('*.xlsx')))
+
     def source(self, root):
         source = root/'campaign'; source.mkdir()
         (source/'best_params.json').write_text('{}')

@@ -117,9 +117,9 @@ def prepare_backtest(config, start=0, end='latest', *, data_file=None,
 
 
 @output_session
-def run(tune=None, start=0, end='latest', **options):
+def run(tune=None, start=0, end='latest', *, output_dir=None, **options):
     config = build_strategy_config(tune)
-    return prepare_backtest(config, start=start, end=end, **options).run(create_strategy(config))
+    return prepare_backtest(config, start=start, end=end, output_dir=output_dir, **options).run(create_strategy(config))
 
 
 def main(argv=None):

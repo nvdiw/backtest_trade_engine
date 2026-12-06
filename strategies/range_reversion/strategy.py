@@ -630,6 +630,6 @@ def prepare_backtest(config, start=0, end='latest', **options):
 
 
 @output_session
-def run(tune=None, start=0, end='latest', **options):
+def run(tune=None, start=0, end='latest', *, output_dir=None, **options):
     cfg = build_strategy_config(tune)
-    return prepare_backtest(cfg, start, end, **options).run(create_strategy(cfg))
+    return prepare_backtest(cfg, start, end, output_dir=output_dir, **options).run(create_strategy(cfg))

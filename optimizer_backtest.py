@@ -6,7 +6,7 @@ from pathlib import Path
 
 from optimizer_audit import resolve_audit_input
 from runtime_settings import add_runtime_arguments, configure_runtime, runtime_session
-from strategy_adapter import resolve_strategy
+from strategy_adapter import resolve_strategy, _callable_accepts
 from strategy_workspace import output_session
 
 
@@ -60,9 +60,7 @@ def main(argv=None):
                         write_excel=not args.no_excel, write_chart=not args.no_chart,
                         chart_file=None if args.no_chart else str(Path(args.output_dir)/'chart.png'),
                         use_indicator_warmup=args._source_config.get('indicator_warmup', True))
-        signature = inspect.signature(adapter.function)
-        # Pass only declared capabilities; plug-ins own their report formats.
-        settings = {k:v for k,v in settings.items() if k in signature.parameters}
+        settings = {k:v for k,v in settings.items() if _callable_accepts(adapter.function, k)}
         result = adapter.function(tune, first, stop, **settings)
         print(f'Closed trades: {result.get("closed_trades")} | return: {result.get("total_profit_percent")}%')
         return 0
