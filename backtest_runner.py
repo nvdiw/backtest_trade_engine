@@ -101,7 +101,8 @@ class BacktestRunner:
             labels = self.monthly_return_months
         else:
             equity = dict(self.month_end_equity)
-            equity[str(timestamp)[:7]] = engine.marked_equity(price, timestamp)
+            month = str(self.market['open_times'][index])[:7]
+            equity[month] = engine.marked_equity(price, timestamp)
             previous, returns = engine.initial_equity, []
             for value in equity.values():
                 returns.append(value/previous-1 if previous > 0 else 0)
@@ -134,24 +135,21 @@ class BacktestRunner:
                 self.record_month(i)
             static, dynamic = engine.mark_account(close_prices[i], close_times[i])
             self.last_static, self.last_dynamic = static, dynamic
-            if self.termination is not None:
-                self._check_termination(i, close_prices[i], close_times[i])
             if self.chart_data is not None:
                 self.chart_data.append([i, static, dynamic])
             context = StrategyContext(i, close_times[i], engine.account_snapshot, engine.position_snapshots)
-            if before is not None and before(context) is False:
-                continue
+            skip_signal = before is not None and before(context) is False
             events = engine.protective_exits(i, market,
                 legacy_liquidation=self.policy.legacy_liquidation, tracking=tracking) if engine.positions else ()
+            if events and month_end:
+                self.record_month(i)
+            if self.termination is not None:
+                self._check_termination(i, close_prices[i], close_times[i])
             for position, result in events:
-                if self.termination is not None:
-                    self._check_termination(i, close_prices[i], close_times[i])
                 if protective_hook:
                     protective_hook(self.context(i), ExecutionReceipt(self.context(i),
                         read_only(result), position))
-            if events and self.policy.skip_signals_after_protective_exit:
-                if month_end:
-                    self.record_month(i)
+            if skip_signal or (events and self.policy.skip_signals_after_protective_exit):
                 continue
             if i + 1 >= count:
                 continue

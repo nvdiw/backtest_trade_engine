@@ -138,6 +138,17 @@ class EvaluationTerminationTests(unittest.TestCase):
         self.assertEqual(result['termination_bar'],2)
         self.assertEqual(result['final_balance'],0)
 
+    def test_next_open_termination_keeps_settlement_and_uses_candle_month(self):
+        for side, price in (('long', 40), ('short', 160)):
+            prices = [100, 100, price, 100]
+            data = market(prices)
+            data['open_times'] = ['2025-01-30', '2025-01-31', '2025-01-31 23:45', '2025-02-01']
+            data['close_times'] = ['2025-01-31', '2025-01-31 23:45', '2025-02-01', '2025-02-02']
+            result, _, _ = run(prices, EvaluationTerminationPolicy(), side, leverage=2, data=data)
+            self.assertEqual((result['liquidations'], result['open_positions'], result['final_balance']), (1, 0, 0.))
+            self.assertEqual(result['monthly_return_months'], ['2025-01'])
+            self.assertEqual(result['monthly_returns'], [-1.])
+
     def test_configured_full_reference_and_early_share_hard_rejection(self):
         prices=[100,100,52,200]
         original,_,_=run(prices)

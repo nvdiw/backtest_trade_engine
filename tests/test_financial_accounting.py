@@ -169,11 +169,20 @@ class FinancialAccountingTests(unittest.TestCase):
         self.assertAlmostEqual(accounts[0].balance_without_fee, accounts[1].balance)
 
     def test_savings_transfers_conserve_both_ledgers(self):
+        self.assertEqual(transfer_savings(-30., 0., 100., -20.), (-10., 20., 80.))
+        with self.assertRaises(ValueError):
+            transfer_savings(-30., 0., 100., -101.)
         cash, shadow, savings = transfer_savings(1100., 1120., 0., 100.)
         self.assertEqual((cash, shadow, savings), (1000., 1020., 100.))
         self.assertEqual(cash + savings, 1100.)
         self.assertEqual(shadow + savings, 1120.)
         self.assertEqual(transfer_savings(cash, shadow, savings, -40.), (1040., 1060., 60.))
+
+    def test_legacy_and_execution_duration_agree_across_leap_day(self):
+        from fetch_calculate_data import trade_duration as legacy_duration
+        from trade_engine import trade_duration
+        for duration in (legacy_duration, trade_duration):
+            self.assertEqual(duration('2024-02-29 01:00:00+01:00', '2024-03-01 00:01:00Z'), (1, 0, 1))
 
     def test_first_loss_drawdown_is_measured_from_initial_capital(self):
         engine, account = self.engine(), AccountState(1000.)

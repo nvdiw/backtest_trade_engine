@@ -76,6 +76,6 @@ def transfer_savings(balance, balance_without_fee, savings, amount):
     """Move signed cash into the shared savings bucket, conserving both ledgers."""
     if not math.isfinite(amount):
         raise ValueError('savings transfer must be finite')
-    if amount > balance or -amount > savings:
+    if (amount > 0 and amount > balance) or (amount < 0 and -amount > savings):
         raise ValueError('savings transfer exceeds available funds')
     return balance - amount, balance_without_fee - amount, savings + amount
