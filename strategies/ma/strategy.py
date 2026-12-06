@@ -16,7 +16,7 @@ from fetch_calculate_data import DATA_FILE
 from runtime_settings import add_runtime_arguments, configure_runtime, runtime_session, add_chart_arguments, chart_options
 from strategy_contract import StrategyDecision
 from run_reporting import serialize_result
-from generate_reason_text import generate_entry_reason_text, generate_close_reason_text
+from strategies.ma.presentation import fill_recorder, rule_decision, rsi_exit_decision, scale_decision, score_decision
 from strategies.ma.config import (
     build_ma_strategy_config,
     build_validated_ma_strategy_config,
@@ -362,13 +362,11 @@ class MAStrategy:
     def on_start(self, features):
         prepared = dict(features)
         prepared['cfg'] = self.config
-        (self.before_candle, self.on_candle, self.on_protective_exit,
-         self.on_finish, self.position_metadata) = _make_handlers(prepared)
         self.events = []
         if prepared.get('chart_data') is not None:
-            from .presentation import observe_executions
-            self.on_candle, self.on_protective_exit = observe_executions(
-                self.on_candle, self.on_protective_exit, prepared, self.events)
+            prepared['record_fill'] = fill_recorder(prepared, self.events)
+        (self.before_candle, self.on_candle, self.on_protective_exit,
+         self.on_finish, self.position_metadata) = _make_handlers(prepared)
 
 
 create_strategy = MAStrategy
@@ -405,6 +403,7 @@ def _ready_price_indicators(*values):
 
 
 def _make_handlers(prepared):
+    record_fill = prepared.get('record_fill')
     atr_ratio = prepared.get('atr_ratio')
     cfg = prepared.get('cfg')
     close_prices = prepared.get('close_prices')
@@ -417,8 +416,6 @@ def _make_handlers(prepared):
     long_atr = prepared.get('long_atr')
     long_atr_ma = prepared.get('long_atr_ma')
     long_cfg = prepared.get('long_cfg')
-    long_close_points = prepared.get('long_close_points')
-    long_close_reasons = prepared.get('long_close_reasons')
     long_cross_events = prepared.get('long_cross_events')
     long_ema_16 = prepared.get('long_ema_16')
     long_filtered_profit_scale_entries = prepared.get('long_filtered_profit_scale_entries')
@@ -427,8 +424,6 @@ def _make_handlers(prepared):
     long_ma_100 = prepared.get('long_ma_100')
     long_ma_200 = prepared.get('long_ma_200')
     long_ma_50 = prepared.get('long_ma_50')
-    long_open_points = prepared.get('long_open_points')
-    long_open_reasons = prepared.get('long_open_reasons')
     long_profit_scale_entries = prepared.get('long_profit_scale_entries')
     long_profit_scale_entry_attempts = prepared.get('long_profit_scale_entry_attempts')
     long_ready = prepared.get('long_ready')
@@ -458,8 +453,6 @@ def _make_handlers(prepared):
     short_atr = prepared.get('short_atr')
     short_atr_ma = prepared.get('short_atr_ma')
     short_cfg = prepared.get('short_cfg')
-    short_close_points = prepared.get('short_close_points')
-    short_close_reasons = prepared.get('short_close_reasons')
     short_cross_events = prepared.get('short_cross_events')
     short_ema_16 = prepared.get('short_ema_16')
     short_filtered_profit_scale_entries = prepared.get('short_filtered_profit_scale_entries')
@@ -468,8 +461,6 @@ def _make_handlers(prepared):
     short_ma_100 = prepared.get('short_ma_100')
     short_ma_200 = prepared.get('short_ma_200')
     short_ma_50 = prepared.get('short_ma_50')
-    short_open_points = prepared.get('short_open_points')
-    short_open_reasons = prepared.get('short_open_reasons')
     short_profit_scale_entries = prepared.get('short_profit_scale_entries')
     short_profit_scale_entry_attempts = prepared.get('short_profit_scale_entry_attempts')
     short_ready = prepared.get('short_ready')
@@ -488,21 +479,6 @@ def _make_handlers(prepared):
     long_exit_state, short_exit_state = _new_cross_state(), _new_cross_state()
     exit_events = prepared['exit_cross_events']
     position_tracking = {}
-    def build_score_reason_text(title, reasons, total_score, threshold):
-        lines = [title]
-        if reasons:
-            for reason_label, pts in reasons:
-                sign = "+" if pts >= 0 else ""
-                lines.append(f"{sign}{pts} | {reason_label}")
-        else:
-            lines.append("No score components recorded.")
-        lines.append("-" * 20)
-        lines.append(f"Total Score: {total_score}")
-        lines.append(f"Threshold: {threshold}\n")
-        return "\n".join(lines)
-
-
-
     def before_candle(context):
         nonlocal long_ready, loss_streak_until_month_stop, short_ready, stop_trading_until_new_month_by_losses
         i = context.index
@@ -557,12 +533,10 @@ def _make_handlers(prepared):
         if long_cfg.rsi_trade_monthly_filter_on or short_cfg.rsi_trade_monthly_filter_on:
             long_positions_to_close = [p for p in context.positions[:] if p.side == 'long' and p.reason == 'rsi_ma_strategy' and long_cfg.rsi_trade_monthly_filter_on]
             for p in long_positions_to_close:
-                if (
-                    long_rsi_list[i] >= rsi_long_close_monthly_profit
-                    or close_prices[i] >= p.entry_price * (1 + rsi_long_tp_pct)
-                    or close_prices[i] <= p.entry_price * (1 - rsi_long_sl_pct)
-                ):
-                    close_price = open_prices[execution_i]
+                rsi_hit = long_rsi_list[i] >= rsi_long_close_monthly_profit
+                target_hit = close_prices[i] >= p.entry_price * (1 + rsi_long_tp_pct)
+                stop_hit = close_prices[i] <= p.entry_price * (1 - rsi_long_sl_pct)
+                if rsi_hit or target_hit or stop_hit:
                     receipt = (yield StrategyDecision(
                         'close',
                         side=p.side,
@@ -578,12 +552,10 @@ def _make_handlers(prepared):
                     updates = receipt.result
                     _record_side_cooldown(cooldowns, 'long', updates)
                     profit_order = updates['profit']
-                    if long_close_points is not None:
-                        long_close_points.append((execution_i, close_price))
-                        if long_close_reasons is not None:
-                            long_exit_reason_text = f'closed long when monthly filter is on and rsi is upper than: {rsi_long_close_monthly_profit}\n'
-                            long_exit_reason_text += generate_close_reason_text(trade_id=p.trade_id, updates=updates)
-                            long_close_reasons[execution_i] = long_exit_reason_text
+                    if record_fill is not None:
+                        record_fill(receipt, 'close', execution_i, rsi_exit_decision(
+                            p.side, rsi_long_close_monthly_profit, rsi_long_tp_pct, rsi_long_sl_pct,
+                            rsi_hit=rsi_hit, target_hit=target_hit, stop_hit=stop_hit), signal_bar=i)
                     if long_cfg.rsi_cooldown_filter:
                         if profit_order < 0:
                             rsi_cooldowns['long']['rsi_in_cooldown'] = True
@@ -591,12 +563,10 @@ def _make_handlers(prepared):
                     updates = None
             short_positions_to_close = [p for p in context.positions[:] if p.side == 'short' and p.reason == 'rsi_ma_strategy' and short_cfg.rsi_trade_monthly_filter_on]
             for p in short_positions_to_close:
-                if (
-                    short_rsi_list[i] <= rsi_short_close_monthly_profit
-                    or close_prices[i] <= p.entry_price * (1 - rsi_short_tp_pct)
-                    or close_prices[i] >= p.entry_price * (1 + rsi_short_sl_pct)
-                ):
-                    close_price = open_prices[execution_i]
+                rsi_hit = short_rsi_list[i] <= rsi_short_close_monthly_profit
+                target_hit = close_prices[i] <= p.entry_price * (1 - rsi_short_tp_pct)
+                stop_hit = close_prices[i] >= p.entry_price * (1 + rsi_short_sl_pct)
+                if rsi_hit or target_hit or stop_hit:
                     receipt = (yield StrategyDecision(
                         'close',
                         side=p.side,
@@ -612,12 +582,10 @@ def _make_handlers(prepared):
                     updates = receipt.result
                     _record_side_cooldown(cooldowns, 'short', updates)
                     profit_order = updates['profit']
-                    if short_close_points is not None:
-                        short_close_points.append((execution_i, close_price))
-                        if short_close_reasons is not None:
-                            short_exit_reason_text = f'closed short when monthly filter is on and rsi is lower than: {rsi_short_close_monthly_profit}\n'
-                            short_exit_reason_text += generate_close_reason_text(trade_id=p.trade_id, updates=updates)
-                            short_close_reasons[execution_i] = short_exit_reason_text
+                    if record_fill is not None:
+                        record_fill(receipt, 'close', execution_i, rsi_exit_decision(
+                            p.side, rsi_short_close_monthly_profit, rsi_short_tp_pct, rsi_short_sl_pct,
+                            rsi_hit=rsi_hit, target_hit=target_hit, stop_hit=stop_hit), signal_bar=i)
                     if short_cfg.rsi_cooldown_filter:
                         if profit_order < 0:
                             rsi_cooldowns['short']['rsi_in_cooldown'] = True
@@ -665,12 +633,12 @@ def _make_handlers(prepared):
                                 highest_since_entry=max(position.entry_price, open_prices[execution_i]),
                                 lowest_since_entry=min(position.entry_price, open_prices[execution_i]),
                             )
-                            if long_open_points is not None:
-                                long_open_points.append((execution_i, position.entry_price))
-                                if long_open_reasons is not None:
-                                    entry_reason_text = f'opened long when monthly filter is on and rsi is lower than: {rsi_long_open_monthly_profit}\n'
-                                    entry_reason_text += generate_entry_reason_text(trade_id=position.trade_id, updates=updates)
-                                    long_open_reasons[execution_i] = entry_reason_text
+                            if record_fill is not None:
+                                record_fill(receipt, 'open', execution_i, rule_decision('rsi_entry', 'ورود شرطی RSI', (
+                                    ('rsi_rejection', f'برگشت از RSI {rsi_long_open_monthly_profit:g} یا پایین‌تر'),
+                                    ('rsi_distance', f'فاصلهٔ RSI از کف اخیر حداقل {long_cfg.rsi_distance_threshold:g}'),
+                                    ('momentum', 'سه قیمت بسته‌شدن پیاپی صعودی'),
+                                )), signal_bar=i)
                             long_state['last_trade_cross_index'] = long_state['last_cross_index']
                             updates = None
                 if cfg.short_enabled and short_cfg.rsi_trade_monthly_filter_on:
@@ -710,12 +678,12 @@ def _make_handlers(prepared):
                                 highest_since_entry=max(position.entry_price, open_prices[execution_i]),
                                 lowest_since_entry=min(position.entry_price, open_prices[execution_i]),
                             )
-                            if short_open_points is not None:
-                                short_open_points.append((execution_i, position.entry_price))
-                                if short_open_reasons is not None:
-                                    entry_reason_text = f'opened short when monthly filter is on and rsi is upper than: {rsi_short_open_monthly_profit}\n'
-                                    entry_reason_text += generate_entry_reason_text(trade_id=position.trade_id, updates=updates)
-                                    short_open_reasons[execution_i] = entry_reason_text
+                            if record_fill is not None:
+                                record_fill(receipt, 'open', execution_i, rule_decision('rsi_entry', 'ورود شرطی RSI', (
+                                    ('rsi_rejection', f'برگشت از RSI {rsi_short_open_monthly_profit:g} یا بالاتر'),
+                                    ('rsi_distance', f'فاصلهٔ RSI از سقف اخیر حداقل {short_cfg.rsi_distance_threshold:g}'),
+                                    ('momentum', 'سه قیمت بسته‌شدن پیاپی نزولی'),
+                                )), signal_bar=i)
                             short_state['last_trade_cross_index'] = short_state['last_cross_index']
                             updates = None
                 if not any((p.reason != 'rsi_ma_strategy' for p in context.positions)):
@@ -749,32 +717,32 @@ def _make_handlers(prepared):
                             if close_prices[i] > long_ema_16[i]:
                                 entry_score += long_cfg.entry_score_cross
                                 entry_reasons.append(
-                                    ('Bull cross confirmed above EMA16', long_cfg.entry_score_cross),
+                                    ('cross', long_cfg.entry_score_cross),
                                 )
                     if long_ema_16[i] > long_ma_50[i]:
                         entry_score += long_cfg.entry_score_ema_vs_ma50
-                        entry_reasons.append(('EMA16 above MA50', long_cfg.entry_score_ema_vs_ma50))
+                        entry_reasons.append(('ema_alignment', long_cfg.entry_score_ema_vs_ma50))
                     if long_ma_100[i] >= long_ma_200[i]:
                         entry_score += long_cfg.entry_score_ma_trend
-                        entry_reasons.append(('MA100 above/equal MA200', long_cfg.entry_score_ma_trend))
+                        entry_reasons.append(('ma_trend', long_cfg.entry_score_ma_trend))
                     if (
                         long_ma_distance > long_cfg.ma_distance_threshold
                         or last_candle_move > long_cfg.candle_move_threshold
                     ):
                         entry_score += long_cfg.entry_score_ma_distance_or_candle
                         entry_reasons.append(
-                            ('Momentum strength (MA distance or candle move)', long_cfg.entry_score_ma_distance_or_candle),
+                            ('momentum', long_cfg.entry_score_ma_distance_or_candle),
                         )
                     if long_cfg.adx_filter == True:
                         if long_adx[i] != None and long_adx[i] >= long_cfg.entry_adx_threshold:
                             entry_score += long_cfg.entry_score_adx
-                            entry_reasons.append(('ADX strength confirmation', long_cfg.entry_score_adx))
+                            entry_reasons.append(('adx', long_cfg.entry_score_adx))
                     if long_cfg.volume_filter:
                         vol_now = volume_prices[i]
                         vol_avg15 = long_vol_avg_15_list[i]
                         if _positive_finite(vol_avg15) and vol_now >= long_cfg.volume_spike_multiplier * vol_avg15:
                             entry_score += long_cfg.entry_score_volume
-                            entry_reasons.append(('Volume spike confirmation', long_cfg.entry_score_volume))
+                            entry_reasons.append(('volume', long_cfg.entry_score_volume))
                     if i >= long_cfg.impulse_lookback:
                         impulse_pct = (close_prices[i] / close_prices[i - long_cfg.impulse_lookback] - 1.0) * 100
                         if impulse_pct > long_cfg.impulse_move_threshold_pct:
@@ -793,7 +761,7 @@ def _make_handlers(prepared):
                             if overextended and cooling:
                                 entry_score -= long_cfg.entry_late_penalty
                                 entry_reasons.append(
-                                    ('Late-entry penalty: overextended + cooling', -long_cfg.entry_late_penalty),
+                                    ('late_entry', -long_cfg.entry_late_penalty),
                                 )
                     if entry_score >= long_cfg.entry_score_threshold:
                         if skip_logic and skip_trades_left > 0:
@@ -801,12 +769,6 @@ def _make_handlers(prepared):
                             long_state['last_trade_cross_index'] = long_state['last_cross_index']
                             _display(verbose, f'⏭️ SKIP LONG | skips left: {skip_trades_left}')
                             continue
-                        entry_reason_text = build_score_reason_text(
-                            'LONG ENTRY SCORE REASONS',
-                            entry_reasons,
-                            entry_score,
-                            long_cfg.entry_score_threshold,
-                        )
                         receipt = (yield StrategyDecision(
                             'open',
                             side='long',
@@ -829,11 +791,10 @@ def _make_handlers(prepared):
                                 highest_since_entry=max(position.entry_price, open_prices[execution_i]),
                                 lowest_since_entry=min(position.entry_price, open_prices[execution_i]),
                             )
-                            if long_open_points is not None:
-                                long_open_points.append((execution_i, position.entry_price))
-                                if long_open_reasons is not None:
-                                    entry_reason_text += generate_entry_reason_text(trade_id=position.trade_id, updates=updates)
-                                    long_open_reasons[execution_i] = entry_reason_text
+                            if record_fill is not None:
+                                record_fill(receipt, 'open', execution_i, score_decision(
+                                    entry_reasons, entry_score, long_cfg.entry_score_threshold,
+                                    'long', long_cfg, phase='entry'), signal_bar=i)
                             long_state['last_trade_cross_index'] = long_state['last_cross_index']
                             updates = None
             if (
@@ -868,22 +829,33 @@ def _make_handlers(prepared):
                     elif long_scale_entry_reason == 'loss':
                         long_loss_scale_entry_attempts += 1
                     long_profit_scale_entry_score = 0
+                    scale_reasons = [] if record_fill is not None else None
                     if long_scale_entry_reason == 'profit' and long_cfg.profit_scale_entry_filter_enabled:
                         if long_ema_16[i] > long_ma_50[i]:
                             long_profit_scale_entry_score += 1
+                            if scale_reasons is not None:
+                                scale_reasons.append(('ema_alignment', 1))
                         if long_ma_100[i] > long_ma_200[i]:
                             long_profit_scale_entry_score += 1
+                            if scale_reasons is not None:
+                                scale_reasons.append(('ma_trend', 1))
                         if i > 0 and close_prices[i] > open_prices[i] and (close_prices[i] > close_prices[i - 1]):
                             long_profit_scale_entry_score += 1
+                            if scale_reasons is not None:
+                                scale_reasons.append(('momentum', 1))
                         if long_atr[i] is not None and long_atr_ma[i] is not None and (long_atr_ma[i] > 0):
                             long_scale_entry_atr_ratio = long_atr[i] / long_atr_ma[i]
                             if long_scale_entry_atr_ratio >= long_cfg.profit_scale_entry_atr_ratio_min:
                                 long_profit_scale_entry_score += 1
+                                if scale_reasons is not None:
+                                    scale_reasons.append(('atr', 1))
                         if long_cfg.volume_filter:
                             vol_now = volume_prices[i]
                             vol_avg15 = long_vol_avg_15_list[i]
                             if vol_now >= long_cfg.volume_spike_multiplier * vol_avg15:
                                 long_profit_scale_entry_score += 2
+                                if scale_reasons is not None:
+                                    scale_reasons.append(('volume', 2))
                         if long_profit_scale_entry_score < long_cfg.profit_scale_entry_min_score:
                             long_filtered_profit_scale_entries += 1
                             long_scale_entry_reason = None
@@ -914,21 +886,12 @@ def _make_handlers(prepared):
                                 highest_since_entry=max(position.entry_price, open_prices[execution_i]),
                                 lowest_since_entry=min(position.entry_price, open_prices[execution_i]),
                             )
-                            if long_open_points is not None:
-                                long_open_points.append((execution_i, position.entry_price))
-                                if long_open_reasons is not None:
-                                    long_scale_entry_text = f'LONG SCALE ENTRY\nOrder size: {long_cfg.scale_entry_amount_percent * 100:.2f}%\n'
-                                    if long_scale_entry_reason == 'profit':
-                                        long_scale_entry_text += f'Price moved +{long_cfg.scale_entry_profit_trigger_pct * 100:.2f}% from first LONG entry.'
-                                        if long_cfg.profit_scale_entry_filter_enabled:
-                                            long_scale_entry_text += f'\nProfit filter score: {long_profit_scale_entry_score}/{long_cfg.profit_scale_entry_min_score}'
-                                    elif long_scale_entry_reason == 'loss':
-                                        long_scale_entry_text += f'Price moved -{long_cfg.scale_entry_loss_trigger_pct * 100:.2f}% from first LONG entry.'
-                                    long_scale_entry_text += '\n\n' + generate_entry_reason_text(trade_id=position.trade_id, updates=updates)
-                                    long_open_reasons[execution_i] = long_scale_entry_text
+                            if record_fill is not None:
+                                record_fill(receipt, 'open', execution_i, scale_decision(
+                                    long_scale_entry_reason, 'long', long_cfg,
+                                    scale_reasons, long_profit_scale_entry_score), signal_bar=i)
                         updates = None
             close_all_longs = False
-            long_exit_reason_text = None
             for p in context.positions[:]:
                 if p.side != 'long':
                     continue
@@ -946,38 +909,38 @@ def _make_handlers(prepared):
                     if loss_pct >= long_cfg.loss_exit_pct_2:
                         exit_score += long_cfg.exit_score_loss_guard_2
                         exit_reasons.append(
-                            (f'Loss guard triggered ({long_cfg.loss_exit_pct_2 * 100:.0f}%+ loss)', long_cfg.exit_score_loss_guard_2),
+                            ('loss_2', long_cfg.exit_score_loss_guard_2),
                         )
                     if loss_pct >= long_cfg.loss_exit_pct_1:
                         exit_score += long_cfg.exit_score_loss_guard_1
                         exit_reasons.append(
-                            (f'Loss guard triggered ({long_cfg.loss_exit_pct_1 * 100:.0f}%+ loss)', long_cfg.exit_score_loss_guard_1),
+                            ('loss_1', long_cfg.exit_score_loss_guard_1),
                         )
                 profit_pct = (close_prices[i] - entry_price) / entry_price
                 if profit_pct >= long_cfg.profit_exit_pct_2:
                     exit_score += long_cfg.exit_score_profit_guard_2
                     exit_reasons.append(
-                        (f'Profit guard triggered ({long_cfg.profit_exit_pct_2 * 100:.0f}%+ profit)', long_cfg.exit_score_profit_guard_2),
+                        ('profit_2', long_cfg.exit_score_profit_guard_2),
                     )
                 if profit_pct >= long_cfg.profit_exit_pct_1:
                     exit_score += long_cfg.exit_score_profit_guard_1
                     exit_reasons.append(
-                        (f'Profit guard triggered ({long_cfg.profit_exit_pct_1 * 100:.0f}%+ profit)', long_cfg.exit_score_profit_guard_1),
+                        ('profit_1', long_cfg.exit_score_profit_guard_1),
                     )
                 if long_exit_ema[i] is not None and i - long_cfg.slope_window >= 0 and long_exit_ema[i - long_cfg.slope_window] is not None and long_exit_ema[i] < long_exit_ema[i - long_cfg.slope_window]:
                     exit_score += long_cfg.exit_score_ema_slope
-                    exit_reasons.append(('EMA16 slope weakness', long_cfg.exit_score_ema_slope))
+                    exit_reasons.append(('ema_slope', long_cfg.exit_score_ema_slope))
                 if long_exit_ema[i] is not None and long_exit_ma50[i] is not None and long_exit_ema[i] < long_exit_ma50[i]:
                     exit_score += long_cfg.exit_score_ema_cross
-                    exit_reasons.append(('EMA16 crossed below MA50', long_cfg.exit_score_ema_cross))
+                    exit_reasons.append(('ema_alignment', long_cfg.exit_score_ema_cross))
                 if long_exit_ma100[i] is not None and long_exit_ma200[i] is not None and long_exit_ma100[i] < long_exit_ma200[i]:
                     exit_score += long_cfg.exit_score_ma_trend
-                    exit_reasons.append(('MA100 below MA200', long_cfg.exit_score_ma_trend))
+                    exit_reasons.append(('ma_trend', long_cfg.exit_score_ma_trend))
                 if p.entry_index is not None and i > p.entry_index:
                     if position_tracking[p.trade_id]['highest_since_entry'] >= entry_price * (1 + long_cfg.trail_activate_pct):
                         if close_prices[i] <= position_tracking[p.trade_id]['highest_since_entry'] * (1 - long_cfg.trail_retrace_pct):
                             exit_score += long_cfg.exit_score_trailing
-                            exit_reasons.append(('Trailing retrace exit', long_cfg.exit_score_trailing))
+                            exit_reasons.append(('trailing', long_cfg.exit_score_trailing))
                 if i - long_cfg.adx_exit_lookback >= 0:
                     adx_now = long_adx[i]
                     adx_prev = long_adx[i - long_cfg.adx_exit_lookback]
@@ -985,14 +948,14 @@ def _make_handlers(prepared):
                         if np.isfinite(adx_now) and np.isfinite(adx_prev):
                             if adx_now < long_cfg.adx_exit_threshold and adx_now < adx_prev:
                                 exit_score += long_cfg.exit_score_adx
-                                exit_reasons.append(('ADX weakening', long_cfg.exit_score_adx))
+                                exit_reasons.append(('adx', long_cfg.exit_score_adx))
                 if long_atr[i] is not None and long_atr[i] > 0:
                     if close_prices[i] < open_prices[i]:
                         body = open_prices[i] - close_prices[i]
                         if body >= long_atr[i] * long_cfg.opposite_atr_body_mult:
                             exit_score += long_cfg.exit_score_opposite_candle
                             exit_reasons.append(
-                                ('Strong opposite bearish candle', long_cfg.exit_score_opposite_candle),
+                                ('opposite_candle', long_cfg.exit_score_opposite_candle),
                             )
                 if (
                     long_exit_state['last_cross_index'] is not None
@@ -1007,24 +970,24 @@ def _make_handlers(prepared):
                     ):
                         exit_score -= long_cfg.post_cross_penalty_score
                         penalty_reason_text = f"Post-cross sharp-move penalty ({candles_since_cross} candles since cross, up-move={long_exit_state['last_cross_strongest_up_move_pct']:.2f}%)"
-                        exit_reasons.append((penalty_reason_text, -long_cfg.post_cross_penalty_score))
+                        exit_reasons.append(('post_cross', -long_cfg.post_cross_penalty_score))
                         if penalty_long_points is not None:
                             penalty_long_points.append((i, close_prices[i]))
                             if penalty_long_reasons is not None:
                                 penalty_long_reasons[i] = f'LONG penalty marker\n{penalty_reason_text}\nScore impact: -{long_cfg.post_cross_penalty_score}'
                 if exit_score >= long_cfg.exit_score_threshold:
-                    long_exit_reason_text = build_score_reason_text(
-                        'LONG EXIT SCORE REASONS',
-                        exit_reasons,
-                        exit_score,
-                        long_cfg.exit_score_threshold,
-                    )
+                    if record_fill is not None:
+                        long_exit_decision = score_decision(
+                            exit_reasons, exit_score, long_cfg.exit_score_threshold,
+                            'long', long_cfg, phase='exit')
+                        long_exit_decision['trigger_trade_id'] = p.trade_id
                     close_all_longs = True
                     break
             if close_all_longs:
                 long_positions_to_close = [p for p in context.positions[:] if p.side == 'long' and p.entry_index <= i]
+                if record_fill is not None:
+                    long_exit_decision['batch_size'] = len(long_positions_to_close)
                 for p in long_positions_to_close:
-                    close_price = open_prices[execution_i]
                     receipt = (yield StrategyDecision(
                         'close',
                         side=p.side,
@@ -1038,14 +1001,8 @@ def _make_handlers(prepared):
                     context = receipt.context
                     updates = receipt.result
                     _record_side_cooldown(cooldowns, 'long', updates)
-                    if long_close_points is not None:
-                        long_close_points.append((execution_i, close_price))
-                        if long_close_reasons is not None:
-                            long_exit_reason_text += generate_close_reason_text(trade_id=p.trade_id, updates=updates)
-                            if len(long_positions_to_close) > 1:
-                                long_close_reasons[execution_i] = f'\n{long_exit_reason_text}\nBatch close: all open LONG positions closed together.'
-                            else:
-                                long_close_reasons[execution_i] = long_exit_reason_text
+                    if record_fill is not None:
+                        record_fill(receipt, 'close', execution_i, long_exit_decision, signal_bar=i)
                     updates = None
                     if context.account.last_profit < 0:
                         consecutive_losses += 1
@@ -1087,32 +1044,32 @@ def _make_handlers(prepared):
                             if close_prices[i] < short_ema_16[i]:
                                 entry_score += short_cfg.entry_score_cross
                                 entry_reasons.append(
-                                    ('Bear cross confirmed below EMA16', short_cfg.entry_score_cross),
+                                    ('cross', short_cfg.entry_score_cross),
                                 )
                     if short_ema_16[i] <= short_ma_50[i]:
                         entry_score += short_cfg.entry_score_ema_vs_ma50
-                        entry_reasons.append(('EMA16 below/equal MA50', short_cfg.entry_score_ema_vs_ma50))
+                        entry_reasons.append(('ema_alignment', short_cfg.entry_score_ema_vs_ma50))
                     if short_ma_100[i] < short_ma_200[i]:
                         entry_score += short_cfg.entry_score_ma_trend
-                        entry_reasons.append(('MA100 below MA200', short_cfg.entry_score_ma_trend))
+                        entry_reasons.append(('ma_trend', short_cfg.entry_score_ma_trend))
                     if (
                         short_ma_distance > short_cfg.ma_distance_threshold
                         or last_candle_move > short_cfg.candle_move_threshold
                     ):
                         entry_score += short_cfg.entry_score_ma_distance_or_candle
                         entry_reasons.append(
-                            ('Momentum strength (MA distance or candle move)', short_cfg.entry_score_ma_distance_or_candle),
+                            ('momentum', short_cfg.entry_score_ma_distance_or_candle),
                         )
                     if short_cfg.adx_filter == True:
                         if short_adx[i] != None and short_adx[i] >= short_cfg.entry_adx_threshold:
                             entry_score += short_cfg.entry_score_adx
-                            entry_reasons.append(('ADX strength confirmation', short_cfg.entry_score_adx))
+                            entry_reasons.append(('adx', short_cfg.entry_score_adx))
                     if short_cfg.volume_filter:
                         vol_now = volume_prices[i]
                         vol_avg15 = short_vol_avg_15_list[i]
                         if _positive_finite(vol_avg15) and vol_now >= short_cfg.volume_spike_multiplier * vol_avg15:
                             entry_score += short_cfg.entry_score_volume
-                            entry_reasons.append(('Volume spike confirmation', short_cfg.entry_score_volume))
+                            entry_reasons.append(('volume', short_cfg.entry_score_volume))
                     if i >= short_cfg.impulse_lookback:
                         impulse_pct = (close_prices[i - short_cfg.impulse_lookback] / close_prices[i] - 1.0) * 100
                         if impulse_pct > short_cfg.impulse_move_threshold_pct:
@@ -1134,7 +1091,7 @@ def _make_handlers(prepared):
                             if overextended and cooling:
                                 entry_score -= short_cfg.entry_late_penalty
                                 entry_reasons.append(
-                                    ('Late-entry penalty: overextended + cooling', -short_cfg.entry_late_penalty),
+                                    ('late_entry', -short_cfg.entry_late_penalty),
                                 )
                     if entry_score >= short_cfg.entry_score_threshold:
                         if skip_logic and skip_trades_left > 0:
@@ -1142,12 +1099,6 @@ def _make_handlers(prepared):
                             short_state['last_trade_cross_index'] = short_state['last_cross_index']
                             _display(verbose, f'⏭️ SKIP SHORT | skips left: {skip_trades_left}')
                             continue
-                        entry_reason_text = build_score_reason_text(
-                            'SHORT ENTRY SCORE REASONS',
-                            entry_reasons,
-                            entry_score,
-                            short_cfg.entry_score_threshold,
-                        )
                         receipt = (yield StrategyDecision(
                             'open',
                             side='short',
@@ -1170,11 +1121,10 @@ def _make_handlers(prepared):
                                 highest_since_entry=max(position.entry_price, open_prices[execution_i]),
                                 lowest_since_entry=min(position.entry_price, open_prices[execution_i]),
                             )
-                            if short_open_points is not None:
-                                short_open_points.append((execution_i, position.entry_price))
-                                if short_open_reasons is not None:
-                                    entry_reason_text += generate_entry_reason_text(trade_id=position.trade_id, updates=updates)
-                                    short_open_reasons[execution_i] = entry_reason_text
+                            if record_fill is not None:
+                                record_fill(receipt, 'open', execution_i, score_decision(
+                                    entry_reasons, entry_score, short_cfg.entry_score_threshold,
+                                    'short', short_cfg, phase='entry'), signal_bar=i)
                             short_state['last_trade_cross_index'] = short_state['last_cross_index']
                             updates = None
             if (
@@ -1209,22 +1159,33 @@ def _make_handlers(prepared):
                     elif short_scale_entry_reason == 'loss':
                         short_loss_scale_entry_attempts += 1
                     short_profit_scale_entry_score = 0
+                    scale_reasons = [] if record_fill is not None else None
                     if short_scale_entry_reason == 'profit' and short_cfg.profit_scale_entry_filter_enabled:
                         if short_ema_16[i] < short_ma_50[i]:
                             short_profit_scale_entry_score += 1
+                            if scale_reasons is not None:
+                                scale_reasons.append(('ema_alignment', 1))
                         if short_ma_100[i] < short_ma_200[i]:
                             short_profit_scale_entry_score += 1
+                            if scale_reasons is not None:
+                                scale_reasons.append(('ma_trend', 1))
                         if i > 0 and close_prices[i] < open_prices[i] and (close_prices[i] < close_prices[i - 1]):
                             short_profit_scale_entry_score += 1
+                            if scale_reasons is not None:
+                                scale_reasons.append(('momentum', 1))
                         if short_atr[i] is not None and short_atr_ma[i] is not None and (short_atr_ma[i] > 0):
                             short_scale_entry_atr_ratio = short_atr[i] / short_atr_ma[i]
                             if short_scale_entry_atr_ratio >= short_cfg.profit_scale_entry_atr_ratio_min:
                                 short_profit_scale_entry_score += 1
+                                if scale_reasons is not None:
+                                    scale_reasons.append(('atr', 1))
                         if short_cfg.volume_filter:
                             vol_now = volume_prices[i]
                             vol_avg15 = short_vol_avg_15_list[i]
                             if vol_now >= short_cfg.volume_spike_multiplier * vol_avg15:
                                 short_profit_scale_entry_score += 2
+                                if scale_reasons is not None:
+                                    scale_reasons.append(('volume', 2))
                         if short_profit_scale_entry_score < short_cfg.profit_scale_entry_min_score:
                             short_filtered_profit_scale_entries += 1
                             short_scale_entry_reason = None
@@ -1255,21 +1216,12 @@ def _make_handlers(prepared):
                                 highest_since_entry=max(position.entry_price, open_prices[execution_i]),
                                 lowest_since_entry=min(position.entry_price, open_prices[execution_i]),
                             )
-                            if short_open_points is not None:
-                                short_open_points.append((execution_i, position.entry_price))
-                                if short_open_reasons is not None:
-                                    short_scale_entry_text = f'SHORT SCALE ENTRY\nOrder size: {short_cfg.scale_entry_amount_percent * 100:.2f}%\n'
-                                    if short_scale_entry_reason == 'profit':
-                                        short_scale_entry_text += f'Price moved -{short_cfg.scale_entry_profit_trigger_pct * 100:.2f}% from first SHORT entry.'
-                                        if short_cfg.profit_scale_entry_filter_enabled:
-                                            short_scale_entry_text += f'\nProfit filter score: {short_profit_scale_entry_score}/{short_cfg.profit_scale_entry_min_score}'
-                                    elif short_scale_entry_reason == 'loss':
-                                        short_scale_entry_text += f'Price moved +{short_cfg.scale_entry_loss_trigger_pct * 100:.2f}% from first SHORT entry.'
-                                    short_scale_entry_text += '\n\n' + generate_entry_reason_text(trade_id=position.trade_id, updates=updates)
-                                    short_open_reasons[execution_i] = short_scale_entry_text
+                            if record_fill is not None:
+                                record_fill(receipt, 'open', execution_i, scale_decision(
+                                    short_scale_entry_reason, 'short', short_cfg,
+                                    scale_reasons, short_profit_scale_entry_score), signal_bar=i)
                         updates = None
             close_all_shorts = False
-            short_exit_reason_text = None
             for p in context.positions[:]:
                 if p.side != 'short':
                     continue
@@ -1287,38 +1239,38 @@ def _make_handlers(prepared):
                     if loss_pct >= short_cfg.loss_exit_pct_2:
                         exit_score += short_cfg.exit_score_loss_guard_2
                         exit_reasons.append(
-                            (f'Loss guard triggered ({short_cfg.loss_exit_pct_2 * 100:.0f}%+ loss)', short_cfg.exit_score_loss_guard_2),
+                            ('loss_2', short_cfg.exit_score_loss_guard_2),
                         )
                     if loss_pct >= short_cfg.loss_exit_pct_1:
                         exit_score += short_cfg.exit_score_loss_guard_1
                         exit_reasons.append(
-                            (f'Loss guard triggered ({short_cfg.loss_exit_pct_1 * 100:.0f}%+ loss)', short_cfg.exit_score_loss_guard_1),
+                            ('loss_1', short_cfg.exit_score_loss_guard_1),
                         )
                 profit_pct = (entry_price - close_prices[i]) / entry_price
                 if profit_pct >= short_cfg.profit_exit_pct_2:
                     exit_score += short_cfg.exit_score_profit_guard_2
                     exit_reasons.append(
-                        (f'Profit guard triggered ({short_cfg.profit_exit_pct_2 * 100:.0f}%+ profit)', short_cfg.exit_score_profit_guard_2),
+                        ('profit_2', short_cfg.exit_score_profit_guard_2),
                     )
                 if profit_pct >= short_cfg.profit_exit_pct_1:
                     exit_score += short_cfg.exit_score_profit_guard_1
                     exit_reasons.append(
-                        (f'Profit guard triggered ({short_cfg.profit_exit_pct_1 * 100:.0f}%+ profit)', short_cfg.exit_score_profit_guard_1),
+                        ('profit_1', short_cfg.exit_score_profit_guard_1),
                     )
                 if short_exit_ema[i] is not None and i - short_cfg.slope_window >= 0 and short_exit_ema[i - short_cfg.slope_window] is not None and short_exit_ema[i] > short_exit_ema[i - short_cfg.slope_window]:
                     exit_score += short_cfg.exit_score_ema_slope
-                    exit_reasons.append(('EMA16 slope weakness (short)', short_cfg.exit_score_ema_slope))
+                    exit_reasons.append(('ema_slope', short_cfg.exit_score_ema_slope))
                 if short_exit_ema[i] is not None and short_exit_ma50[i] is not None and short_exit_ema[i] > short_exit_ma50[i]:
                     exit_score += short_cfg.exit_score_ema_cross
-                    exit_reasons.append(('EMA16 crossed above MA50', short_cfg.exit_score_ema_cross))
+                    exit_reasons.append(('ema_alignment', short_cfg.exit_score_ema_cross))
                 if short_exit_ma100[i] is not None and short_exit_ma200[i] is not None and short_exit_ma100[i] >= short_exit_ma200[i]:
                     exit_score += short_cfg.exit_score_ma_trend
-                    exit_reasons.append(('MA100 above/equal MA200', short_cfg.exit_score_ma_trend))
+                    exit_reasons.append(('ma_trend', short_cfg.exit_score_ma_trend))
                 if p.entry_index is not None and i > p.entry_index:
                     if position_tracking[p.trade_id]['lowest_since_entry'] <= entry_price * (1 - short_cfg.trail_activate_pct):
                         if close_prices[i] >= position_tracking[p.trade_id]['lowest_since_entry'] * (1 + short_cfg.trail_retrace_pct):
                             exit_score += short_cfg.exit_score_trailing
-                            exit_reasons.append(('Trailing retrace exit', short_cfg.exit_score_trailing))
+                            exit_reasons.append(('trailing', short_cfg.exit_score_trailing))
                 if i - short_cfg.adx_exit_lookback >= 0:
                     adx_now = short_adx[i]
                     adx_prev = short_adx[i - short_cfg.adx_exit_lookback]
@@ -1326,14 +1278,14 @@ def _make_handlers(prepared):
                         if np.isfinite(adx_now) and np.isfinite(adx_prev):
                             if adx_now < short_cfg.adx_exit_threshold and adx_now < adx_prev:
                                 exit_score += short_cfg.exit_score_adx
-                                exit_reasons.append(('ADX weakening', short_cfg.exit_score_adx))
+                                exit_reasons.append(('adx', short_cfg.exit_score_adx))
                 if short_atr[i] is not None and short_atr[i] > 0:
                     if close_prices[i] > open_prices[i]:
                         body = close_prices[i] - open_prices[i]
                         if body >= short_atr[i] * short_cfg.opposite_atr_body_mult:
                             exit_score += short_cfg.exit_score_opposite_candle
                             exit_reasons.append(
-                                ('Strong opposite bullish candle', short_cfg.exit_score_opposite_candle),
+                                ('opposite_candle', short_cfg.exit_score_opposite_candle),
                             )
                 if (
                     short_exit_state['last_cross_index'] is not None
@@ -1348,24 +1300,24 @@ def _make_handlers(prepared):
                     ):
                         exit_score -= short_cfg.post_cross_penalty_score
                         penalty_reason_text = f"Post-cross sharp-move penalty ({candles_since_cross} candles since cross, down-move={short_exit_state['last_cross_strongest_down_move_pct']:.2f}%)"
-                        exit_reasons.append((penalty_reason_text, -short_cfg.post_cross_penalty_score))
+                        exit_reasons.append(('post_cross', -short_cfg.post_cross_penalty_score))
                         if penalty_short_points is not None:
                             penalty_short_points.append((i, close_prices[i]))
                             if penalty_short_reasons is not None:
                                 penalty_short_reasons[i] = f'SHORT penalty marker\n{penalty_reason_text}\nScore impact: -{short_cfg.post_cross_penalty_score}'
                 if exit_score >= short_cfg.exit_score_threshold:
-                    short_exit_reason_text = build_score_reason_text(
-                        'SHORT EXIT SCORE REASONS',
-                        exit_reasons,
-                        exit_score,
-                        short_cfg.exit_score_threshold,
-                    )
+                    if record_fill is not None:
+                        short_exit_decision = score_decision(
+                            exit_reasons, exit_score, short_cfg.exit_score_threshold,
+                            'short', short_cfg, phase='exit')
+                        short_exit_decision['trigger_trade_id'] = p.trade_id
                     close_all_shorts = True
                     break
             if close_all_shorts:
                 short_positions_to_close = [p for p in context.positions[:] if p.side == 'short' and p.entry_index <= i]
+                if record_fill is not None:
+                    short_exit_decision['batch_size'] = len(short_positions_to_close)
                 for p in short_positions_to_close:
-                    close_price = open_prices[execution_i]
                     receipt = (yield StrategyDecision(
                         'close',
                         side=p.side,
@@ -1379,14 +1331,8 @@ def _make_handlers(prepared):
                     context = receipt.context
                     updates = receipt.result
                     _record_side_cooldown(cooldowns, 'short', updates)
-                    if short_close_points is not None:
-                        short_close_points.append((execution_i, close_price))
-                        if short_close_reasons is not None:
-                            short_exit_reason_text += generate_close_reason_text(trade_id=p.trade_id, updates=updates)
-                            if len(short_positions_to_close) > 1:
-                                short_close_reasons[execution_i] = f'\n{short_exit_reason_text}\nBatch close: all open SHORT positions closed together.'
-                            else:
-                                short_close_reasons[execution_i] = short_exit_reason_text
+                    if record_fill is not None:
+                        record_fill(receipt, 'close', execution_i, short_exit_decision, signal_bar=i)
                     updates = None
                     if context.account.last_profit < 0:
                         consecutive_losses += 1
@@ -1411,10 +1357,8 @@ def _make_handlers(prepared):
     def on_protective_exit(context, receipt):
         nonlocal loss_streak_until_month_stop, stop_trading_until_new_month_by_losses
         i = context.index
-        execution_i = i + 1
         p = receipt.position
         _record_side_cooldown(cooldowns, p.side, receipt.result)
-        liq_updates = receipt.result
         if p.side == 'long':
             if consecutive_losses_month_stop_filter:
                 loss_streak_until_month_stop += 1
@@ -1424,11 +1368,6 @@ def _make_handlers(prepared):
                 ):
                     stop_trading_until_new_month_by_losses = True
                     loss_streak_until_month_stop = 0
-            if long_close_points is not None:
-                long_close_points.append((i, liq_updates['close_price']))
-                if long_close_reasons is not None:
-                    liq_reason_text = 'LONG CLOSE - LIQUIDATION\nReason: position was force-closed by the liquidation rule.\n\n' + generate_close_reason_text(p.trade_id, {**p.to_dict(), **liq_updates})
-                    long_close_reasons[i] = liq_reason_text
         elif p.side == 'short':
             if consecutive_losses_month_stop_filter:
                 loss_streak_until_month_stop += 1
@@ -1438,11 +1377,10 @@ def _make_handlers(prepared):
                 ):
                     stop_trading_until_new_month_by_losses = True
                     loss_streak_until_month_stop = 0
-            if short_close_points is not None:
-                short_close_points.append((i, liq_updates['close_price']))
-                if short_close_reasons is not None:
-                    liq_reason_text = 'SHORT CLOSE - LIQUIDATION\nReason: position was force-closed by the liquidation rule.\n\n' + generate_close_reason_text(p.trade_id, {**p.to_dict(), **liq_updates})
-                    short_close_reasons[i] = liq_reason_text
+        if record_fill is not None:
+            record_fill(receipt, 'close', i, rule_decision('liquidation', 'خروج اجباری · لیکویید', (
+                ('liquidation', 'برخورد قیمت داخل کندل با حد لیکویید موقعیت'),
+            )))
 
     def on_finish():
         return {

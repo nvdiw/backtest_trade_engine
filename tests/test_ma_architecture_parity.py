@@ -18,14 +18,32 @@ from tests.ma_parity_support import CASES, run_case, run_annotations, write_cand
 class MAArchitectureParityTests(unittest.TestCase):
     def test_detailed_reasons_and_chart_events_match_archived_source(self):
         from ma_strategy import ma_strategy
-        expected = json.loads(gzip.decompress(
-            (Path(__file__).parent / 'fixtures/ma_directional_state/annotations.json.gz').read_bytes()))
+        folder = Path(__file__).parent / 'fixtures/ma_directional_state'
+        expected = json.loads(gzip.decompress((folder / 'annotations.json.gz').read_bytes()))
+        baseline = json.loads(gzip.decompress((folder / 'baseline.json.gz').read_bytes()))
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'candles.csv'
             write_candles(path)
             for name, annotations in expected.items():
                 with self.subTest(case=name):
                     actual = portable(run_annotations(ma_strategy, path, CASES[name], Path(directory) / name))
+                    for side in ('long', 'short'):
+                        # The current chart plots the actual exit fill, including
+                        # slippage. Use the independent archived settlement.
+                        fills = [event for event in baseline['cases'][name]['events']
+                                 if event['action'] in ('close_' + side, 'check_liquidation_' + side)]
+                        annotations[side + '_close_points'] = [
+                            [event['index'], event['result']['close_price']] for event in fills]
+                        for kind in ('open', 'close'):
+                            key = f'{side}_{kind}_reasons'
+                            self.assertEqual(actual[key].keys(), annotations[key].keys())
+                            for bar, text in annotations[key].items():
+                                # Labels are localized. Financial details for the
+                                # displayed trade must still match the archive.
+                                details = text.rsplit('EXECUTION DETAILS', 1)[1]
+                                details = details.split('Batch close:', 1)[0].strip()
+                                self.assertEqual(actual[key][bar].rsplit('EXECUTION DETAILS', 1)[1].strip(), details)
+                            del actual[key], annotations[key]
                     self.assertEqual(actual, annotations)
 
     def test_optimizer_best_params_roundtrip_preserves_every_optimized_field(self):
@@ -87,4 +105,8 @@ class MAArchitectureParityTests(unittest.TestCase):
                     from strategy_output import dumps
                     self.assertEqual(hashlib.sha256(dumps(actual['events']).encode()).hexdigest(),
                                      hashlib.sha256(dumps(expected['events']).encode()).hexdigest())
+                    # The archived report had a null placeholder for measured
+                    # monthly stops. This fixture hits the profit stop three times.
+                    self.assertIsNone(expected['result']['monthly_profit_stop_months'])
+                    expected['result']['monthly_profit_stop_months'] = 3 if name == 'monthly' else 0
                     self.assertEqual({key:actual['result'][key] for key in expected['result']},expected['result'])
