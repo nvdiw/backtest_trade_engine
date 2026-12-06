@@ -289,7 +289,8 @@ def publish(directory, protocol, folds, phase, current=None, error=None):
 
 
 def _walk_forward_selection(args):
-    policy = STABILITY_POLICY if optimizer()._adapter_from_args(args).identifier == 'ma_strategy:ma_strategy' else POLICY
+    adapter = optimizer()._adapter_from_args(args)
+    policy = adapter.optimizer_capability('walk_forward_selection_policy', POLICY)
     return selection_budget(args.tests, args.monthly_train_months, policy=policy)
 
 

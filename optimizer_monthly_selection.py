@@ -14,6 +14,8 @@ RETURN_SCALE = 5.0  # Percentage points, fixed before any reporting month.
 
 
 def selection_budget(budget, months, *, policy=POLICY):
+    if policy not in (POLICY, STABILITY_POLICY):
+        raise ValueError(f'Unknown walk-forward selection policy: {policy}')
     finalists = min(8, budget // (months + 1))
     # Keep small diagnostics usable when the budget cannot compare two sets.
     finalists = finalists if finalists >= 2 else 0
@@ -55,7 +57,8 @@ def training_monthly_evidence(result, months, *, min_trades, max_drawdown):
         return None
     trades = finite_number(result.get('closed_trades'))
     drawdown = finite_number(result.get('maximum_drawdown'))
-    if (finite_number(result.get('total_profit_percent')) is None
+    reported_return = finite_number(result.get('total_profit_percent'))
+    if (reported_return is None
             or trades is None or not trades.is_integer() or trades <= 0 or trades < min_trades
             or drawdown is None or (max_drawdown is not None and abs(drawdown) > max_drawdown)
             or finite_number(result.get('liquidations', 0)) != 0):
@@ -70,7 +73,10 @@ def training_monthly_evidence(result, months, *, min_trades, max_drawdown):
     fractions = [finite_number(value) for value in returns]
     if any(value is None or value < -1 for value in fractions):
         return None
-    return _return_evidence([100 * value for value in fractions], STABILITY_POLICY)
+    evidence = _return_evidence([100 * value for value in fractions], STABILITY_POLICY)
+    if not math.isclose(evidence['total_profit_percent'], reported_return, abs_tol=1e-6, rel_tol=1e-9):
+        return None
+    return evidence
 
 
 def monthly_evidence(results, *, min_trades, max_drawdown, policy=POLICY):

@@ -889,6 +889,7 @@ def optimizer_auto_search_space(grid, tune):
 
 
 OPTIMIZER_CAPABILITIES = {
+    'walk_forward_selection_policy': 'ma-training-monthly-stability-v2',
     'directional_profile': 'directional',
     'directional_phases': tuple((f'{side}_{name}', f'{side}_{profile}')
         for name, profile in STAGED_AUTO_PHASES for side in ('long', 'short')) + (('portfolio', 'portfolio'),),

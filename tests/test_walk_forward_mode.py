@@ -20,6 +20,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WalkForwardTests(unittest.TestCase):
+    def test_continuous_training_returns_must_reconcile_before_ranking(self):
+        from optimizer_monthly_selection import training_monthly_evidence
+        months = ['2025-01', '2025-02']
+        result = dict(total_profit_percent=8., maximum_drawdown=-10., closed_trades=8,
+                      monthly_returns=[.2, -.1], monthly_return_months=months,
+                      monthly_full_observed_months=2, monthly_partial_months=0)
+        def score(value):
+            return training_monthly_evidence(value, months, min_trades=1, max_drawdown=35.)
+        self.assertAlmostEqual(score(result)['total_profit_percent'], 8.)
+        self.assertIsNone(score({**result, 'total_profit_percent': -12.}))
+
     def setUp(self):
         temporary = ROOT / 'outputs/_tmp'
         temporary.mkdir(parents=True, exist_ok=True)
