@@ -9,6 +9,14 @@ from trade_engine import TradeEngine, AccountState
 
 
 class MonthlyReportingTests(unittest.TestCase):
+    def test_numpy_monthly_series_retains_zero_and_multiple_observations(self):
+        import numpy as np
+        for values in ((0.,), (.1, 0.)):
+            end = '2025-02-01' if len(values) == 1 else '2025-03-01'
+            summary, rows = monthly_report('2025-01-01', end, np.array(values), 8.)
+            self.assertEqual(summary['monthly_observed_months'], len(values))
+            self.assertEqual([r['net_return_percent'] for r in rows], [v * 100 for v in values])
+
     def test_ten_months_eight_targets_met(self):
         summary, rows = monthly_report('2025-01-01', '2025-11-01', [.08] * 8 + [.03, -.01], 8)
         self.assertEqual(summary['calendar_months'], 10)

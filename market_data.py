@@ -214,8 +214,8 @@ class MarketDataSource:
 
     def load(self, start: Any, end: Any, warmup_candles: int = 0) -> dict[str, Any]:
         from market_identity import validate_market_identity
-        identity = validate_market_identity(self.data_file, self.timeframe)
         interval = self.interval()
+        identity = validate_market_identity(self.data_file, timeframe_label(interval))
         start_index = self.resolve_index(start)
         end_index = self.resolve_index(end)
         if end_index <= start_index:
@@ -286,14 +286,13 @@ def _load_market_window(
     open_time_values = np.char.replace(np.datetime_as_string(
         open_time_ns.astype('datetime64[ns]'), unit='us'), 'T', ' ').tolist()
     warmup_offset = start_index - data_start
+    prices = {name.lower(): frame[name].to_numpy(dtype=float)
+              for name in ('Open', 'High', 'Low', 'Close', 'Volume')}
+    validate_ohlcv(prices)
     history = {
-        "open_prices": frame["Open"].to_numpy(dtype=float),
-        "close_prices": frame["Close"].to_numpy(dtype=float),
+        **{name + '_prices': values for name, values in prices.items()},
         "open_times": open_time_values,
         "close_times": close_time_values,
-        "low_prices": frame["Low"].to_numpy(dtype=float),
-        "high_prices": frame["High"].to_numpy(dtype=float),
-        "volume_prices": frame["Volume"].to_numpy(dtype=float),
         "open_time_ns": open_time_ns,
     }
     source = MarketDataSource(path_key, timeframe)
@@ -309,6 +308,15 @@ def _load_market_window(
         **{name: values[warmup_offset:] for name, values in history.items()},
         **{f"history_{name}": values for name, values in history.items()},
     }
+
+
+def validate_ohlcv(arrays):
+    if any(not np.isfinite(values).all() for values in arrays.values()):
+        raise ValueError('OHLCV must be finite')
+    if ((arrays['low'] <= 0).any() or (arrays['volume'] < 0).any()
+            or (arrays['high'] < np.maximum(arrays['open'], arrays['close'])).any()
+            or (arrays['low'] > np.minimum(arrays['open'], arrays['close'])).any()):
+        raise ValueError('invalid positive OHLC / nonnegative volume geometry')
 
 
 __all__ = [

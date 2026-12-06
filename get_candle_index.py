@@ -1,18 +1,12 @@
 import pandas as pd
-from functools import lru_cache
 from pathlib import Path
+from market_data import MarketDataSource
 
 DATA_FILE = Path(__file__).resolve().parent / "data_candle" / "btc_15m_data_2018_to_2026.csv"
 
 
-@lru_cache(maxsize=1)
 def _open_times():
-    """Load the timestamp index only when a date lookup is actually requested."""
-    return pd.read_csv(
-        DATA_FILE,
-        usecols=["Open time"],
-        parse_dates=["Open time"],
-    )["Open time"]
+    return MarketDataSource(DATA_FILE).open_times()
 
 # get candle index
 def get_candle_index(date, time=None):
@@ -33,10 +27,7 @@ def get_candle_index(date, time=None):
     open_times = _open_times()
 
     def _to_index(d, t=None):
-        if t:
-            target = pd.to_datetime(f"{d} {t}")
-        else:
-            target = pd.to_datetime(d)
+        target = pd.to_datetime(f"{d} {t}" if t else d, utc=True).tz_localize(None)
         return open_times.searchsorted(target)
 
     # ===== RANGE MODE =====
@@ -65,12 +56,11 @@ def get_month_start_indices(start_idx: int, end_idx: int, just_index : bool):
     """
 
     window = _open_times().iloc[start_idx:end_idx]
-    first_day_rows = window[window.dt.day.eq(1)]
-    month_keys = first_day_rows.dt.strftime("%Y-%m")
+    month_keys = window.dt.strftime("%Y-%m")
     keep = ~month_keys.duplicated()
     month_starts = list(zip(
         month_keys[keep].tolist(),
-        first_day_rows.index[keep].tolist(),
+        window.index[keep].tolist(),
     ))
 
     if just_index:

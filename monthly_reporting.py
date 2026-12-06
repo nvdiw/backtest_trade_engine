@@ -26,7 +26,7 @@ def monthly_report(start, end, returns, target=8.0, month_labels=None):
         raise ValueError('Invalid monthly reporting target or date bounds')
     # End is exclusive, as returned by the market loader.
     months = pd.period_range(start, end - pd.Timedelta(nanoseconds=1), freq='M') if end > start else []
-    values = list(returns or [])
+    values = list(returns) if returns is not None else []
     labels = list(month_labels) if month_labels is not None else [str(month) for month in months]
     if month_labels is not None:
         labels = [str(label) for label in labels]

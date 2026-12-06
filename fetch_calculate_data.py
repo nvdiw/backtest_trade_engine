@@ -1,4 +1,5 @@
 import pandas as pd
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -10,53 +11,30 @@ def fetch_all_data(start: int, end: int):
     if start is None or end is None or end <= start:
         return None
 
-    rows_to_read = end - start
-    data = pd.read_csv(
-        DATA_FILE,
-        skiprows=range(1, start + 1),
-        nrows=rows_to_read,
-        usecols=['Open time', 'Close time', 'Open', 'Close', 'Low', 'High', 'Volume'],
-    )
+    from market_data import MarketDataSource
+    data = MarketDataSource(DATA_FILE, '15m').load(start, end)
+    closed = pd.to_datetime(data['close_times'], utc=True) - pd.Timedelta(milliseconds=1)
 
     return {
-        "Open time": data['Open time'].tolist(),
-        "Close time": data['Close time'].tolist(),
-        "Open": data['Open'].to_numpy(dtype=float),
-        "Close": data['Close'].to_numpy(dtype=float),
-        "Low": data['Low'].to_numpy(dtype=float),
-        "High": data['High'].to_numpy(dtype=float),
-        "Volume": data['Volume'].to_numpy(dtype=float)
+        "Open time": data['open_times'],
+        "Close time": closed.strftime('%Y-%m-%d %H:%M:%S.%f').tolist(),
+        **{name: data[name.lower() + '_prices'] for name in ('Open', 'Close', 'Low', 'High', 'Volume')},
     }
 
 
 # Calculate Trade Duration
 def trade_duration(open_time: str, close_time: str):
-    # format: YYYY-MM-DD HH:MM:SS.microseconds
+    """Return elapsed whole days/hours/minutes for ISO-like timestamps."""
 
-    def parse(t):
-        t = t.strip()
-        date, time = t.split(" ")
-        y, m, d = map(int, date.split("-"))
-        h, mi, s = time.split(":")
-        s = int(float(s))  # drop microseconds
-        return y, m, d, int(h), int(mi), s
+    def parse(value):
+        text = str(value).strip().replace("Z", "+00:00")
+        parsed = datetime.fromisoformat(text)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
 
-    def to_seconds(y, m, d, h, mi, s):
-        # days per month (no leap year handling for simplicity)
-        mdays = [31,28,31,30,31,30,31,31,30,31,30,31]
-
-        days = y * 365 + sum(mdays[:m-1]) + (d - 1)
-        return days * 86400 + h * 3600 + mi * 60 + s
-
-    o = to_seconds(*parse(open_time))
-    c = to_seconds(*parse(close_time))
-
-    diff = c - o
-
-    days = diff // 86400
-    diff %= 86400
-    hours = diff // 3600
-    diff %= 3600
-    minutes = diff // 60
-
+    seconds = max(0, int((parse(close_time) - parse(open_time)).total_seconds()))
+    days, remainder = divmod(seconds, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes = remainder // 60
     return days, hours, minutes

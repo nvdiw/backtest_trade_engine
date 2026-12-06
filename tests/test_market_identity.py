@@ -38,6 +38,26 @@ class MarketIdentityTest(unittest.TestCase):
         self.assertEqual(market_identity(self.path)['market_status'],'unverified')
         self.assertEqual(validate_market_identity(self.path)['market'],'unknown')
 
+    def test_auto_and_equivalent_explicit_intervals_check_verified_timeframe(self):
+        self.mark('spot')
+        self.assertEqual(MarketDataSource(self.path, '15min').load(0, 3)['timeframe'], '15m')
+        path = self.path.with_suffix('.source.json')
+        declaration = json.loads(path.read_text())
+        path.write_text(json.dumps({**declaration, 'timeframe': '1m'}))
+        with self.assertRaisesRegex(ValueError, 'timeframe'):
+            MarketDataSource(self.path, 'auto').load(0, 3)
+
+    def test_default_loader_rechecks_market_identity(self):
+        from unittest.mock import patch
+        from trade_engine import TradeEngine
+        with patch('fetch_calculate_data.DATA_FILE', self.path), patch('get_candle_index.DATA_FILE', self.path), \
+                patch.dict('os.environ', {'BTE_DATA_FILE': '', 'BTE_TIMEFRAME': ''}):
+            self.mark('spot')
+            self.assertEqual(len(TradeEngine.load_market_data(0, 3)['close_prices']), 3)
+            self.mark('mixed')
+            with self.assertRaisesRegex(ValueError, 'ترکیبی'):
+                TradeEngine.load_market_data(0, 3)
+
     def test_hash_bound_identity_is_carried_with_loaded_window(self):
         self.mark()
         result=MarketDataSource(self.path,'15m').load('2025-01-01','2025-01-02')

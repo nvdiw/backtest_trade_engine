@@ -49,6 +49,15 @@ class MarketCacheInvalidationTests(unittest.TestCase):
     def test_unchanged_source_reuses_market_window(self):
         self.assertIs(self.load(), self.load())
 
+    def test_invalid_price_or_volume_in_warmup_is_rejected(self):
+        for column, value in (('Close', float('nan')), ('Low', 102.), ('Volume', -1.)):
+            with self.subTest(column=column):
+                frame = self.frame.copy()
+                frame.loc[0, column] = value
+                self.rewrite(frame)
+                with self.assertRaisesRegex(ValueError, 'OHLC'):
+                    self.source.load(1, 8, warmup_candles=1)
+
     def test_different_explicit_sources_never_share_market_windows(self):
         first = self.load()
         second = TradeEngine.load_market_data(0, 8, data_file=self.other, timeframe='15m')

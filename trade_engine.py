@@ -4,7 +4,6 @@ import os
 import math
 import json
 from pathlib import Path
-from datetime import datetime, timezone
 from functools import lru_cache
 from dataclasses import dataclass, field, fields
 from typing import Literal, Optional
@@ -14,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from chart_renderer import render_backtest_chart
-from fetch_calculate_data import fetch_all_data
+from fetch_calculate_data import fetch_all_data, trade_duration
 from get_candle_index import get_candle_index, get_month_start_indices
 from market_data import MarketDataSource
 from trade_csv_logger import TradeCSVLogger
@@ -182,24 +181,6 @@ class AccountState:
 _ACCOUNT_STATE_FIELD_NAMES = tuple(item.name for item in fields(AccountState))
 
 
-# Calculate Trade Duration
-def trade_duration(open_time: str, close_time: str):
-    """Return elapsed whole days/hours/minutes for ISO-like timestamps."""
-
-    def parse(value):
-        text = str(value).strip().replace("Z", "+00:00")
-        parsed = datetime.fromisoformat(text)
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc)
-
-    seconds = max(0, int((parse(close_time) - parse(open_time)).total_seconds()))
-    days, remainder = divmod(seconds, 86400)
-    hours, remainder = divmod(remainder, 3600)
-    minutes = remainder // 60
-    return days, hours, minutes
-
-
 # Trade engine for execution and backtest lifecycle concerns.
 class TradeEngine:
     """Own the non-strategy side of a backtest.
@@ -309,23 +290,29 @@ class TradeEngine:
         candidate. Resolve runtime overrides and file revisions before lookup.
         """
         from runtime_settings import market_selection, apply_process_policy
+        from fetch_calculate_data import DATA_FILE
         apply_process_policy()
         data_file, timeframe = market_selection(data_file, timeframe)
         # The no-argument branch preserves the legacy MA loader and its public
         # test/mocking surface.  Plug-in strategies pass their own DATA_FILE and
         # TIMEFRAME and are completely independent of the 15-minute dataset.
-        if data_file is not None:
-            return MarketDataSource(data_file, timeframe).load(
+        if data_file is not None or timeframe is not None:
+            return MarketDataSource(data_file or DATA_FILE, timeframe).load(
                 start=start,
                 end=end,
                 warmup_candles=warmup_candles,
             )
 
-        return TradeEngine._load_legacy_market_data(start, end, warmup_candles)
+        from market_identity import revision
+        file = Path(DATA_FILE).resolve()
+        sidecar = file.with_suffix('.source.json')
+        source_key = (str(file), revision(file) if file.exists() else None,
+                      revision(sidecar) if sidecar.exists() else None)
+        return TradeEngine._load_legacy_market_data(start, end, warmup_candles, source_key)
 
     @staticmethod
     @lru_cache(maxsize=4)
-    def _load_legacy_market_data(start, end, warmup_candles):
+    def _load_legacy_market_data(start, end, warmup_candles, source_key):
         """Preserve the no-source loader and its legacy mocking surface."""
         start_index = get_candle_index(start) if isinstance(start, str) else int(start)
         end_index = get_candle_index(end) if isinstance(end, str) else int(end)
@@ -341,7 +328,7 @@ class TradeEngine:
         warmup_offset = start_index - data_start_index
 
         close_times = (
-            pd.to_datetime(all_data["Close time"], utc=True)
+            pd.to_datetime(all_data["Close time"], utc=True, format="mixed")
             + pd.Timedelta(milliseconds=1)
         ).strftime("%Y-%m-%d %H:%M:%S.%f").tolist()
         try:
@@ -1972,7 +1959,7 @@ class TradeEngine:
         wins = int(account.total_wins)
         losses = int(account.total_losses)
         win_rate = wins * 100.0 / closed_trades if closed_trades else 0.0
-        monthly_returns = [float(value) for value in (monthly_returns or ())]
+        monthly_returns = [float(value) for value in monthly_returns] if monthly_returns is not None else []
         profit_months = sum(value > 0 for value in monthly_returns)
         loss_months = sum(value < 0 for value in monthly_returns)
         profit_more_than_8 = sum(value >= 0.08 for value in monthly_returns)

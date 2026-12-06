@@ -4,6 +4,7 @@ from indicators import (wilder, atr_wilder, ema_unrounded, rsi_wilder, adx_wilde
 from collections import OrderedDict
 from dataclasses import asdict
 from pathlib import Path
+from market_data import validate_ohlcv
 from strategies._shared.directional import directional_config, SIDES
 import numpy as np
 
@@ -30,6 +31,16 @@ def segment_features(high, low, close, volume, cfg):
     return result
 
 
+def validated_history(market, interval_ns):
+    arrays = {name: np.asarray(market[f'history_{name}_prices'], dtype=float)
+              for name in ('open', 'high', 'low', 'close', 'volume')}
+    validate_ohlcv(arrays)
+    ns = market['history_open_time_ns']
+    if (np.diff(ns) <= 0).any() or (np.diff(ns) % interval_ns).any():
+        raise ValueError('candles must increase on the 15-minute grid')
+    return arrays, ns
+
+
 def prepare_features(market, cfg, interval_ns):
     if hasattr(cfg, 'DIRECTIONAL_FIELDS'):
         shared = cfg.__shared_config_type__
@@ -45,17 +56,7 @@ def prepare_features(market, cfg, interval_ns):
     key = (str(market['data_file']), stat.st_mtime_ns, stat.st_size, market['data_start'], market['end'],
            interval_ns, type(cfg).__name__, tuple((k, v) for k, v in asdict(cfg).items() if k in indicator_keys))
     if key not in _CACHE:
-        arrays = {name: np.asarray(market[f'history_{name}_prices'], dtype=float)
-                  for name in ('open', 'high', 'low', 'close', 'volume')}
-        if any(not np.isfinite(v).all() for v in arrays.values()):
-            raise ValueError('OHLCV must be finite')
-        if (any((arrays[k] <= 0).any() for k in ('open', 'high', 'low', 'close'))
-            or (arrays['volume'] < 0).any() or (arrays['high'] < np.maximum(arrays['open'], arrays['close'])).any()
-            or (arrays['low'] > np.minimum(arrays['open'], arrays['close'])).any()):
-            raise ValueError('invalid positive OHLC / nonnegative volume geometry')
-        ns = market['history_open_time_ns']
-        if (np.diff(ns) <= 0).any() or (np.diff(ns) % interval_ns).any():
-            raise ValueError('candles must increase on the 15-minute grid')
+        arrays, ns = validated_history(market, interval_ns)
         edges = np.r_[0, np.flatnonzero(np.diff(ns) != interval_ns) + 1, len(ns)]
         combined = {}
         for start, end in zip(edges[:-1], edges[1:]):
