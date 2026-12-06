@@ -1,4 +1,4 @@
-"""Market/execution/report wiring for the three 15-minute plugins."""
+"""Shared market, execution and report wiring for 15-minute plugins."""
 from dataclasses import asdict, replace
 import importlib
 from pathlib import Path
@@ -23,7 +23,7 @@ def prepare_research_backtest(module_name, cfg, start=0, end='latest', *, data_f
         timeframe=None, optimize=None, output_dir=None, trace=False, write_excel=True,
         write_chart=True, show_chart=False, chart_file=None, plot_max_candles=500,
         use_indicator_warmup=True, indicator_warmup_candles=None, research=False, verbose=False,
-        write_trades=True):
+        write_trades=True, feature_builder=prepare_features):
     plugin = importlib.import_module(module_name)
     if optimize is not None:
         cfg = replace(cfg, optimize=bool(optimize))
@@ -42,12 +42,13 @@ def prepare_research_backtest(module_name, cfg, start=0, end='latest', *, data_f
         raise ValueError('No candles in the selected range')
     if market['open_time_ns'][-1] + source.interval().value > pd.Timestamp.now(tz='UTC').value:
         raise ValueError('The selected range includes an incomplete/future candle')
-    indicators = prepare_features(market, cfg, source.interval().value)
+    indicators = feature_builder(market, cfg, source.interval().value)
     output_dir = Path(output_dir or Path('outputs') / plugin.OUTPUT_SLUG / 'backtest')
     if not cfg.optimize:
         claim_output(output_dir, plugin.IDENTIFIER, 'backtest')
     engine = BacktestExecution(first_balance=cfg.balance, tactical_balance=cfg.balance,
         leverage=cfg.leverage, market=market, strategy_name=plugin.DISPLAY_NAME,
+        symbol=market.get('market_identity', {}).get('market_symbol'),
         optimize=cfg.optimize, verbose=verbose and not cfg.optimize,
         write_trades=write_trades and not cfg.optimize, write_excel=write_excel and not cfg.optimize,
         output_dir=output_dir, fee_rate=cfg.fee_rate, slippage_rate=cfg.slippage_rate,

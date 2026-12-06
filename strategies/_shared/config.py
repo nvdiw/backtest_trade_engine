@@ -81,9 +81,11 @@ def build_config(cls, tune=None):
                  'pullback_tolerance_atr', 'breakout_buffer_atr', 'min_volume_ratio'):
         if hasattr(config, name) and getattr(config, name) < 0:
             raise ValueError(f'{name} must be nonnegative')
-    if hasattr(config, 'fast_ema_period'):
-        if config.fast_ema_period >= config.slow_ema_period or not 50 <= config.rsi_confirmation < 100:
-            raise ValueError('fast EMA must be below slow EMA; RSI confirmation must be in [50, 100)')
+    if hasattr(config, 'fast_ema_period') and hasattr(config, 'slow_ema_period'):
+        if config.fast_ema_period >= config.slow_ema_period:
+            raise ValueError('fast EMA must be below slow EMA')
+    if hasattr(config, 'rsi_confirmation') and not 50 <= config.rsi_confirmation < 100:
+        raise ValueError('RSI confirmation must be in [50, 100)')
     if hasattr(config, 'rsi_extreme'):
         if not 0 < config.rsi_extreme < 50 or not 0 < config.max_adx <= 100:
             raise ValueError('invalid RSI extreme or ADX ceiling')
