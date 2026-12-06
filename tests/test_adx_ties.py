@@ -3,7 +3,7 @@ from decimal import Decimal
 import unittest
 import numpy as np
 
-from indicators import Indicator
+from indicators import Indicator, adx_wilder
 from tests.test_indicators import legacy_adx
 
 
@@ -29,6 +29,17 @@ def decimal_adx(high,low,close,period):
 
 
 class ADXTickTieTests(unittest.TestCase):
+    def test_wilder_seed_and_direction_on_flat_symmetric_and_rising_quotes(self):
+        periods = 3
+        steps = np.arange(10)
+        for high, low, expected in (
+                (np.ones(10), np.ones(10), 0.),
+                ((1432 + 2 * steps) * 1e-8, (1421 - 2 * steps) * 1e-8, 0.),
+                ((1432 + 3 * steps) * 1e-8, (1421 - 2 * steps) * 1e-8, 100.)):
+            result = adx_wilder(high, low, (high + low) / 2, periods)
+            self.assertTrue(np.isnan(result[:5]).all())
+            np.testing.assert_allclose(result[5:], expected)
+
     def fixture(self):
         tick=Decimal('0.00000001');high=[Decimal('0.00001432')];low=[Decimal('0.00001421')]
         for i in range(1,80):

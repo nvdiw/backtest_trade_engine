@@ -26,6 +26,21 @@ def _round_6(value):
     return round(value, 6)
 
 
+def _directional_moves(high, low, *, legacy=False):
+    up = np.diff(high)
+    down = -np.diff(low)
+    if legacy:
+        up_stronger, down_stronger = up > down, down > up
+    else:
+        # Equal decimal moves can differ by a few binary ULPs after
+        # subtraction. Scale the tie tolerance to the original quotes.
+        scale = np.maximum.reduce((np.abs(high[1:]), np.abs(high[:-1]),
+                                   np.abs(low[1:]), np.abs(low[:-1])))
+        tolerance = 4 * np.finfo(float).eps * scale
+        up_stronger, down_stronger = up - down > tolerance, down - up > tolerance
+    return np.where(up_stronger & (up > 0), up, 0.), np.where(down_stronger & (down > 0), down, 0.)
+
+
 class Indicator:
     def __init__(self, close_prices, period=None, *, legacy_rounding=False):
         self.close_prices = close_prices
@@ -106,23 +121,7 @@ class Indicator:
                 np.abs(high[1:] - close[:-1]),
                 np.abs(low[1:] - close[:-1]),
             ))
-            up_move = high[1:] - high[:-1]
-            down_move = low[:-1] - low[1:]
-            if self.legacy_rounding:
-                up_stronger = up_move > down_move
-                down_stronger = down_move > up_move
-            else:
-                # Equal decimal tick movements can differ by a few binary ULPs
-                # after subtraction, especially when PEPE quotes are rescaled.
-                # Resolve only that subtraction uncertainty as a tie; never use
-                # a fixed price epsilon which would suppress small real ticks.
-                scale = np.maximum.reduce((np.abs(high[1:]), np.abs(high[:-1]),
-                                           np.abs(low[1:]), np.abs(low[:-1])))
-                tolerance = 4 * np.finfo(float).eps * scale
-                up_stronger = (up_move - down_move) > tolerance
-                down_stronger = (down_move - up_move) > tolerance
-            plus_dm[1:] = np.where(up_stronger & (up_move > 0), up_move, 0.0)
-            minus_dm[1:] = np.where(down_stronger & (down_move > 0), down_move, 0.0)
+            plus_dm[1:], minus_dm[1:] = _directional_moves(high, low, legacy=self.legacy_rounding)
 
         alpha = 1 / period
         tr_smooth = pd.Series(tr).ewm(alpha=alpha, adjust=False).mean()
@@ -353,15 +352,17 @@ def rsi_wilder(close, period=14):
 
 
 def adx_wilder(high, low, close, period=14):
-    high, low = pd.Series(high, dtype=float), pd.Series(low, dtype=float)
-    up, down = high.diff(), -low.diff()
-    plus = up.where((up > down) & (up > 0), 0.)
-    minus = down.where((down > up) & (down > 0), 0.)
-    plus.iloc[0] = minus.iloc[0] = np.nan
+    high, low, close = (np.asarray(values, dtype=float) for values in (high, low, close))
+    if not (high.ndim == low.ndim == close.ndim == 1 and len(high) == len(low) == len(close)):
+        raise ValueError('ADX needs aligned one-dimensional OHLC')
+    if not len(close):
+        return np.array([], dtype=float)
+    plus, minus = _directional_moves(high, low)
     atr = wilder(true_range(high, low, close), period)
-    plus_di, minus_di = 100 * wilder(plus, period) / atr, 100 * wilder(minus, period) / atr
+    plus_di = 100 * wilder(np.r_[np.nan, plus], period) / atr
+    minus_di = 100 * wilder(np.r_[np.nan, minus], period) / atr
     denom = plus_di + minus_di
-    dx = (100 * (plus_di - minus_di).abs() / denom.replace(0, np.nan)).mask(denom == 0, 0.)
+    dx = (100 * (plus_di - minus_di).abs() / denom.replace(0, np.nan)).mask((denom == 0) | (atr == 0), 0.)
     return wilder(dx, period).to_numpy()
 
 
