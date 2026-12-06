@@ -27,7 +27,6 @@ class PackageContractTests(unittest.TestCase):
                 if 'legacy_entrypoint' in plugin:
                     self.assertIs(adapter.module, importlib.import_module(legacy.split(':')[0]))
                 self.assertEqual(Path(adapter.module.__file__).parent, plugin['directory'])
-                self.assertTrue((plugin['directory']/'__main__.py').is_file())
                 for profile in adapter.profile_sources():
                     self.assertEqual(adapter.profile_source(profile, adapter.timeframe).parent,
                                      plugin['directory']/'profiles')

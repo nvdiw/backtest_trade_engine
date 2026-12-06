@@ -223,7 +223,8 @@ assert.equal(time.shortDate('2025-11-01'),'2025-11-01');
             with self.subTest(mode=mode):
                 plan = self.manager.plan(self.request(mode=mode, tests=4, workers=1))
                 if mode == 'backtest':
-                    args = build_parser('example').parse_args(plan['command'][4:])
+                    self.assertEqual(plan['command'][3:5], ['strategies._shared.cli', 'example_strategy:run'])
+                    args = build_parser('example').parse_args(plan['command'][5:])
                     self.assertFalse(args.show_chart)
                     self.assertTrue(args.no_chart)
                 else:
@@ -267,12 +268,10 @@ assert.equal(time.shortDate('2025-11-01'),'2025-11-01');
     def test_real_example_subprocess_freezes_params_and_generates_result(self):
         # The executable code comes from this checkout, data and artifacts from the
         # temporary output workspace. This is a real CLI call, not a mocked engine.
-        original = self.manager.plan(self.request(overrides={'period':4}))
-        original['command'][0:4] = [sys.executable,'-u','-m','strategies.example']
         env = os.environ.copy()
         env['PYTHONPATH'] = str(ROOT)
-        with patch.dict(os.environ,env), patch.object(self.manager,'plan',return_value=original):
-            run = self.manager.start(self.request())
+        with patch.dict(os.environ, env):
+            run = self.manager.start(self.request(overrides={'period': 4}))
             finished = self.wait_done(run['id'])
         detail = self.manager.detail(run['id'])
         self.assertEqual(finished['status'],'completed',detail['log'])

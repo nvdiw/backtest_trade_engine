@@ -155,3 +155,9 @@ def main(specification, argv=None):
     except (ValueError, TypeError, OSError) as exc:
         console.fail(exc)
         parser.error(str(exc))
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2:
+        raise SystemExit('Usage: python -m strategies._shared.cli STRATEGY [OPTIONS]')
+    main(sys.argv[1], sys.argv[2:])

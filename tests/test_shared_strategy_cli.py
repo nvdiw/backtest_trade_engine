@@ -140,7 +140,7 @@ class SharedStrategyCliTests(unittest.TestCase):
             with contextlib.redirect_stdout(stream):
                 result = main('example', self.arguments(root, 'example', '--quiet', '--print-result',
                     '--result-json', str(root / 'extra.json')))
-            self.assertEqual(json.loads(stream.getvalue()), json.loads((root / 'extra.json').read_text()))
+            self.assertEqual(json.loads(stream.getvalue()), json.loads((root / 'extra.json').read_text(encoding='utf-8')))
             self.assertEqual(json.loads(stream.getvalue())['closed_trades'], result['closed_trades'])
 
     def test_trace_uses_one_decision_schema_for_all_strategies(self):

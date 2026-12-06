@@ -36,8 +36,9 @@ def report_command(arguments):
     directory = campaign_folder(arguments[1])
     state = json.loads((directory / 'auto_state.json').read_text(encoding='utf-8'))
     if arguments[0] == 'report':
+        from optimizer_compat import LEGACY_STRATEGY_ID
         from strategy_workspace import claim_output
-        claim_output(directory, state['config'].get('strategy', 'ma_strategy:ma_strategy'), 'optimize')
+        claim_output(directory, state['config'].get('strategy', LEGACY_STRATEGY_ID), 'optimize')
         from campaign_reporting import publish_campaign
         from optimize import _write_auto_reports
         publish_campaign(directory, state, rebuild=True)

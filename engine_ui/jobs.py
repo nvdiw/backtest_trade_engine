@@ -149,7 +149,8 @@ class JobManager:
                 raise ValueError('نام نماد معتبر نیست.')
             common += ['--symbol', symbol]
         if mode == 'backtest':
-            command = [sys.executable, '-u', '-m', f'strategies.{strategy}', *common, '--no-show-chart', '--color', 'never']
+            command = [sys.executable, '-u', '-m', 'strategies._shared.cli', adapter.identifier,
+                       *common, '--no-show-chart', '--color', 'never']
             if request.get('trace', False):
                 command += ['--trace']
             if not request.get('excel', True):
