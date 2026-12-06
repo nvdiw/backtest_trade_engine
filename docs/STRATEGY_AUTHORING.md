@@ -77,6 +77,10 @@ The strategy implements `on_start(features)`, `on_candle(context)` and
 loads market data and returns a `BacktestJob`. The public `run(tune, start, end,
 **options)` builds config and runs the same job the adapter uses.
 
+Trade Desk launches the shared CLI using the entrypoint in `strategy.json`.
+The same entrypoint can be run with `python -m strategies._shared.cli NAME`.
+A package can add `__main__.py` for the convenience of running its module directly.
+
 ```text
 StrategyDecision → BacktestRunner → BacktestExecution → TradeEngine → financial_accounting
 ```
@@ -85,6 +89,12 @@ Strategy code owns signal rules. Shared execution owns balances, sizing, fills,
 fees, funding, liquidation, PnL, equity and exports. Preparation selects data and
 execution settings; it does not implement financial arithmetic. Use the generic
 runner result rather than calculating an independent score or report.
+
+For next-open, ATR-sized 15-minute strategies, `ResearchStrategy` and
+`prepare_research_backtest` provide this lifecycle and publication. The strategy
+can return a `decision` in its entry or exit checks with `scored_decision` from
+`chart_contract`. The shared chart has the signal explanation and the engine's
+settled trade figures. The same ledger supplies trade CSV and summary exports.
 
 Implement only what your strategy needs. Example has no staged, directional,
 continuation, inheritance, migration, custom reporting or CSV hooks. Add candidate
