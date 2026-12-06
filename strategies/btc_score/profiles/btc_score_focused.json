@@ -1,0 +1,8 @@
+{
+  "breakout_lookback": [48, 96, 192],
+  "fast_ema_period": [48, 96],
+  "slow_ema_period": [288, 672, 1344],
+  "entry_score_threshold": [3, 4],
+  "exit_score_threshold": [1, 2],
+  "stop_atr_mult": [2.0, 3.5]
+}

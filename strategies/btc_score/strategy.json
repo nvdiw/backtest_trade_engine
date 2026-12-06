@@ -1,0 +1,4 @@
+{
+  "name": "btc_score",
+  "entrypoint": "strategies.btc_score.strategy:run"
+}
