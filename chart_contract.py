@@ -40,3 +40,16 @@ class ChartSpec:
     panels: tuple[ChartPanel, ...] = ()
     signals: Mapping[str, Sequence] = field(default_factory=dict)
     notes: str = ''
+    decision_report: bool = False
+
+
+def scored_decision(kind, label, score, threshold, components):
+    """Describe the score that caused a recorded intent."""
+    return dict(kind=kind, label=label, score=score, threshold=threshold,
+                components=[dict(code=code, label=text, points=points)
+                            for code, text, points in components])
+
+
+def rule_decision(kind, label, rules=()):
+    return dict(kind=kind, label=label,
+                components=[dict(code=code, label=text) for code, text in rules])

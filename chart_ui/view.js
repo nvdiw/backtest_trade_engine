@@ -2,6 +2,15 @@
 globalThis.startChartWorkspace = function (D) {
   'use strict';
   const M = globalThis.ChartViewModel, $ = id => document.getElementById(id), N = D.times.length;
+  const decisionReview = D.decision_report ? globalThis.TradeDecisionReport : null;
+  if (decisionReview) {
+    document.documentElement.classList.add('ma-trade-report');
+    const header = document.querySelector('.brand-heading');
+    header.querySelector('.brand-mark').replaceWith($('magnal-report-brand').content.cloneNode(true));
+    header.querySelector('.eyebrow').textContent = 'MAGNAL / BACKTEST';
+    $('review-anchor').hidden = false;
+    $('trade-focus-chart').textContent = 'نمایش روی چارت ↗';
+  }
   const palette = ['#78b5ff', '#f5bf77', '#c3a6ff', '#65d4b1', '#f38da2', '#e4d17a', '#e79ad4', '#62d1e5'];
   const uiFont = '"Vazirmatn", "Segoe UI", sans-serif';
   const paint = {bg: '#0b101b', plot: '#101927', text: '#edf2fa', muted: '#a2b3c9', grid: '#28384b',
@@ -29,6 +38,7 @@ globalThis.startChartWorkspace = function (D) {
   let tooltipContent = '';
   let measuring = false, measurePoints = [], rangeCache = null;
   let focusedTrade = null, focusDetails = null, focusReturn = null;
+  let focusPriceOverlays = false;
   const dirtyScenes = new Set(), inspectorRows = [];
   const viewHistory = [];
   const eventMap = new Map();
@@ -158,7 +168,9 @@ globalThis.startChartWorkspace = function (D) {
     });
     return lines;
   }
-  function activeSceneLines(scene) { return enabledLines(scene.lines); }
+  function activeSceneLines(scene) {
+    return decisionReview && focusedTrade && scene.price && !focusPriceOverlays ? [] : enabledLines(scene.lines);
+  }
   function makeButton(text, label, click) { const b = node('button', text); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = click; return b; }
   function restorePanel() {
     if (!expandedScene) return;
@@ -647,12 +659,18 @@ globalThis.startChartWorkspace = function (D) {
     $('trade-picker').replaceChildren();
     group.forEach(e => { const option = node('option', `${e.side} ${e.kind} · ${num(e.price)} · ${e.trade_id || e.reason}`); option.value = orderedEvents.indexOf(e); $('trade-picker').appendChild(option); });
     $('trade-picker').value = tradeIndex;
-    $('trade-title').textContent = `${event.side.toUpperCase()} ${event.kind.toUpperCase()} · ${event.trade_id || 'Execution'}`;
+    $('trade-title').textContent = decisionReview && event.decision
+      ? `${event.trade_id} · ${event.side.toUpperCase()}`
+      : `${event.side.toUpperCase()} ${event.kind.toUpperCase()} · ${event.trade_id || 'Execution'}`;
     $('trade-context').textContent = `${event.execution_time || D.times[event.bar]} UTC · Candle ${event.bar + 1} · ${group.length} execution(s) at this candle`;
     $('trade-text').textContent = M.eventText(event);
     $('trade-json').textContent = JSON.stringify(event, null, 2);
     $('trade-prev').disabled = tradeIndex <= 0; $('trade-next').disabled = tradeIndex >= orderedEvents.length - 1;
     const trade = tradeCatalog.byEvent.get(event);
+    if (decisionReview) {
+      decisionReview.explain($('trade-decision-detail'), trade, event, D);
+      $('trade-text').hidden = !!trade;
+    }
     if (trade) focusOnTrade(trade, event); else { if (focusedTrade) clearTradeFocus(); jump(event.bar); }
     $('trade-focus-chart').disabled = !trade; clearHover();
     if (!$('trade-dialog').open) $('trade-dialog').showModal();
@@ -662,6 +680,14 @@ globalThis.startChartWorkspace = function (D) {
     $('trade-focus').hidden = !focusedTrade;
     const selectedTrade = tradeCatalog.byEvent.get(orderedEvents[tradeIndex]) || tradeCatalog.byEvent.get((eventMap.get(selected) || [])[0]);
     $('focus-selected-trade').disabled = !selectedTrade;
+    if (decisionReview) {
+      decisionReview.focus($('focus-decision-review'), focusedTrade);
+      $('review-trade-details').hidden = !focusedTrade;
+      $('review-price-overlays').hidden = !focusedTrade;
+      $('review-price-overlays').setAttribute('aria-pressed', String(focusPriceOverlays));
+      document.documentElement.classList.toggle('review-clean-price', !!focusedTrade && !focusPriceOverlays);
+      $('focus-reasons').hidden = true;
+    }
     if (!focusedTrade) return;
     const f = focusDetails, index = tradeCatalog.trades.indexOf(focusedTrade);
     $('focus-title').textContent = `${focusedTrade.side.toUpperCase()} · ${focusedTrade.id ?? 'Trade ' + (index + 1)} · ${f.status}`;
@@ -669,13 +695,17 @@ globalThis.startChartWorkspace = function (D) {
     $('focus-entry-label').textContent = focusedTrade.entries.length > 1 ? 'Recorded average entry' : 'Entry price';
     const recorded = value => M.finite(value) ? num(value) : 'Not recorded';
     [['focus-entry', f.entryPrice], ['focus-exit', f.exitPrice], ['focus-stop', f.initialStop], ['focus-target', f.target], ['focus-fees', f.fees], ['focus-pnl', f.pnl]].forEach(([id, value]) => { $(id).textContent = recorded(value); });
+    if (decisionReview) {
+      $('focus-stop').parentElement.hidden = f.initialStop == null;
+      $('focus-target').parentElement.hidden = f.target == null;
+    }
     $('focus-pnl').className = M.finite(f.pnl) ? f.pnl >= 0 ? 'positive' : 'negative' : '';
     $('focus-reasons').textContent = `Entry: ${focusedTrade.entry?.reason || 'Not recorded'} · Exit: ${focusedTrade.exit?.reason || (f.status === 'Open' ? 'Still open' : 'Not recorded')}${f.exitStop != null ? ' · Stop at exit: ' + num(f.exitStop) : ''}`;
     const notes = [];
     if (f.pairing === 'sequence') notes.push('Matched by event order and side; no shared trade ID was recorded.');
     if (f.pairing === 'unmatched') notes.push('Entry execution could not be linked reliably; only recorded position / exit fields are shown.');
     if (focusedTrade.uncertain) notes.push('An ambiguous exit exists; this position cannot be confirmed open or closed.');
-    if (f.initialStop == null || f.target == null) notes.push('Missing stop / target values are not inferred.');
+    if (!decisionReview && (f.initialStop == null || f.target == null)) notes.push('Missing stop / target values are not inferred.');
     if (focusedTrade.entries.length > 1) notes.push(`${focusedTrade.entries.length} recorded entries in this position; ${f.entryPrice == null ? 'average entry was not recorded.' : 'entry line shows the recorded average.'}`);
     if (f.bars > 4000) notes.push('Trade exceeds the 4,000-candle drawing window; use Entry / Exit to navigate.');
     if (f.status === 'Open') notes.push('Fees and net realized PnL are unavailable until an exit receipt is recorded.');
@@ -730,10 +760,10 @@ globalThis.startChartWorkspace = function (D) {
       if (!M.finite(value)) return;
       const y = g.py(value); ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = 1.6; ctx.setLineDash(dashed ? [6, 3] : []);
       ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(Math.max(x1 + 1, x2), y); ctx.stroke(); ctx.setLineDash([]);
-      if (y >= g.top && y <= g.bottom) { ctx.font = '11px ' + uiFont; ctx.fillText(label + ' ' + num(value), Math.max(g.left + 5, x1 + 5), M.clamp(y - 5, g.top + 12, g.bottom - 4)); }
+      if (label && y >= g.top && y <= g.bottom) { ctx.font = '11px ' + uiFont; ctx.fillText(label + ' ' + num(value), Math.max(g.left + 5, x1 + 5), M.clamp(y - 5, g.top + 12, g.bottom - 4)); }
     };
-    level(f.entryPrice, focusedTrade.entries.length > 1 ? 'AVG ENTRY' : 'ENTRY', paint.accent, false);
-    level(f.exitPrice, 'EXIT', f.pnl == null || f.pnl >= 0 ? paint.green : paint.red);
+    level(f.entryPrice, decisionReview ? '' : focusedTrade.entries.length > 1 ? 'AVG ENTRY' : 'ENTRY', paint.accent, false);
+    level(f.exitPrice, decisionReview ? '' : 'EXIT', f.pnl == null || f.pnl >= 0 ? paint.green : paint.red);
     level(f.initialStop, 'INITIAL STOP', paint.red); level(f.target, 'TARGET', paint.green);
     if (f.exitStop !== f.initialStop) level(f.exitStop, 'STOP AT EXIT', paint.red);
     for (const [bar, value, label, color] of [[f.entryBar, f.entryPrice, 'IN', paint.accent], [f.exitBar, f.exitPrice, 'OUT', f.pnl == null || f.pnl >= 0 ? paint.green : paint.red]]) {
@@ -785,7 +815,8 @@ globalThis.startChartWorkspace = function (D) {
       const tr = node('tr'); tr.tabIndex = 0; tr.dataset.bar = e.bar; if (pinned && e.bar === selected) tr.classList.add('selected');
       const side = node('td'); side.appendChild(node('span', (e.side === 'long' ? '↑ ' : '↓ ') + e.side, 'side-badge ' + e.side));
       const action = node('td'); action.appendChild(node('span', e.kind, 'action-badge ' + e.kind));
-      tr.append(node('td', e.execution_time), side, action, node('td', num(e.price)), node('td', e.reason));
+      tr.append(node('td', e.execution_time), side, action, node('td', num(e.price)),
+        node('td', e.decision?.label || e.reason));
       const pnl = e.result?.profit, cell = node('td', num(pnl), M.finite(pnl) ? pnl >= 0 ? 'positive' : 'negative' : ''); tr.appendChild(cell);
       tr.onclick = () => openTrade(e); tr.onkeydown = event => { if (event.key === 'Enter') openTrade(e); }; fragment.appendChild(tr);
     });
@@ -840,8 +871,15 @@ globalThis.startChartWorkspace = function (D) {
     canvas.toBlob(blob => { if (blob) exportPreview(blob, 'visible_charts.png'); }, 'image/png');
   }
   $('title').textContent = D.title; $('run-context').textContent = `${D.symbol} · ${D.timeframe} · UTC · ${num(N)} candles`; $('notes').textContent = D.execution_notes;
-  [['closed_trades', 'Closed trades'], ['total_profit_percent', 'Net return %'], ['maximum_drawdown', 'Max drawdown %'], ['final_balance', 'Final balance'], ['open_positions', 'Open positions']].forEach(([name, label]) => {
-    const stat = node('div', null, 'stat'), value = D.summary[name]; stat.append(node('small', label), node('strong', num(value), name === 'total_profit_percent' ? value >= 0 ? 'positive' : 'negative' : '')); $('stats').appendChild(stat);
+  const statLabels = decisionReview
+    ? [['total_profit_percent', 'بازده خالص حساب'], ['maximum_drawdown', 'بیشترین افت'], ['final_balance', 'موجودی پایان']]
+    : [['closed_trades', 'Closed trades'], ['total_profit_percent', 'Net return %'], ['maximum_drawdown', 'Max drawdown %'], ['final_balance', 'Final balance'], ['open_positions', 'Open positions']];
+  const statNumber = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2});
+  statLabels.forEach(([name, label]) => {
+    const stat = node('div', null, 'stat'), value = D.summary[name];
+    const display = decisionReview && M.finite(value) ? statNumber.format(value) + (name === 'final_balance' ? '' : '%') : num(value);
+    stat.append(node('small', label), node('strong', display, name === 'total_profit_percent' ? value >= 0 ? 'positive' : 'negative' : ''));
+    $('stats').appendChild(stat);
   });
   $('params').textContent = JSON.stringify(D.parameters, null, 2); $('metrics').textContent = JSON.stringify(D.summary, null, 2);
   $('parameter-search').oninput = e => { const query = e.target.value.toLowerCase(); $('params').textContent = JSON.stringify(Object.fromEntries(Object.entries(D.parameters).filter(([name, value]) => `${name} ${value}`.toLowerCase().includes(query))), null, 2); };
@@ -864,6 +902,13 @@ globalThis.startChartWorkspace = function (D) {
     $('tools-menu').open = false;
   };
   $('focus-clear').onclick = clearTradeFocus;
+  if (decisionReview) {
+    $('review-trade-details').onclick = () => { if (focusedTrade) openTrade(focusedTrade.exit || focusedTrade.entry); };
+    $('review-price-overlays').onclick = () => {
+      focusPriceOverlays = !focusPriceOverlays; updateTradeFocus(); requestDraw();
+    };
+    decisionReview.mount($('decision-review'), D, tradeCatalog.trades, openTrade);
+  }
   $('focus-refit').onclick = () => { if (focusedTrade) focusOnTrade(focusedTrade); };
   $('focus-entry-jump').onclick = () => { if (focusDetails?.entryBar != null) jump(focusDetails.entryBar); };
   $('focus-exit-jump').onclick = () => { if (focusDetails?.exitBar != null) jump(focusDetails.exitBar); };

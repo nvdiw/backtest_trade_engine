@@ -95,13 +95,16 @@ def chart_payload(market, spec, chart, events, result, parameters):
         raise ValueError('Chart signals must match candle count')
     if any(not 0 <= event['bar'] < count for event in events):
         raise ValueError('Chart event is outside the candle window')
-    return plain(dict(title=result.get('strategy_name', 'Strategy'), timeframe=result.get('timeframe', ''),
+    payload = dict(title=result.get('strategy_name', 'Strategy'), timeframe=result.get('timeframe', ''),
         symbol=result.get('symbol', ''), times=market['open_times'], close_times=market['close_times'],
         candles={key: market[key + '_prices'] for key in ('open', 'high', 'low', 'close', 'volume') if key + '_prices' in market},
         indicators=indicators, overlays=spec.overlays, equity=equity, events=chart_events(events),
         signals=signals, parameters=parameters, summary=result,
         panels=[{'title': panel.title, 'series': panel.series, 'limits': panel.limits} for panel in panels],
-        execution_notes=spec.notes or 'Closed-candle signals; next-open fills. All times are UTC.'))
+        execution_notes=spec.notes or 'Closed-candle signals; next-open fills. All times are UTC.')
+    if getattr(spec, 'decision_report', False):
+        payload['decision_report'] = True
+    return plain(payload)
 
 
 def render_chart(market, spec, chart, events, result, parameters, path,
@@ -151,9 +154,19 @@ def write_html(payload, path, window=500):
         '__TITLE__': html.escape(payload['title']),
         '__WINDOW__': str(min(max(1, int(window)), 4000)),
         '__ENCODING__': encoding,
+        '__DECISION_STYLE__': '',
+        '__DECISION_SCRIPT__': '',
+        '__MAGNAL_MARK__': '',
     }
+    if payload.get('decision_report'):
+        tokens.update(
+            __DECISION_STYLE__=(UI_DIRECTORY / 'trade_review.css').read_text(encoding='utf-8'),
+            __DECISION_SCRIPT__=(UI_DIRECTORY / 'trade_review.js').read_text(encoding='utf-8'),
+            __MAGNAL_MARK__=base64.b64encode(
+                (UI_DIRECTORY.parent / 'candle_ui/brand/magnal-mark.webp').read_bytes()).decode('ascii'),
+        )
     # Replace template tokens once; tokens in user-provided labels remain data.
-    document = re.sub(r'__(?:DATA|TITLE|WINDOW|ENCODING)__', lambda match: tokens[match.group()], HTML)
+    document = re.sub('|'.join(tokens), lambda match: tokens[match.group()], HTML)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(document, encoding='utf-8')

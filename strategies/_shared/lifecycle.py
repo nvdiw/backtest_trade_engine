@@ -5,7 +5,7 @@ from dataclasses import asdict
 import math
 import numpy as np
 from strategy_contract import StrategyDecision, RiskOrder
-from chart_contract import execution_details
+from chart_contract import execution_details, rule_decision
 from generate_reason_text import generate_entry_reason_text, generate_close_reason_text
 from strategies._shared.directional import directional_config, SIDES
 
@@ -20,6 +20,8 @@ def detached(value):
 
 
 class ResearchStrategy:
+    explain_decisions = False
+
     def __init__(self, config):
         self.config = self.cfg = config
 
@@ -66,6 +68,9 @@ class ResearchStrategy:
     def exit_reason(self, i, position):
         return None
 
+    def exit_signal(self, i, position):
+        return self.exit_reason(i, position), {}
+
     def snapshot(self, i, side=None):
         names = [key for key in self.f if not key.startswith(('long_', 'short_'))]
         return {'bar': i, 'signal_time': str(self.market['close_times'][i]),
@@ -83,6 +88,15 @@ class ResearchStrategy:
             signal=signal or {}, checks=checks or {}, stop=self.stop, target=self.target,
             initial_distance=self.initial_distance, position=position.to_dict(), result=execution_details(result),
             free_balance=free_balance, effective_params=asdict(cfg))
+        if signal:
+            details.update(signal_bar=signal['bar'], signal_time=signal['signal_time'])
+        if checks and 'decision' in checks:
+            details['decision'] = checks['decision']
+        elif self.explain_decisions:
+            label = {'stop_exit': 'حد ضرر', 'target_exit': 'هدف سود', 'time_exit': 'سقف زمان نگهداری',
+                     'data_gap_exit': 'وقفهٔ داده', 'liquidation_exit': 'لیکویید شدن',
+                     'trailing_stop_exit': 'حد ضرر متحرک'}.get(reason, reason)
+            details['decision'] = rule_decision(reason, label)
         self.events.append(details)
         if self.record:
             lines = [f'{type(self).__name__} {position.side.upper()} {action.upper()}: {reason}',
@@ -171,12 +185,13 @@ class ResearchStrategy:
             cfg = self.side_configs[position.side]
             if self.record:
                 self.stop_line[i], self.target_line[i] = self.stop, self.target or np.nan
-            reason = self.exit_reason(i, position)
-            if i - position.entry_index + 1 >= cfg.max_hold_bars:
+            reason, checks = self.exit_signal(i, position)
+            held = i - position.entry_index + 1
+            if held >= cfg.max_hold_bars:
                 reason = reason or 'time_exit'
             if reason:
                 self.pending = dict(action='close', reason=reason, signal=self.snapshot(i, position.side),
-                                    checks={'held_bars': i - position.entry_index + 1})
+                                    checks={**checks, 'held_bars': held})
                 return
             atr = self.value('atr', i, position.side)
             direction = 1 if position.side == 'long' else -1

@@ -2,7 +2,8 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__ — chart workspace</title><style>__STYLE__
-__DESIGN__</style></head>
+__DESIGN__
+__DECISION_STYLE__</style></head>
 <body>
 <div id="chart-loading" class="chart-loading" role="status">Loading chart data… / در حال آماده‌سازی داده‌های چارت</div>
 <noscript>برای نمایش چارت، JavaScript مرورگر باید فعال باشد.</noscript>
@@ -10,7 +11,9 @@ __DESIGN__</style></head>
   <div class="heading"><div class="brand-heading"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 5v20M16 10v18M24 3v19" stroke="currentColor" stroke-width="2"/><path d="M5 10h6v10H5zM13 15h6v7h-6zM21 7h6v9h-6z" fill="currentColor"/></svg><div><div class="eyebrow">BACKTEST / CHART WORKSPACE</div><h1 id="title"></h1><p id="run-context" class="run-context"></p></div></div><span class="sync-badge">● Linked time &amp; crosshair</span></div>
   <div id="stats" class="stats"></div>
 </header>
+<section id="decision-review" lang="fa" dir="rtl" aria-labelledby="decision-review-title" hidden></section>
 <div id="toolbar" class="toolbar" aria-label="Chart workspace controls">
+  <a id="review-anchor" class="review-button" href="#decision-review" hidden>دلیل معاملات</a>
   <label>Quick view <select id="quick-view"><option value="">Choose…</option><option value="overview">All panels</option><option value="price">Price only</option><option value="performance">Price &amp; equity</option><option value="compare">Compare indicators</option></select></label>
   <button id="toggle-sidebar" aria-pressed="true">Panels</button>
   <label>Layout <select id="layout"><option value="stack">Stacked</option><option value="grid">Side by side</option><option value="compare">Overlay comparison</option></select></label>
@@ -61,10 +64,11 @@ __DESIGN__</style></head>
     </div>
     <details class="date-jump"><summary>Go to date · UTC</summary><form id="date-form"><label>UTC <input id="jump-date" type="datetime-local" required aria-label="Go to UTC date"></label><button type="submit">Go</button><span class="muted">Selects the nearest candle.</span></form></details>
     <section id="trade-focus" class="trade-focus card" aria-labelledby="focus-title" hidden>
-      <div class="section-heading"><h2 id="focus-title"></h2><div class="focus-actions"><button id="focus-prev">← Trade</button><button id="focus-next">Trade →</button><button id="focus-refit">Fit trade</button><button id="focus-entry-jump">Entry</button><button id="focus-exit-jump">Exit</button><button id="focus-clear">Return to previous view</button></div></div>
+      <div class="section-heading"><h2 id="focus-title"></h2><div class="focus-actions"><button id="focus-prev">← Trade</button><button id="focus-next">Trade →</button><button id="focus-refit">Fit trade</button><button id="focus-entry-jump">Entry</button><button id="focus-exit-jump">Exit</button><button id="focus-clear">Return to previous view</button><button id="review-price-overlays" aria-pressed="false" hidden>میانگین‌ها</button><button id="review-trade-details" hidden>ریز امتیازها</button></div></div>
       <p id="focus-description" class="muted"></p>
       <div class="focus-values"><div><span id="focus-entry-label">Entry price</span><strong id="focus-entry"></strong></div><div><span>Exit price</span><strong id="focus-exit"></strong></div><div><span>Initial stop</span><strong id="focus-stop"></strong></div><div><span>Recorded target</span><strong id="focus-target"></strong></div><div><span>Fees · exit receipt</span><strong id="focus-fees"></strong></div><div><span>Net realized PnL</span><strong id="focus-pnl"></strong></div></div>
       <p id="focus-reasons"></p><p id="focus-notes" class="muted"></p>
+      <div id="focus-decision-review" dir="rtl" lang="fa" hidden></div>
     </section>
     <div id="measurement-summary" class="analysis-summary" role="status" hidden></div>
     <div id="range-summary" class="analysis-summary" hidden></div>
@@ -118,9 +122,11 @@ __DESIGN__</style></head>
 <dialog id="trade-dialog" class="export-dialog trade-dialog" aria-labelledby="trade-title">
   <div class="section-heading"><h2 id="trade-title">Trade details</h2><button id="close-trade">Close</button></div>
   <div class="trade-navigation"><button id="trade-prev">← Previous execution</button><select id="trade-picker" aria-label="Choose execution at this candle"></select><button id="trade-next">Next execution →</button></div>
-  <button id="trade-focus-chart">Focus on chart ↗</button><p id="trade-context" class="muted"></p><pre id="trade-text"></pre>
+  <button id="trade-focus-chart">Focus on chart ↗</button><p id="trade-context" class="muted"></p>
+  <div id="trade-decision-detail" dir="rtl" lang="fa" hidden></div><pre id="trade-text"></pre>
   <details><summary>All execution fields</summary><pre id="trade-json"></pre></details>
 </dialog>
 <script id="chart-data" type="application/json" data-encoding="__ENCODING__">__DATA__</script>
-<script>__MODEL__</script><script>__CODEC__</script><script>__SCRIPT__</script><script>__LOADER__</script>
+<template id="magnal-report-brand"><img class="magnal-report-mark" src="data:image/webp;base64,__MAGNAL_MARK__" alt="Magnal"></template>
+<script>__MODEL__</script><script>__CODEC__</script><script>__DECISION_SCRIPT__</script><script>__SCRIPT__</script><script>__LOADER__</script>
 </body></html>
