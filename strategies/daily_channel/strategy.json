@@ -1,0 +1,4 @@
+{
+  "name": "daily_channel",
+  "entrypoint": "strategies.daily_channel.strategy:run"
+}
