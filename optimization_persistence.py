@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
+from evaluation_termination import hard_rejected
 from strategy_output import result_from_row
 
 from optimization_ranking import enabled, number, rejection_reasons, research_metrics
@@ -170,7 +171,8 @@ def load_candidates(directory, analysis_config, progress=None, *, compact=False)
                 row['direction_group'] = ('COMBINED' if row['enable_long'] and row['enable_short'] else
                                           'LONG_ONLY' if row['enable_long'] else
                                           'SHORT_ONLY' if row['enable_short'] else 'DISABLED')
-                row['eligible'] = number(row.get('objective_score')) is not None and not bool(row.get('error'))
+                row['eligible'] = (number(row.get('objective_score')) is not None
+                                   and not row.get('error') and not hard_rejected(row))
                 reasons = (json.loads(raw['all_rejection_reasons']) if raw.get('all_rejection_reasons')
                            else rejection_reasons(row, config))
                 row['primary_rejection_reason'] = reasons[0] if reasons else None

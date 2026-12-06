@@ -45,6 +45,18 @@ class AnalyticsTests(unittest.TestCase):
         large_loss = research_metrics(self.row(total_profit_percent=-20, profit_factor=.5))
         self.assertEqual(small_loss['research_robust_score'], large_loss['research_robust_score'])
 
+    def test_hard_rejection_overrides_stale_numeric_scores_in_both_report_modes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.campaign(root, [self.row(evaluation_status='HARD_REJECTED')])
+            for compact in (True, False):
+                frame, _, _ = load_candidates(root, AnalysisConfig(), compact=compact)
+                row = frame.iloc[0]
+                self.assertFalse(row.eligible)
+                self.assertFalse(row.research_safe)
+                self.assertTrue(pd.isna(row.research_robust_score))
+                self.assertEqual(row.primary_rejection_reason, 'EVALUATION_HARD_RISK_TERMINATION')
+
     def test_catastrophic_opposite_side(self):
         row = self.row(total_profit_percent=-60, long_profit=100, short_profit=-1000)
         row.update(research_metrics(row))

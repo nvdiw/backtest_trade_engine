@@ -318,12 +318,20 @@ class StrategyAdapter:
         if missing:
             raise ValueError(f'Strategy contract error: {self.identifier}: missing required result metrics: {", ".join(missing)}')
         try:
-            float(result['score'])  # Nonfinite scores retain existing eligibility policy.
+            score = float(result['score'])  # Nonfinite scores retain existing eligibility policy.
             trades = float(result['closed_trades'])
         except (ValueError, TypeError, OverflowError) as exc:
             raise TypeError(f'Strategy contract error: {self.identifier}: score and closed_trades must be numeric') from exc
-        if not math.isfinite(trades) or trades < 0 or not trades.is_integer():
+        if isinstance(result['closed_trades'], bool) or not math.isfinite(trades) or trades < 0 or not trades.is_integer():
             raise ValueError(f'Strategy contract error: {self.identifier}: closed_trades must be a finite nonnegative integer')
+        # Numeric strings accepted by the contract must also work in ranking,
+        # preflight and CSV writers, which consume numeric results.
+        if isinstance(result['closed_trades'], str) or isinstance(result['score'], str):
+            result = dict(result)
+            if isinstance(result['closed_trades'], str):
+                result['closed_trades'] = int(trades)
+            if isinstance(result['score'], str):
+                result['score'] = score
         # Validate before leaving the worker: an unsupported plug-in value
         # becomes a recorded evaluation error, not a parent CSV-writer crash.
         from strategy_output import portable

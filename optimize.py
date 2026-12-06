@@ -488,12 +488,8 @@ def _score(result):
         return -math.inf
     if not result:
         return -math.inf
-    value = result.get("score", -math.inf)
-    try:
-        value = float(value)
-    except (TypeError, ValueError):
-        return -math.inf
-    return value if math.isfinite(value) else -math.inf
+    value = _finite_number(result.get("score"))
+    return value if value is not None else -math.inf
 
 
 def _objective_score(result, min_trades=0, max_drawdown=None):
@@ -502,11 +498,14 @@ def _objective_score(result, min_trades=0, max_drawdown=None):
     if not result or value == -math.inf:
         return -math.inf
     # Reject invalid observations without rewriting any financial metric.
-    for metric in ('closed_trades', 'total_profit_percent', 'maximum_drawdown', 'liquidations'):
+    for metric in ('total_profit_percent', 'maximum_drawdown'):
         if metric in result and _finite_number(result[metric]) is None:
             return -math.inf
-    if int(result.get("closed_trades", 0) or 0) < min_trades:
-        return -math.inf
+    for key, minimum in (('closed_trades', min_trades), ('liquidations', 0)):
+        raw = result.get(key, 0)
+        count = _finite_number(raw)
+        if isinstance(raw, bool) or count is None or not count.is_integer() or count < max(0, minimum):
+            return -math.inf
     if max_drawdown is not None:
         raw_drawdown = result.get("maximum_drawdown")
         if raw_drawdown is None or abs(float(raw_drawdown)) > max_drawdown:

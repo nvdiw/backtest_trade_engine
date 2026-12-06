@@ -39,6 +39,19 @@ class StrategyAdapterTests(unittest.TestCase):
         finally:
             sys.modules.pop(module.__name__, None)
 
+    def test_numeric_plugin_output_survives_ranking_and_csv(self):
+        import optimize
+        module = types.ModuleType('numeric_plugin_fixture')
+        module.run = lambda **kwargs: {'score': '8.5', 'closed_trades': '2.0', 'realized_profit': 6}
+        sys.modules[module.__name__] = module
+        self.addCleanup(sys.modules.pop, module.__name__)
+        result = resolve_strategy(module.__name__ + ':run').evaluate(tune={}, start=0, end=3)
+        self.assertEqual(optimize._objective_score(result, min_trades=2), 8.5)
+        self.assertEqual(optimize._result_row((), 1, {}, result, .1)['profit_per_trade'], 3.)
+        for field in ('closed_trades', 'liquidations'):
+            for invalid in (-1, 2.5, True):
+                self.assertEqual(optimize._objective_score({**result, field: invalid}), -float('inf'))
+
     def test_json_grid_can_contain_profiles(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "grid.json"

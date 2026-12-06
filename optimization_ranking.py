@@ -1,6 +1,7 @@
 """Research-only ranking. These scores never feed optimizer selection or signals."""
 from dataclasses import dataclass
 import math
+from evaluation_termination import hard_rejected
 
 
 @dataclass(frozen=True)
@@ -46,14 +47,13 @@ def enabled(value, default=True):
 
 
 def rejection_reasons(row, config):
-    from evaluation_termination import hard_rejected
-    if hard_rejected(row):
-        return ['EVALUATION_HARD_RISK_TERMINATION']
     """Recover measurable failed gates; eligibility itself stays authoritative.
 
     Historical rows may lack thresholds: callers label reconstruction explicitly.
     Errors are infrastructure observations, not economic failures.
     """
+    if hard_rejected(row):
+        return ['EVALUATION_HARD_RISK_TERMINATION']
     if row.get('error'):
         return ['EVALUATION_ERROR']
     trades = number(row.get('closed_trades'), 0)
@@ -97,7 +97,7 @@ def research_metrics(row, config=AnalysisConfig()):
     dd = number(row.get('maximum_drawdown'))
     pf = number(row.get('profit_factor'))
     score = None
-    if ret is not None and dd is not None and count > 0:
+    if ret is not None and dd is not None and count > 0 and not hard_rejected(row) and not row.get('error'):
         terms = [(config.return_weight, math.tanh(ret / max(1, abs(dd))))]
         if pf is not None and pf >= 0:
             terms.append((config.profit_factor_weight, math.tanh(math.log(max(pf, 1e-12)))))
