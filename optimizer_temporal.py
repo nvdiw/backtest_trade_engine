@@ -341,15 +341,9 @@ def apply_evidence(records, evidence, adapter, base, environment):
         row.update(_auto_candidate_decision(row))
 
 
-def run_periodic_audit(args, records, output_dir, cycle, state, grid, adapter, base):
-    """Extend the existing random audit using its Auto stage executor and CSV resume.
-
-    All cached CSVs are scoped by exact fingerprints, execution config, policy,
-    canonical parameters and date bounds. Missing fingerprints disable acceptance.
-    """
-    import optimize as opt
-    policy = TemporalPolicy(**state['temporal_policy'])
-    root = Path(output_dir) / 'temporal_audit'
+def extended_path(path):
+    """Keep long cache paths usable for writes and directory cleanup on Windows."""
+    root = Path(path)
     if os.name == 'nt':
         # Full environment/window hashes can push CSV paths past MAX_PATH.
         # Use the same directories through Win32's extended-length namespace,
@@ -359,6 +353,18 @@ def run_periodic_audit(args, records, output_dir, cycle, state, grid, adapter, b
             absolute = ('\\\\?\\UNC\\' + absolute[2:] if absolute.startswith('\\\\')
                         else '\\\\?\\' + absolute)
         root = Path(absolute)
+    return root
+
+
+def run_periodic_audit(args, records, output_dir, cycle, state, grid, adapter, base):
+    """Extend the existing random audit using its Auto stage executor and CSV resume.
+
+    All cached CSVs are scoped by exact fingerprints, execution config, policy,
+    canonical parameters and date bounds. Missing fingerprints disable acceptance.
+    """
+    import optimize as opt
+    policy = TemporalPolicy(**state['temporal_policy'])
+    root = extended_path(Path(output_dir) / 'temporal_audit')
     root.mkdir(parents=True, exist_ok=True)
     fingerprints = (state.get('temporal_fingerprints') or {})
     environment = environment_identity(state)

@@ -151,7 +151,8 @@ class FullPathRecallTests(unittest.TestCase):
 
     def test_native_checkpoint_interrupt_resume_and_complete_stage_reuse(self):
         from tests.test_example_strategy import write_fixture
-        with tempfile.TemporaryDirectory() as temp:
+        from optimizer_temporal import extended_path
+        with tempfile.TemporaryDirectory(dir=extended_path(tempfile.gettempdir())) as temp:
             root=Path(temp);data=root/'candles.csv';write_fixture(data)
             argv=['--strategy','example','--auto','--profile','focused','--data-file',str(data),
                 '--timeframe','1m','--date-policy','fixed','--auto-stress-start','0',

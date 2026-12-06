@@ -284,7 +284,8 @@ class TemporalExecutionTests(unittest.TestCase):
                 raise KeyboardInterrupt()
             return self.evaluate(*args)
         # Cleanup also needs extended paths once the test creates long filenames.
-        temp_root = '\\\\?\\' + str(Path(tempfile.gettempdir()).resolve())
+        from optimizer_temporal import extended_path
+        temp_root = extended_path(tempfile.gettempdir())
         with tempfile.TemporaryDirectory(dir=temp_root) as temp:
             output = Path(temp.removeprefix('\\\\?\\')) / ('campaign_' + 'x' * 55)
             self.worker.side_effect = interrupted

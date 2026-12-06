@@ -317,7 +317,8 @@ class EvaluationTerminationTests(unittest.TestCase):
         from discovery_benchmark import RecallCriteria
         from tools.benchmark_discovery import FullPathExperiment
         from tests.test_example_strategy import write_fixture
-        with tempfile.TemporaryDirectory() as temp:
+        from optimizer_temporal import extended_path
+        with tempfile.TemporaryDirectory(dir=extended_path(tempfile.gettempdir())) as temp:
             root=Path(temp);data=root/'candles.csv';write_fixture(data)
             argv=['--strategy','example','--auto','--profile','focused','--data-file',str(data),
                 '--timeframe','1m','--date-policy','fixed','--auto-stress-start','0',
