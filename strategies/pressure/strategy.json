@@ -1,0 +1,4 @@
+{
+  "name": "pressure",
+  "entrypoint": "strategies.pressure.strategy:run"
+}

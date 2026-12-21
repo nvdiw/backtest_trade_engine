@@ -1,0 +1,248 @@
+{
+  "long_regime_bars": [0, 96, 288, 672],
+  "long_regime_min_efficiency": [-0.1, -0.05, 0, 0.05],
+  "long_regime_max_failure_rate": [0.5, 0.7, 1.0],
+  "short_regime_bars": [0, 96, 288, 672],
+  "short_regime_min_efficiency": [-0.1, -0.05, 0, 0.05],
+  "short_regime_max_failure_rate": [0.5, 0.7, 1.0],
+  "side_drawdown_trigger_pct": [0, 8, 10, 15],
+  "side_drawdown_size_factor": [0.25, 0.5],
+  "long_min_box_width_atr": [0, 1, 1.25, 1.5],
+  "long_min_atr_to_cost": [0, 1, 1.25, 1.5],
+  "long_peak_stop_arm_r": [0, 1.5, 2, 2.5],
+  "long_peak_stop_fraction": [0.25, 0.5, 0.75],
+  "short_min_box_width_atr": [0, 1, 1.25, 1.5],
+  "short_min_atr_to_cost": [0, 1, 1.25, 1.5],
+  "short_peak_stop_arm_r": [0, 1.5, 2, 2.5],
+  "short_peak_stop_fraction": [0.25, 0.5, 0.75],
+  "enable_long": [
+    true
+  ],
+  "enable_short": [
+    true
+  ],
+  "long_atr_period": [
+    10,
+    14,
+    20
+  ],
+  "long_compression_window": [
+    336,
+    672,
+    1008
+  ],
+  "long_compression_percentile": [
+    20.0,
+    25.0,
+    30.0
+  ],
+  "long_range_bars": [
+    8,
+    12,
+    16
+  ],
+  "long_take_profit_r": [
+    1.5,
+    2.0,
+    2.5
+  ],
+  "long_compression_confirm_bars": [
+    2,
+    3,
+    5
+  ],
+  "long_max_box_width_atr": [
+    3.5,
+    5.0,
+    6.5
+  ],
+  "long_max_box_efficiency": [
+    0.45,
+    0.6,
+    0.75
+  ],
+  "long_min_breakout_atr": [
+    0.05,
+    0.15,
+    0.3
+  ],
+  "long_min_breakout_close_location": [
+    0.55,
+    0.65,
+    0.75
+  ],
+  "long_retest_bars": [
+    2,
+    4,
+    6
+  ],
+  "long_retest_tolerance_atr": [
+    0.2,
+    0.35,
+    0.5
+  ],
+  "long_stop_buffer_atr": [
+    0.1,
+    0.25,
+    0.4
+  ],
+  "long_min_stop_atr": [
+    0.55,
+    0.75,
+    1.0
+  ],
+  "long_max_entry_risk_atr": [
+    2.0,
+    3.0,
+    4.0
+  ],
+  "long_target_floor_fraction": [
+    0.6,
+    0.75,
+    0.9
+  ],
+  "long_trail_activation_r": [
+    0.75,
+    1.0,
+    1.5
+  ],
+  "long_trail_atr": [
+    0.9,
+    1.25,
+    1.75
+  ],
+  "long_exit_invalidation_atr": [
+    0.2,
+    0.35,
+    0.5
+  ],
+  "long_buy_share": [
+    0.58,
+    0.6,
+    0.63
+  ],
+  "short_atr_period": [
+    10,
+    14,
+    20
+  ],
+  "short_compression_window": [
+    336,
+    672,
+    1008
+  ],
+  "short_compression_percentile": [
+    20.0,
+    25.0,
+    30.0
+  ],
+  "short_range_bars": [
+    8,
+    12,
+    16
+  ],
+  "short_take_profit_r": [
+    1.5,
+    2.0,
+    2.5
+  ],
+  "short_compression_confirm_bars": [
+    2,
+    3,
+    5
+  ],
+  "short_max_box_width_atr": [
+    3.5,
+    5.0,
+    6.5
+  ],
+  "short_max_box_efficiency": [
+    0.45,
+    0.6,
+    0.75
+  ],
+  "short_min_breakout_atr": [
+    0.05,
+    0.15,
+    0.3
+  ],
+  "short_min_breakout_close_location": [
+    0.55,
+    0.65,
+    0.75
+  ],
+  "short_retest_bars": [
+    2,
+    4,
+    6
+  ],
+  "short_retest_tolerance_atr": [
+    0.2,
+    0.35,
+    0.5
+  ],
+  "short_stop_buffer_atr": [
+    0.1,
+    0.25,
+    0.4
+  ],
+  "short_min_stop_atr": [
+    0.55,
+    0.75,
+    1.0
+  ],
+  "short_max_entry_risk_atr": [
+    2.0,
+    3.0,
+    4.0
+  ],
+  "short_target_floor_fraction": [
+    0.6,
+    0.75,
+    0.9
+  ],
+  "short_trail_activation_r": [
+    0.75,
+    1.0,
+    1.5
+  ],
+  "short_trail_atr": [
+    0.9,
+    1.25,
+    1.75
+  ],
+  "short_exit_invalidation_atr": [
+    0.2,
+    0.35,
+    0.5
+  ],
+  "long_countertrend_retest_min_retention": [0, 0.45, 0.60],
+  "long_countertrend_lookback_bars": [24, 48, 96],
+  "long_countertrend_min_efficiency": [0.20, 0.35],
+  "short_countertrend_retest_min_retention": [0, 0.45, 0.60],
+  "short_countertrend_lookback_bars": [24, 48, 96],
+  "short_countertrend_min_efficiency": [0.20, 0.35],
+  "long_min_retest_retention": [0, 0.25, 0.35, 0.5],
+  "short_min_retest_retention": [0, 0.25, 0.35, 0.5],
+  "long_profit_lock_arm_r": [0, 2.5, 3.0, 3.5, 4.0],
+  "short_profit_lock_arm_r": [0, 1.5, 2.0, 2.5, 3.0, 3.5],
+  "long_profit_lock_keep_r": [0.25, 0.5, 0.75],
+  "short_profit_lock_keep_r": [0.25, 0.5, 0.75],
+  "long_entry_context_bars": [0, 24, 48, 96, 144],
+  "short_entry_context_bars": [0, 24, 48, 96, 144],
+  "long_entry_context_min_atr": [-2, -1, 0, 1],
+  "short_entry_context_min_atr": [-2, -1, 0, 1],
+  "long_retest_min_taker_share": [0, 0.50, 0.54, 0.58, 0.63],
+  "short_retest_min_taker_share": [0, 0.50, 0.54, 0.58, 0.63],
+  "long_adverse_flow_exit_bars": [0, 3, 6, 12],
+  "short_adverse_flow_exit_bars": [0, 3, 6, 12],
+  "long_adverse_flow_exit_loss_r": [0.3, 0.4, 0.6],
+  "short_adverse_flow_exit_loss_r": [0.3, 0.4, 0.6],
+  "long_adverse_flow_exit_share": [0.55, 0.6, 0.66],
+  "short_adverse_flow_exit_share": [0.55, 0.6, 0.66],
+  "short_buy_share": [
+    0.37,
+    0.4,
+    0.42
+  ]
+}

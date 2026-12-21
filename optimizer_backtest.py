@@ -25,6 +25,8 @@ def main(argv=None):
     parser.add_argument('--set', action='append', default=[], metavar='KEY=JSON')
     parser.add_argument('--no-chart', action='store_true', help='skip PNG; retain CSV, Excel and JSON')
     parser.add_argument('--no-excel', action='store_true')
+    parser.add_argument('--html-only', action='store_true',
+                        help='Pressure: publish a single offline chart of the selected configuration')
     parser.add_argument('--dry-run', action='store_true')
     add_runtime_arguments(parser)
     parser.set_defaults(timeframe=None)
@@ -33,6 +35,8 @@ def main(argv=None):
         resolve_audit_input(args, workflow='backtest')
         configure_runtime(args, argv)
         adapter = resolve_strategy(args.strategy)
+        if args.html_only and (args.no_chart or 'html_only' not in inspect.signature(adapter.function).parameters):
+            raise ValueError('--html-only requires a supporting strategy and cannot be combined with --no-chart')
         # A generic **kwargs alone does not prove that a plug-in saves reports.
         if 'output_dir' not in inspect.signature(adapter.function).parameters:
             raise ValueError('Strategy must explicitly accept output_dir for backtest reporting; optimization/audit metrics remain supported')
@@ -61,6 +65,8 @@ def main(argv=None):
                         chart_file=None if args.no_chart else str(Path(args.output_dir)/'chart.png'),
                         use_indicator_warmup=args._source_config.get('indicator_warmup', True))
         settings = {k:v for k,v in settings.items() if _callable_accepts(adapter.function, k)}
+        if args.html_only:
+            settings.update(html_only=True, write_excel=False, write_trades=False)
         result = adapter.function(tune, first, stop, **settings)
         print(f'Closed trades: {result.get("closed_trades")} | return: {result.get("total_profit_percent")}%')
         return 0
