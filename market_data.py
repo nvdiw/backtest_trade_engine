@@ -26,6 +26,7 @@ MARKET_COLUMNS = (
     "Close",
     "Volume",
 )
+TAKER_BUY_BASE_VOLUME = "Taker buy base asset volume"
 
 _REPORTED_CLOSE_TIME_NOTICES = set()
 
@@ -212,7 +213,8 @@ class MarketDataSource:
         keep = ~month_keys.duplicated()
         return [int(index) for index in window.index[keep]]
 
-    def load(self, start: Any, end: Any, warmup_candles: int = 0) -> dict[str, Any]:
+    def load(self, start: Any, end: Any, warmup_candles: int = 0, *,
+             review_volume: bool = False) -> dict[str, Any]:
         from market_identity import validate_market_identity
         interval = self.interval()
         identity = validate_market_identity(self.data_file, timeframe_label(interval))
@@ -231,6 +233,7 @@ class MarketDataSource:
             start_index,
             end_index,
             _file_revision(self.data_file),
+            review_volume,
         )
         window['market_identity'] = identity
         return window
@@ -244,16 +247,22 @@ def _load_market_window(
     start_index: int,
     end_index: int,
     revision: tuple[int, int],
+    review_volume: bool,
 ) -> dict[str, Any]:
     rows_to_read = end_index - data_start
+    columns = list(MARKET_COLUMNS)
     frame = pd.read_csv(
         path_key,
         skiprows=range(1, data_start + 1),
         nrows=rows_to_read,
-        usecols=list(MARKET_COLUMNS),
+        usecols=(lambda name: name in columns or name == TAKER_BUY_BASE_VOLUME)
+        if review_volume else columns,
     )
     if frame.empty:
         raise ValueError("the selected start/end range contains no candles")
+    missing = set(MARKET_COLUMNS).difference(frame.columns)
+    if missing:
+        raise ValueError(f'Missing market columns in {path_key}: {", ".join(sorted(missing))}')
 
     close_timestamps = pd.to_datetime(
         frame["Close time"], utc=True, format="mixed", errors="raise")
@@ -286,10 +295,22 @@ def _load_market_window(
     open_time_values = np.char.replace(np.datetime_as_string(
         open_time_ns.astype('datetime64[ns]'), unit='us'), 'T', ' ').tolist()
     warmup_offset = start_index - data_start
-    prices = {name.lower(): frame[name].to_numpy(dtype=float)
-              for name in ('Open', 'High', 'Low', 'Close', 'Volume')}
+    prices = {name.lower(): frame[name].to_numpy(dtype=float) for name in ('Open', 'High', 'Low', 'Close')}
+    volume_fields = {}
+    if review_volume:
+        raw_volume = pd.to_numeric(frame['Volume'], errors='coerce').to_numpy(dtype=float)
+        taker_buy = (pd.to_numeric(frame[TAKER_BUY_BASE_VOLUME], errors='coerce').to_numpy(dtype=float)
+                     if TAKER_BUY_BASE_VOLUME in frame else np.full(len(frame), np.nan))
+        valid_volume = np.isfinite(raw_volume) & (raw_volume >= 0)
+        prices['volume'] = np.where(valid_volume, raw_volume, 0.)
+        volume_fields = dict(raw_base_volume=raw_volume, taker_buy_base_volume=taker_buy)
+    else:
+        prices['volume'] = frame['Volume'].to_numpy(dtype=float)
     validate_ohlcv(prices)
+    if review_volume:
+        prices['volume'] = np.where(valid_volume, raw_volume, np.nan)
     history = {
+        **volume_fields,
         **{name + '_prices': values for name, values in prices.items()},
         "open_times": open_time_values,
         "close_times": close_time_values,

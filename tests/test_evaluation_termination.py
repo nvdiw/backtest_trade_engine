@@ -137,6 +137,7 @@ class EvaluationTerminationTests(unittest.TestCase):
         self.assertEqual(execution.positions,[])
         self.assertEqual(result['termination_bar'],2)
         self.assertEqual(result['final_balance'],0)
+        self.assertEqual(result['maximum_drawdown'], -100.)
 
     def test_next_open_termination_keeps_settlement_and_uses_candle_month(self):
         for side, price in (('long', 40), ('short', 160)):
@@ -146,6 +147,7 @@ class EvaluationTerminationTests(unittest.TestCase):
             data['close_times'] = ['2025-01-31', '2025-01-31 23:45', '2025-02-01', '2025-02-02']
             result, _, _ = run(prices, EvaluationTerminationPolicy(), side, leverage=2, data=data)
             self.assertEqual((result['liquidations'], result['open_positions'], result['final_balance']), (1, 0, 0.))
+            self.assertEqual(result['maximum_drawdown'], -100.)
             self.assertEqual(result['monthly_return_months'], ['2025-01'])
             self.assertEqual(result['monthly_returns'], [-1.])
 

@@ -22,7 +22,7 @@ class BacktestJob:
     features: dict | None = None
     finalize: object = None
 
-    def run(self, strategy):
+    def run(self, strategy, *, publish_report=True):
         from run_reporting import metadata_session
         with metadata_session():
             result = self.runner.run(strategy, features=self.features, finalize=self.finalize)
@@ -32,6 +32,11 @@ class BacktestJob:
             result['decision_trace'] = [dict(candle_index=index, timestamp=timestamp,
                 action=decision.action, side=decision.side, reason=decision.reason,
                 position_id=decision.position_id) for index, timestamp, decision in self.runner.trace]
+        if publish_report:
+            self.publish_report(strategy, result)
+        return result
+
+    def publish_report(self, strategy, result):
         engine = self.runner.engine
         if getattr(engine, 'write_trades', False):
             # Publication happens after finalizers/charts have attached all
@@ -52,7 +57,6 @@ class BacktestJob:
                 excel=getattr(engine, 'write_excel', True),
                 trade_rows=getattr(getattr(engine, 'csv_logger', None), 'rows', None),
                 market=self.runner.market)
-        return result
 
 
 class BacktestRunner:
@@ -131,17 +135,15 @@ class BacktestRunner:
             raise ValueError('backtest requires at least one candle')
         for i in range(count):
             month_end = i == count-1 or str(open_times[i])[:7] != str(open_times[i+1])[:7]
-            if month_end:
-                self.record_month(i)
+            context = self.context(i)
+            skip_signal = before is not None and before(context) is False
+            events = engine.protective_exits(i, market,
+                legacy_liquidation=self.policy.legacy_liquidation, tracking=tracking) if engine.positions else ()
             static, dynamic = engine.mark_account(close_prices[i], close_times[i])
             self.last_static, self.last_dynamic = static, dynamic
             if self.chart_data is not None:
                 self.chart_data.append([i, static, dynamic])
-            context = StrategyContext(i, close_times[i], engine.account_snapshot, engine.position_snapshots)
-            skip_signal = before is not None and before(context) is False
-            events = engine.protective_exits(i, market,
-                legacy_liquidation=self.policy.legacy_liquidation, tracking=tracking) if engine.positions else ()
-            if events and month_end:
+            if month_end:
                 self.record_month(i)
             if self.termination is not None:
                 self._check_termination(i, close_prices[i], close_times[i])
@@ -212,6 +214,7 @@ class BacktestRunner:
             raise ValueError('backtest requires at least one candle')
         strategy.on_start(MappingProxyType(features or {}))
         begin = getattr(strategy, 'on_bar_start', None)
+        needs_close = getattr(strategy, 'needs_closed_candle', None)
         opening_hook = getattr(strategy, 'on_open', None)
         exit_hook = getattr(strategy, 'on_protective_exit', None)
         ns = market['open_time_ns']
@@ -268,7 +271,7 @@ class BacktestRunner:
                 events = engine.phase_exits(i, market, phase='open',
                         gap=gap and self.policy.exit_on_data_gap)
                 if self.termination is not None and events:
-                    self._check_termination(i, events[-1][2]['reference'], open_times[i])
+                    self._check_termination(i, market['open_prices'][i], open_times[i])
                 for position, result, details in events:
                     if exit_hook:
                         context = observe(i, gap, True)
@@ -283,8 +286,9 @@ class BacktestRunner:
                 if self.termination is not None and events:
                     # phase_exits settles the complete batch before returning.
                     details = events[-1][2]
-                    timestamp = open_times[i] if details.get('execution_phase') == 'open' else close_times[i]
-                    self._check_termination(i, details['reference'], timestamp)
+                    at_open = details.get('execution_phase') == 'open'
+                    price = market['open_prices'][i] if at_open else details['reference']
+                    self._check_termination(i, price, open_times[i] if at_open else close_times[i])
                 for position, result, details in events:
                     if exit_hook:
                         context = observe(i, gap)
@@ -294,6 +298,8 @@ class BacktestRunner:
                 close_prices[i], close_times[i])
             if self.termination is not None:
                 self._check_termination(i,close_prices[i],close_times[i])
+            if needs_close is not None and not needs_close(i):
+                continue
             decisions = strategy.on_candle(StrategyContext(i, close_times[i],
                 engine.account_snapshot, engine.position_snapshots,
                 None, self.last_dynamic, self.last_static, gap))

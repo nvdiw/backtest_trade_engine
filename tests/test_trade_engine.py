@@ -339,6 +339,21 @@ class ProtectiveExitTests(unittest.TestCase):
                 self.assertEqual((position, stop, rejected), (None, None, 'stop_beyond_liquidation'))
                 self.assertEqual(account, before)
 
+    def test_box_stop_at_exact_leveraged_boundary_is_rejected(self):
+        engine = TradeEngine(optimize=True, verbose=False)
+        fill = 100.01
+        for side in ('long', 'short'):
+            with self.subTest(side=side):
+                account = AccountState(balance=1000.)
+                before = copy.deepcopy(account)
+                boundary = engine.liquidation_price(side, fill, 5.)
+                result = engine.open_risk_position(
+                    0, [fill], [OPEN_TIME], account, side=side, stop_distance=None,
+                    stop_price=boundary, risk_per_trade=1., max_gross_exposure=5.,
+                    trade_id='boundary', leverage=5., fixed_notional=500.)
+                self.assertEqual(result, (None, None, 'stop_beyond_liquidation'))
+                self.assertEqual(account, before)
+
     def test_execution_reuses_stop_and_liquidation_ledgers(self):
         self.engine.fee_rate = .001
         self.engine.slippage_rate = .001

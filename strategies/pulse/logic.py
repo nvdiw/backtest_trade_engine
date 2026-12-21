@@ -121,11 +121,6 @@ class PulseStrategy:
         i = context.index
         if self.pending and self.pending['kind'] == 'exit' and self.position:
             reference, reason = (self.opens[i], self.pending.get('reason', 'time_exit'))
-            if self.cfg.signal_timeframe_minutes:
-                direction = 1 if self.position.side == 'long' else -1
-                target_price = self.position.entry_price + direction * self.initial_risk * self.side_settings[self.position.side]['take_profit_r']
-                if direction * (reference - target_price) >= 0:
-                    reference, reason = (target_price, 'fixed_target_exit')
             receipt = (yield StrategyDecision('close', position_id=self.position.trade_id, reason=reason, reference_price=float(reference)))
             self.record_exit(i, receipt, reference, reason, self.pending.get('chart_context'))
         elif self.pending and self.pending['kind'] == 'entry' and (self.position is None):

@@ -59,6 +59,9 @@ class FinancialAccountingTests(unittest.TestCase):
                             expected_gross = -expected_gross
                         expected_fee = (1.9 if price == 90 else 2.1) * leverage / 10
                         self.assertAlmostEqual(result['pnl'], expected_gross)
+                        self.assertAlmostEqual(result['entry_fee'], leverage / 10)
+                        self.assertAlmostEqual(result['exit_fee'], price / 100 * leverage / 10)
+                        self.assertEqual(result['funding_fee'], 0.)
                         self.assertAlmostEqual(result['total_fee'], expected_fee)
                         self.assertAlmostEqual(account.balance, 1000 + expected_gross - expected_fee)
                         self.assertAlmostEqual(account.balance_without_fee, 1000 + expected_gross)
@@ -120,6 +123,7 @@ class FinancialAccountingTests(unittest.TestCase):
             result = engine.execute_protective_exit(event, position, account, CLOSE)
             self.assertAlmostEqual(result['close_price'], trigger)
             self.assertEqual(result['pnl'], -100.)
+            self.assertEqual((result['entry_fee'], result['exit_fee'], result['funding_fee']), (1., 2., 0.))
             self.assertEqual(result['total_fee'], 3.)
             self.assertEqual(account.balance, 897.)
             self.assertEqual(account.balance_without_fee, 900.)
@@ -280,6 +284,7 @@ class FinancialAccountingTests(unittest.TestCase):
             position = self.open(engine, account)
             closed_at = str(pd.Timestamp(OPEN) + pd.Timedelta(hours=hours))
             result = engine.close_at_reference(position, account, 100., closed_at, reason='funding')
+            self.assertAlmostEqual(result['funding_fee'], expected)
             self.assertAlmostEqual(result['total_fee'], expected)
             self.assertAlmostEqual(account.balance, 1000.-expected)
             self.assertEqual(account.balance_without_fee, 1000.)

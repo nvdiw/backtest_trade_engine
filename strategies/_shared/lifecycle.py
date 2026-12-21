@@ -93,7 +93,7 @@ class ResearchStrategy:
         if checks and 'decision' in checks:
             details['decision'] = checks['decision']
         elif self.explain_decisions:
-            label = {'stop_exit': 'حد ضرر', 'target_exit': 'هدف سود', 'time_exit': 'سقف زمان نگهداری',
+            label = {'stop_exit': 'حد ضرر', 'fixed_target_exit': 'هدف سود', 'time_exit': 'سقف زمان نگهداری',
                      'data_gap_exit': 'وقفهٔ داده', 'liquidation_exit': 'لیکویید شدن',
                      'trailing_stop_exit': 'حد ضرر متحرک'}.get(reason, reason)
             details['decision'] = rule_decision(reason, label)
@@ -101,7 +101,7 @@ class ResearchStrategy:
         if self.record:
             lines = [f'{type(self).__name__} {position.side.upper()} {action.upper()}: {reason}',
                      'Signal at completed candle; discretionary orders fill at next open.',
-                     'Protective exits: intrabar, stop first when stop and target both touch.',
+                     'Open prices are evaluated first. When intrabar order is unknown, the stop takes precedence.',
                      f'Active stop: {self.stop}; target: {self.target}; initial distance (1R): {self.initial_distance}']
             if signal:
                 lines += ['SIGNAL CANDLE'] + [f'{key}: {value}' for key, value in signal.items()]

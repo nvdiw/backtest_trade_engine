@@ -75,7 +75,7 @@ def entry_reason(cfg, position, signal, *, balance, fill_open):
 
 
 EXIT_DESCRIPTIONS = {
-    'fixed_target_exit': 'Fixed target touched on an execution candle; stop wins if both barriers touch. Favorable gaps capped at target; modeled costs apply.',
+    'fixed_target_exit': 'Resting limit filled at the target. An opening touch precedes intrabar moves. Stop wins an ambiguous intrabar tie.',
     'trend_reversal_exit': 'Consecutive closes lost the configured trend MA; exit at next open.',
     'daily_loss_exit': 'Daily marked-to-market loss budget crossed; exit at next open and pause entries until next UTC day.',
     'daily_target_exit': 'Daily target touched at a close; optional target lock exits at next open and pauses entries. Final return can differ.',
@@ -87,7 +87,7 @@ EXIT_DESCRIPTIONS = {
     'time_exit': 'Maximum holding period reached at the prior close; exit at next open.',
     'failed_breakout_exit': 'Price returned inside the entry channel within the failure window; exit at next open.',
     'stagnation_exit': 'Holding threshold reached without the required favorable close-price progress; exit at next open.',
-    'data_gap_exit': 'Missing candles detected; close using the conservative gap reference.',
+    'data_gap_exit': 'Missing candles detected; close references the first observed open after the gap.',
     'liquidation_exit': 'Liquidation threshold reached; liquidation takes precedence over other exits.',
 }
 

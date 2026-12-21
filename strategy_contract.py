@@ -13,17 +13,20 @@ import math
 @dataclass(frozen=True, slots=True)
 class RiskOrder:
     """Stop-distance sizing request; the execution ledger owns all quantities."""
-    stop_distance: float
+    stop_distance: float | None
     risk_per_trade: float
     max_gross_exposure: float
     quantity_step: float = 0.0
     min_quantity: float = 0.0
     min_notional: float = 0.0
     target_multiple: float = 0.0
+    fixed_notional: float | None = None
 
     def __post_init__(self):
         if not math.isfinite(self.target_multiple) or self.target_multiple < 0:
             raise ValueError('target_multiple must be finite and nonnegative')
+        if self.fixed_notional is not None and (not math.isfinite(self.fixed_notional) or self.fixed_notional <= 0):
+            raise ValueError('fixed_notional must be finite and positive')
 
 
 def read_only(value):

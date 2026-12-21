@@ -2,10 +2,13 @@
 import gzip
 import hashlib
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+import pandas as pd
 
 import pulse_strategy as pulse
 from strategy_adapter import resolve_strategy
@@ -33,13 +36,35 @@ class PulseArchitectureParityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'candles.csv'
             write_candles(path)
+            openings = pd.read_csv(path, usecols=['Open'])['Open']
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), baseline['data_sha256'])
             for name, tune in CASES.items():
                 with self.subTest(case=name):
                     actual = portable(run_case(pulse.pulse_strategy, path, tune))
                     expected = baseline['cases'][name]
-                    # New reporting fields may be added; every old field stays exact.
-                    self.assertEqual({k: actual[k] for k in expected}, expected)
+                    original_events = expected['events']
+                    first_changed = next((index for index, event in enumerate(original_events)
+                        if event.get('reason') in ('data_gap_exit', 'fixed_target_exit')
+                        and event['kind'] == 'exit'), None)
+                    if first_changed is None:
+                        self.assertEqual({k: actual[k] for k in expected}, expected)
+                        continue
+                    # Preserve the frozen signal and ledger evidence through
+                    # the first order whose fill model changed.
+                    self.assertEqual(actual['events'][:first_changed], original_events[:first_changed])
+                    old_exit = original_events[first_changed]
+                    new_exit = actual['events'][first_changed]
+                    self.assertEqual((new_exit['bar'], new_exit['reason']), (old_exit['bar'], old_exit['reason']))
+                    if old_exit['reason'] == 'data_gap_exit':
+                        self.assertEqual(new_exit['execution_phase'], 'open')
+                        self.assertAlmostEqual(new_exit['reference'], openings.iloc[new_exit['bar']])
+                    else:
+                        self.assertEqual(new_exit['price'], old_exit['reference'])
+                    self.assertAlmostEqual(sum(actual['trade_profits']), actual['realized_profit'], places=5)
+                    self.assertAlmostEqual(sum(event['fees'] for event in actual['events'] if event['kind'] == 'exit'),
+                                           actual['settled_fees'], places=5)
+                    self.assertAlmostEqual(math.prod(1 + r for r in actual['monthly_returns']) * actual['initial_balance'],
+                                           actual['final_balance'], places=5)
 
     def test_optimizer_and_direct_wrapper_share_the_job(self):
         with tempfile.TemporaryDirectory() as directory:

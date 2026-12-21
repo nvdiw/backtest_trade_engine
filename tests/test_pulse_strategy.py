@@ -103,7 +103,8 @@ class PulseTests(unittest.TestCase):
         result = self.run_frame(frame,tune={'max_hold_bars':50})
         exit = self.events(result,'exit')[0]
         self.assertEqual((exit['bar'],exit['reason']),(24,'data_gap_exit'))
-        self.assertEqual(exit['price'],exit['stop'])
+        self.assertEqual(exit['price'], frame.loc[24, 'Open'])
+        self.assertEqual(exit['execution_phase'], 'open')
         features = pulse.rolling_features(frame.High.to_numpy(),frame.Low.to_numpy(),frame.Close.to_numpy(),
                                           pd.to_datetime(frame['Open time']).array.asi8,20,20)
         self.assertFalse(features[3][24:44].any())

@@ -89,8 +89,16 @@ There is no second leverage multiplication. TradeEngine and RSI now share this
 settlement calculation. Entry and exit fill prices drive both PnL and fees.
 Adverse slippage raises long-entry/short-exit prices and lowers
 short-entry/long-exit prices exactly once. Pulse gap stops reference the opening
-price before slippage, not the missed stop level. Next-open signal timing is
-unchanged.
+price before slippage. When a data gap forces an exit, that market order uses
+the first observed opening price with configured adverse slippage. Fills
+inside missing candles remain unknown.
+
+The shared phased runner models fixed targets as resting limit orders. An
+opening price at or beyond the target executes the limit at its order price
+before later moves within the candle. For an ambiguous intrabar stop and
+target touch, the stop takes precedence. Limit fills retain the configured
+execution fee and ignore market-order slippage. The candle model assumes full
+execution when a limit is touched and has no order-book or queue data.
 
 Funding remains the existing deterministic proxy: entry notional times configured
 rate times the number of started eight-hour holding intervals. Zero duration has
@@ -227,15 +235,17 @@ running peak. It is not exhaustive intrabar worst-case drawdown. Directional
 drawdowns use cumulative CLOSED trade results per side and initial account
 capital, not separately funded long/short equity curves.
 
-Legacy MA settlement calls supply remaining collateral as remaining-position
-value, while its candle samples are mark-to-market net of accrued costs. Thus
-its historic series mixes candle-equity observations with settlement collateral
-snapshots. The generic close API supports `remaining_open_equity`, but changing
-those MA inputs would also change its legacy monthly capital-control fields.
-This discrepancy is flagged rather than silently redefining that global metric
-or MA policy in this audit. In addition, `profit_percent_per_month` is a legacy
-MA control variable (including its RSI-substrategy reset), not the canonical
-monthly return; the latter comes from equity snapshots.
+Protective settlements precede the candle-end equity sample. An opening
+liquidation uses the opening timestamp and values surviving tranches at the
+observed open. Tranches crossing their liquidation boundary during a settlement
+reflect the isolated wipe and its costs, so the intermediate portfolio value
+accounts for the same liabilities as the completed batch.
+
+`profit_percent_per_month` compares active equity with tactical capital for MA's
+monthly trading controls. Both normal closes and liquidations update it. The
+calendar report derives `monthly_returns` from month-end account equity.
+At the monthly reset, the engine can transfer accrued strategy profits to
+savings up to available cash.
 
 ## Worked example
 

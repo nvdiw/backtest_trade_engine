@@ -96,7 +96,8 @@ def prepare_pulse_backtest(cfg,start='2025-01-01',end='latest',*,use_indicator_w
                 'entry_execution_model':'next_open_revalidated_v2',
                 'signal_timeframe':f'{cfg.signal_timeframe_minutes}m' if cfg.signal_timeframe_minutes else label,
                 'signal_model':'closed_htf_breakout_ema' if cfg.signal_timeframe_minutes else 'legacy_breakout',
-                'target_execution':'intrabar_stop_first_target_capped' if cfg.signal_timeframe_minutes else 'close_confirmed_next_open',
+                'target_execution':'resting_limit_open_first_intrabar_stop_first' if cfg.signal_timeframe_minutes else 'close_confirmed_next_open',
+                'data_gap_execution':'first_observed_open_with_slippage',
                 'terminal_accounting':'mark_to_market_no_synthetic_exit',
                 'funding_model':'fixed_charge_proxy_not_historical' if cfg.funding_rate_per_8h else 'excluded_no_historical_funding',
                 **metadata})

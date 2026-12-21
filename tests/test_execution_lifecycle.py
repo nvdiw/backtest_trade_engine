@@ -23,6 +23,79 @@ class ExecutionLifecycleTests(unittest.TestCase):
             stop_price=95. if side == 'long' else 105., reason='custom_stop'), 0, data)
         return execution, data, position
 
+    def test_open_already_beyond_target_precedes_later_intrabar_stop(self):
+        for side, opening, extreme, target in (
+                ('long', 145., 'low_prices', 140.), ('short', 55., 'high_prices', 60.)):
+            execution, data, _ = self.protected_position(side)
+            execution.slippage_rate = .01
+            execution.fee_rate = .001
+            data['open_prices'][2] = opening
+            data[extreme] = [50. if side == 'long' else 150.] * 6
+            (position, result, event), = execution.phase_exits(2, data, phase='open')
+            self.assertEqual(event['execution_phase'], 'open')
+            self.assertEqual(event['reason'], 'fixed_target_exit')
+            self.assertEqual(result['close_price'], target)
+            self.assertAlmostEqual(result['profit'], 400 - (100 + target) * .01)
+            self.assertEqual(result['close_time_value'], data['open_times'][2])
+            self.assertEqual(result['cooldown_until_index'], 2)
+            self.assertEqual(execution.phase_exits(2, data, phase='intrabar'), [])
+
+    def test_missing_data_exit_uses_observed_open_with_adverse_slippage(self):
+        for side, opening, fill in (('long', 110., 108.9), ('short', 90., 90.9)):
+            execution, data, _ = self.protected_position(side)
+            execution.slippage_rate = .01
+            data['open_prices'][2] = opening
+            (_, result, event), = execution.phase_exits(2, data, phase='open', gap=True)
+            self.assertEqual(event, dict(execution_phase='open', reason='data_gap_exit', reference=opening))
+            self.assertAlmostEqual(result['close_price'], fill)
+            self.assertAlmostEqual(result['profit'], 89. if side == 'long' else 91.)
+
+    def test_queued_close_beyond_liquidation_settles_as_liquidation(self):
+        for side, opening in (('long', 40.), ('short', 160.)):
+            execution, data, position = self.protected_position(side)
+            execution.account.profit_percent_per_month = 3.
+            data['open_prices'][2] = opening
+            result, _ = execution.execute_decision(
+                StrategyDecision('close', position_id=position.trade_id, reason='signal_exit'), 1, data)
+            self.assertTrue(result['liquidated'])
+            self.assertEqual(execution.account.balance, 500.)
+            self.assertEqual(execution.account.profit_percent_per_month, -50.)
+            self.assertEqual(execution.csv_logger.rows[-1]['profit_percent_per_month'], -50.)
+            self.assertEqual(execution.csv_logger.rows[-1]['reason'], 'liquidation_exit')
+
+    def test_scale_is_cancelled_if_every_existing_tranche_must_exit_at_open(self):
+        for side, opening in (('long', 40.), ('short', 160.)):
+            execution, data, position = self.protected_position(side)
+            data['open_prices'][2] = opening
+            result = execution.execute_decision(
+                StrategyDecision('scale', side=side, allocation=.1), 1, data)
+            self.assertEqual(result, (None, None))
+            self.assertEqual(execution.position_snapshots, (position,))
+            self.assertEqual(execution.account.balance, 500.)
+            self.assertEqual(len(execution.phase_exits(2, data, phase='open')), 1)
+            self.assertEqual(execution.account.total_liquids, 1)
+
+    def test_liquidation_at_open_marks_other_positions_at_the_observed_price(self):
+        execution, data, first = self.protected_position('long')
+        _, second = execution.execute_decision(
+            StrategyDecision('scale', side='long', allocation=.5, leverage=1.), 0, data, at_open=True)
+        execution.stops.pop(first.trade_id)
+        data['open_prices'][2] = 40.
+        data['close_times'][2] = '2025-01-01 03:00:00'
+        (_, result), = execution.protective_exits(2, data, legacy_liquidation=True)
+        self.assertEqual(result['close_time_value'], data['open_times'][2])
+        self.assertEqual(execution.position_snapshots, (second,))
+        self.assertEqual(execution.csv_logger.rows[-1]['total_assets'], 200.)
+
+    def test_monthly_savings_can_only_move_available_cash(self):
+        execution, _, _ = self.protected_position('long')
+        original_liquid_cash = execution.account.balance
+        execution.profit_buckets['monthly'] = original_liquid_cash + 100.
+        execution.reset_period('monthly')
+        self.assertEqual(execution.account.balance, 0.)
+        self.assertEqual(execution.account.save_money, original_liquid_cash)
+        self.assertEqual(execution.marked_equity(100., '2025-01-02'), 1000.)
+
     def test_close_options_and_accounting_match_across_clocks(self):
         for side in ('long', 'short'):
             outcomes = []
