@@ -1,6 +1,7 @@
 """Runtime-only resource and market selection, inherited by spawned workers."""
 
 from functools import wraps
+import json
 import os
 from pathlib import Path
 import sys
@@ -60,6 +61,27 @@ def configure_runtime(args, argv=None):
                            or (a.startswith('-w') and a[2:].isdigit()) for a in arguments)
     if hasattr(args, 'workers') and not explicit_workers:
         args.workers = worker_count(args.performance)
+    if getattr(args, 'output_dir', None):
+        output = Path(args.output_dir).resolve()
+        # A campaign can change resource use for its next stage without changing
+        # the frozen strategy, data, batch size, or optimization parameters.
+        for directory in (output, output.parent):
+            resources = directory / 'runtime_resources.json'
+            if not resources.is_file():
+                continue
+            settings = json.loads(resources.read_text(encoding='utf-8-sig'))
+            if not isinstance(settings, dict) or set(settings) - {'performance', 'workers'}:
+                raise ValueError(f'Invalid runtime resource settings in {resources}')
+            performance = settings.get('performance', args.performance)
+            if not isinstance(performance, str):
+                raise ValueError(f'Invalid performance setting in {resources}')
+            args.performance = performance_name(performance)
+            if hasattr(args, 'workers'):
+                workers = settings.get('workers', worker_count(args.performance))
+                if type(workers) is not int or workers < 1:
+                    raise ValueError(f'Invalid worker count in {resources}')
+                args.workers = workers
+            break
     if getattr(args, 'data_file', None):
         path = Path(args.data_file).expanduser().resolve()
         if not path.is_file():

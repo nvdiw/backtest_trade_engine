@@ -43,6 +43,30 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(run(['--performance', 'boost', '-w', '2']), 2)
         self.assertEqual(dict(os.environ), before)
 
+    def test_campaign_resource_override_keeps_search_settings(self):
+        parser = argparse.ArgumentParser()
+        parser.add_argument('--output-dir', required=True)
+        parser.add_argument('--workers', type=int, default=8)
+        parser.add_argument('--batch-size', type=int, default=96)
+        parser.add_argument('--seed', type=int, default=42)
+        add_runtime_arguments(parser)
+
+        @runtime_session
+        def run(output):
+            argv = ['--output-dir', str(output), '--performance', 'normal', '--workers', '6']
+            args = parser.parse_args(argv)
+            configure_runtime(args, argv)
+            return args.performance, args.workers, args.batch_size, args.seed
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            campaign = root / 'campaign'
+            campaign.mkdir()
+            (campaign / 'runtime_resources.json').write_text(
+                json.dumps({'performance': 'power_saving', 'workers': 4}), encoding='utf-8')
+            self.assertEqual(run(campaign / 'stage'), ('power_saving', 4, 96, 42))
+            self.assertEqual(run(root / 'other'), ('normal', 6, 96, 42))
+
     def test_detect_timeframes_and_reject_bad_spacing(self):
         with tempfile.TemporaryDirectory() as directory:
             for minutes in (1, 5, 15, 60):
