@@ -20,6 +20,44 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WalkForwardTests(unittest.TestCase):
+    def test_paired_score_controls_are_order_independent_and_share_gates(self):
+        import json
+        from optimizer_monthly_selection import paired_training_winners
+        months = optimize._robust_months('2022-01-01', '2023-01-01')
+        rows = []
+        for i, returns in enumerate(([.02]*12, [.02]*12, [-.1]*8+[.4]*4, [.3]*12), 1):
+            result = dict(total_profit_percent=100 * (math.prod(1+x for x in returns)-1),
+                          maximum_drawdown=-50 if i == 4 else -15, closed_trades=30,
+                          monthly_returns=returns, monthly_return_months=months,
+                          monthly_full_observed_months=12, monthly_partial_months=0)
+            rows.append(dict(test_index=i, result_json=json.dumps(result), parameters_json=json.dumps({'n':i})))
+        def rank(values):
+            return paired_training_winners(values, months, min_trades=1, max_drawdown=35.)
+        self.assertEqual(rank(rows), rank(reversed(rows)))
+        self.assertEqual(rank(rows)['profit']['index'], 3)
+        self.assertEqual(rank(rows)['rolling']['index'], 1)
+
+    def test_optional_rolling_policy_distinguishes_clustered_losses(self):
+        from optimizer_monthly_selection import ROLLING_POLICY, training_monthly_evidence
+        months = optimize._robust_months('2022-01-01', '2023-01-01')
+        self.assertEqual((len(months), months[-1]), (12, '2022-12'))
+        for start in ('2022-01-02', '2022-02-01', '0'):
+            with self.assertRaises(SystemExit):
+                optimize._robust_months(start, '2023-01-01')
+        def rank(values, drawdown=-10., policy=ROLLING_POLICY):
+            result = dict(total_profit_percent=100 * (math.prod(1+x for x in values)-1),
+                          maximum_drawdown=drawdown, closed_trades=30, monthly_returns=values,
+                          monthly_return_months=months, monthly_full_observed_months=12, monthly_partial_months=0)
+            return training_monthly_evidence(result, months, min_trades=1, max_drawdown=35., policy=policy)
+        spread = [.05, .05, -.04] * 4
+        clumped = sorted(spread)
+        self.assertAlmostEqual(rank(spread, policy=STABILITY_POLICY)['score'],
+                               rank(clumped, policy=STABILITY_POLICY)['score'])
+        self.assertGreater(rank(spread)['score'], rank(clumped)['score'])
+        self.assertGreater(rank(spread)['score'], rank(spread, -30.)['score'])
+        self.assertEqual(rank(spread)['positive_rolling_quarters'], 10)
+        self.assertIsNone(rank([-.01]*12))
+
     def test_continuous_training_returns_must_reconcile_before_ranking(self):
         from optimizer_monthly_selection import training_monthly_evidence
         months = ['2025-01', '2025-02']

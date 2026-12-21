@@ -76,6 +76,10 @@ def build_parser():
         help="smart/grid search, or walk-forward: Smart and finalist replays on trailing months, then one locked reporting month; positional strategy + --mode does not enable Auto",
     )
     search.add_argument(
+        '--robust-monthly', action='store_true',
+        help='rank Smart/Grid or Walk-forward by monthly consistency, rolling 3-month returns and drawdown (12+ full months)',
+    )
+    search.add_argument(
         "--tests", type=int, default=5000, metavar="N",
         help="candidate budget in smart mode; ignored by grid and auto",
     )
@@ -184,6 +188,9 @@ def build_parser():
                         help='evaluate Smart/Auto one calendar month at a time; --start/--end are reporting months, outcomes never feed selection')
     ranges.add_argument('--monthly-train-months', type=int, default=12,
                         help='fixed trailing search window before inner validation')
+    ranges.add_argument('--pressure-continuous', action='store_true',
+                        help='Pressure Walk-forward with a shared first month, expanding and trailing '
+                             'training windows, four selectors and continuous accounts through --end')
     ranges.add_argument('--monthly-validation-months', type=int, default=3,
                         help='fixed inner-validation months before each reporting-only month')
     ranges.add_argument('--monthly-auto-cycles', type=int, default=1,

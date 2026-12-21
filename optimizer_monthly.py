@@ -1,9 +1,11 @@
 """Calendar walk-forward for Smart/Auto; evaluation outcomes are report-only.
 
-Every search starts from the same frozen inputs. Past candles may enter a later
+By default searches start from the same frozen inputs. Past candles may enter a later
 selection window, but no evaluation result, winner or learned search state is
 passed to the next search. Monthly accounts start afresh; the year path is an
 explicitly normalized illustration, not a continuous-position backtest.
+The opt-in Pressure workflow delegates to optimizer_pressure_walk for
+continuous ledgers and past-only parameter transfer.
 """
 from __future__ import annotations
 
@@ -21,10 +23,13 @@ import statistics
 import sys
 import time
 
-from optimizer_monthly_selection import POLICY, STABILITY_POLICY, monthly_evidence, selection_budget
+from optimizer_monthly_selection import POLICY, ROLLING_POLICY, STABILITY_POLICY, monthly_evidence, selection_budget
 
 
 def configure_walk_forward(args, arguments):
+    if getattr(args, 'pressure_continuous', False) and (
+            args.mode != 'walk-forward' or not args.robust_monthly):
+        raise ValueError('--pressure-continuous requires --mode walk-forward --robust-monthly')
     if args.mode != 'walk-forward':
         return
     if args.auto or args.autopilot or args.directional or args.staged or args.research or args.sealed_holdout:
@@ -289,13 +294,21 @@ def publish(directory, protocol, folds, phase, current=None, error=None):
 
 
 def _walk_forward_selection(args):
+    if getattr(args, 'robust_monthly', False):
+        if args.monthly_train_months < 12:
+            raise ValueError('--robust-monthly requires at least 12 training months')
+        # A continuous training account preserves the order of losses. Explicit
+        # neighbor replays have their own budget, outside the Smart trial count.
+        return dict(policy=ROLLING_POLICY, search_tests=args.tests, finalist_limit=0,
+                    replay_months=0, neighbor_limit=args.neighbor_tests * args.neighbor_top,
+                    comparison_replay_limit=3)
     adapter = optimizer()._adapter_from_args(args)
     policy = adapter.optimizer_capability('walk_forward_selection_policy', POLICY)
     return selection_budget(args.tests, args.monthly_train_months, policy=policy)
 
 
 def search_fold(args, fold, directory, base, grid, warmup):
-    """This function receives NO previous fold/evaluation outcomes."""
+    """Search training candles only. Optional seed parameters carry no scores."""
     op = optimizer()
     child = copy.copy(args)
     child.mode = 'smart'
@@ -318,8 +331,9 @@ def search_fold(args, fold, directory, base, grid, warmup):
         selection = _walk_forward_selection(args)
         child.tests = selection['search_tests']
         child.top_n = max(child.top_n, 2 * selection['finalist_limit'])
-        child.neighbor_tests = 0  # Replay reservations account for the entire extra budget.
-        if selection['policy'] == STABILITY_POLICY:
+        if selection['policy'] != ROLLING_POLICY:
+            child.neighbor_tests = 0  # Replay reservations account for the entire extra budget.
+        if selection['policy'] in (STABILITY_POLICY, ROLLING_POLICY):
             child._monthly_search_months = [
                 month['month'] for month in calendar_plan(*fold['train'], train_months=1, validation_months=0)]
     if args.auto:
@@ -357,8 +371,7 @@ def search_fold(args, fold, directory, base, grid, warmup):
     if not isinstance(summary,dict):
         raise ValueError('Invalid monthly search completion record')
     if (summary.get('interrupted') or summary.get('search_finished') is False
-            or (summary.get('search_finished') is not True
-                and summary.get('completed_tests',0)<min(child.tests,op.grid_size(grid)))):
+            or summary.get('completed_tests', 0) != min(child.tests, op.grid_size(grid))):
         raise KeyboardInterrupt('Monthly search did not finish its frozen candidate budget')
     if summary.get('failed_tests',0):
         raise RuntimeError('Monthly search contains worker failures; it cannot be reported as a valid cash month')
@@ -380,6 +393,16 @@ def search_fold(args, fold, directory, base, grid, warmup):
                 search_tests=summary.get('completed_tests'), replay_tests=0)
             if selection['policy'] == STABILITY_POLICY:
                 winner['selection_evidence'].update(policy=STABILITY_POLICY, score=score)
+            elif selection['policy'] == ROLLING_POLICY:
+                from optimizer_monthly_selection import paired_training_winners
+                with (child.output_dir / 'optimization_results.csv').open(encoding='utf-8-sig', newline='') as source:
+                    winner['controls'] = paired_training_winners(csv.DictReader(source), child._monthly_search_months,
+                        min_trades=args.min_trades, max_drawdown=args.max_drawdown,
+                        recent_instead_of_rolling=getattr(args, 'pressure_continuous', False))
+                audit = summary.get('rolling_neighbor_selection') or {}
+                winner['selection_evidence'].update(policy=ROLLING_POLICY, status='continuous_training',
+                    score=audit.get('adjusted_score', score), neighbor_selection=audit,
+                    candidate_index=best['index'])
         return winner
     # The legacy search can fall back to its training winner when validation
     # fails. Such a fallback must NEVER become a monthly selected candidate.
@@ -486,6 +509,8 @@ def run(args):
     from market_data_audit import fingerprint_code
     from strategy_workspace import _run_lock
     adapter = op._adapter_from_args(args)
+    if getattr(args, 'robust_monthly', False) and args.mode != 'walk-forward':
+        raise ValueError('--robust-monthly with monthly evaluation requires --mode walk-forward')
     if args.mode not in ('smart', 'walk-forward') or args.research or args.sealed_holdout or args.staged:
         raise ValueError('Monthly evaluation supports existing Smart or non-staged Auto only')
     if args.mode == 'walk-forward' and (args.auto or args.monthly_validation_months != 0 or args.base_source == 'best'):
@@ -496,6 +521,9 @@ def run(args):
         raise ValueError('Monthly evaluation cannot import campaign learning or research winners')
     if min(args.workers, args.auto_tests if args.auto else args.tests, args.validation_top, args.monthly_auto_cycles) < 1:
         raise ValueError('Workers, candidate budget, validation count and monthly cycles must be positive')
+    if getattr(args, 'pressure_continuous', False):
+        from optimizer_pressure_walk import run_continuous
+        return run_continuous(args)
     folds = calendar_plan(args.start, args.end, args.monthly_train_months, args.monthly_validation_months)
     if args.mode == 'walk-forward' and len(folds) > 12:
         raise ValueError('هر اجرای Walk-forward حداکثر یک چرخهٔ ۱۲ماهه است. برای چرخهٔ بعد پوشهٔ جدا تعریف کنید.')
@@ -589,6 +617,15 @@ def run(args):
                     else:
                         seal = read(folder / 'selection_seal.json')
                         attempt=read(folder/'evaluation_attempt.json')
+                        if 'controls_sha256' in seal:
+                            controls = read(folder / 'control_params.json')
+                            comparison = fold.get('score_comparison', {})
+                            if (digest(controls) != seal['controls_sha256']
+                                    or attempt.get('controls_sha256') != seal['controls_sha256']
+                                    or set(comparison) != set(controls)
+                                    or any(digest(row['params']) != comparison[label].get('params_sha256')
+                                           for label, row in controls.items())):
+                                raise ValueError('Frozen scoring controls changed')
                         if (seal['protocol_sha256'] != protocol['sha256'] or
                                 attempt.get('protocol_sha256')!=protocol['sha256'] or
                                 seal.get('params_sha256')!=fold.get('params_sha256') or
@@ -619,6 +656,9 @@ def run(args):
                                 validation_result=winner['validation_result'])
                     if 'selection_evidence' in winner:
                         seal['selection_evidence'] = winner['selection_evidence']
+                    if 'controls' in winner:
+                        seal['controls_sha256'] = digest(winner['controls'])
+                        write(folder / 'control_params.json', winner['controls'], exclusive=True)
                     write(seal_path, seal, exclusive=True)
                 seal, params = read(seal_path), read(folder / 'selected_params.json')
                 if seal['protocol_sha256'] != protocol['sha256'] or digest(params) != seal['params_sha256']:
@@ -632,6 +672,21 @@ def run(args):
                 with isolated_stage(args, fold, folder, warmup, 'evaluation', protocol['data_sha256']) as child:
                     write(folder / 'evaluation_attempt.json', dict(started_at=stamp(), **seal), exclusive=True)
                     result = evaluate_month(child, fold, params, warmup)
+                    if 'controls_sha256' in seal:
+                        controls = read(folder / 'control_params.json')
+                        if digest(controls) != seal['controls_sha256']:
+                            raise ValueError('Frozen scoring controls changed')
+                        observed = {seal['params_sha256']: result}
+                        fold['score_comparison'] = {}
+                        for label, control in controls.items():
+                            signature = digest(control['params'])
+                            if signature not in observed:
+                                observed[signature] = evaluate_month(child, fold, control['params'], warmup)
+                            values = observed[signature]
+                            fold['score_comparison'][label] = dict(index=control['index'], params_sha256=signature,
+                                total_profit_percent=values['total_profit_percent'],
+                                maximum_drawdown=values['maximum_drawdown'], closed_trades=values['closed_trades'])
+                        fold['control_replays'] = len(observed) - 1
                 if digest(read(folder / 'selected_params.json')) != seal['params_sha256']:
                     raise ValueError('Parameters changed during monthly evaluation')
                 write(folder / 'evaluation_result.json', result, exclusive=True)
@@ -642,5 +697,8 @@ def run(args):
                 fold.update(status='error', error=str(exc))
                 publish(directory, protocol, folds, 'interrupted' if isinstance(exc, KeyboardInterrupt) else 'failed', fold['fold'], str(exc))
                 raise
-        publish(directory, protocol, folds, 'completed', len(folds))
+        document = publish(directory, protocol, folds, 'completed', len(folds))
+        if getattr(args, 'excel_top', 5000):
+            from reporting_job import ReportJob
+            print(f'Excel report: {ReportJob(directory).publish_monthly_evaluation(document)}', flush=True)
         print(f'Monthly evaluation complete: {directory / "monthly_evaluation.html"}', flush=True)

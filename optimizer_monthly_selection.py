@@ -8,6 +8,7 @@ from monthly_equity import finite_number
 POLICY = 'independent-training-months-v1'
 WEIGHTS = {'worst_quarter': 50, 'positive_ratio': 30, 'median': 20}
 STABILITY_POLICY = 'ma-training-monthly-stability-v2'
+ROLLING_POLICY = 'rolling-quarter-stability-v1'
 STABILITY_WEIGHTS = {'worst_quarter': 40, 'positive_ratio': 30, 'median': 20,
                      'without_best_month': 10}
 RETURN_SCALE = 5.0  # Percentage points, fixed before any reporting month.
@@ -51,9 +52,11 @@ def _return_evidence(returns, policy):
     return evidence
 
 
-def training_monthly_evidence(result, months, *, min_trades, max_drawdown):
+def training_monthly_evidence(result, months, *, min_trades, max_drawdown, policy=STABILITY_POLICY):
     """Use the same return score on one continuous, past-only Smart trial."""
-    if not result or hard_rejected(result):
+    if policy not in (STABILITY_POLICY, ROLLING_POLICY):
+        raise ValueError(f'Unknown training selection policy: {policy}')
+    if not months or not result or hard_rejected(result):
         return None
     trades = finite_number(result.get('closed_trades'))
     drawdown = finite_number(result.get('maximum_drawdown'))
@@ -76,7 +79,48 @@ def training_monthly_evidence(result, months, *, min_trades, max_drawdown):
     evidence = _return_evidence([100 * value for value in fractions], STABILITY_POLICY)
     if not math.isclose(evidence['total_profit_percent'], reported_return, abs_tol=1e-6, rel_tol=1e-9):
         return None
+    if policy == ROLLING_POLICY:
+        # A sorted distribution of months cannot distinguish an extended slump
+        # from isolated losses. Keep the calendar order for every 3-month start.
+        if len(fractions) < 12 or reported_return <= 0:
+            return None
+        windows = [100 * ((1 + a) * (1 + b) * (1 + c) - 1)
+                   for a, b, c in zip(fractions, fractions[1:], fractions[2:])]
+        positive = sum(value > 0 for value in windows)
+        tail = statistics.mean(sorted(windows)[:math.ceil(len(windows) / 4)])
+        # Overlapping windows are a stress metric, not independent samples.
+        score = (.50 * evidence['score'] + 20 * positive / len(windows)
+                 + 10 * (1 + math.tanh(tail / 10)) + 10 * math.exp(-abs(drawdown) / 20))
+        evidence.update(policy=policy, monthly_score=evidence['score'], score=score,
+                        rolling_quarters=len(windows), positive_rolling_quarters=positive,
+                        weak_quarters_mean_percent=tail, worst_rolling_quarter_percent=min(windows),
+                        maximum_drawdown_percent=abs(drawdown))
     return evidence
+
+
+def paired_training_winners(rows, months, *, min_trades, max_drawdown, recent_instead_of_rolling=False):
+    """Compare selectors on one shared, eligible candidate pool before evaluation."""
+    import json
+    winners = {}
+    for row in rows:
+        if row.get('error'):
+            continue
+        result = json.loads(row['result_json'])
+        evidence = training_monthly_evidence(result, months, min_trades=min_trades,
+                                             max_drawdown=max_drawdown, policy=ROLLING_POLICY)
+        if evidence is None:
+            continue
+        index = int(row['test_index'])
+        third = ('rolling', evidence['score'])
+        if recent_instead_of_rolling:
+            recent = _return_evidence([100 * v for v in result['monthly_returns'][-6:]], STABILITY_POLICY)
+            third = ('recent', .5 * evidence['monthly_score'] + .5 * recent['score'])
+        for label, score in (('profit', result['total_profit_percent']),
+                             ('monthly', evidence['monthly_score']), third):
+            prior = winners.get(label)
+            if not prior or (score, -index) > (prior['score'], -prior['index']):
+                winners[label] = dict(index=index, score=score, params=json.loads(row['parameters_json']))
+    return winners
 
 
 def monthly_evidence(results, *, min_trades, max_drawdown, policy=POLICY):

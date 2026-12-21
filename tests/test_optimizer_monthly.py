@@ -130,6 +130,35 @@ class MonthlyExecutionTests(unittest.TestCase):
             monthly.run(self.args)
         search.assert_not_called(); evaluate.assert_not_called()
 
+    def test_completed_workbook_uses_future_results_and_sealed_parameters(self):
+        from openpyxl import load_workbook
+
+        result = dict(total_profit_percent=-2., maximum_drawdown=-7., closed_trades=6,
+                      long_trades=2, long_profit=-30., short_trades=4, short_profit=10.)
+        path = self.path / 'monthly_evaluation.xlsx'
+        with patch.object(monthly, 'search_fold', side_effect=self.fake_search), patch.object(
+                monthly, 'evaluate_month', return_value=result):
+            monthly.run(self.args)
+        book = load_workbook(path, read_only=True, data_only=True)
+        try:
+            headers, first, *_ = book['Monthly Results'].values
+            row = dict(zip(headers, first))
+            self.assertEqual(row['total_profit_percent'], -2.)
+            self.assertEqual(row['long_profit'], -30.)
+            self.assertEqual(row['short_profit'], 10.)
+            headers, first, *_ = book['Selection Windows'].values
+            self.assertEqual(dict(zip(headers, first))['training_return_percent'], 50.)
+            self.assertIn(('2025-01', 'period', 3), list(book['Selected Parameters'].values))
+        finally:
+            book.close()
+        self.args.output_dir = self.path / 'no-excel'
+        self.args.excel_top = 0
+        with patch.object(monthly, 'search_fold', side_effect=self.fake_search), patch.object(
+                monthly, 'evaluate_month', return_value=result):
+            monthly.run(self.args)
+        self.assertFalse((self.args.output_dir / path.name).exists())
+        self.assertTrue((self.args.output_dir / 'monthly_evaluation.html').is_file())
+
     def test_cli_folder_resume_restores_monthly_workers_before_runtime_defaults(self):
         from optimize_resume import restore_campaign
         monthly.write(self.path/'monthly_protocol.json',dict(settings=dict(monthly_evaluation=True,

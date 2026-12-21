@@ -76,7 +76,7 @@ from optimizer_objective import (
 )
 from optimizer_targets import DEFAULT_TARGETS, economic_evidence
 from monthly_reporting import MONTHLY_COLUMNS
-from optimizer_monthly_selection import STABILITY_POLICY, training_monthly_evidence
+from optimizer_monthly_selection import ROLLING_POLICY, STABILITY_POLICY, training_monthly_evidence
 from campaign_reporting import publish_campaign
 
 import argparse
@@ -1420,13 +1420,16 @@ def _write_best_files(output_dir, best, mode, requested_tests, completed, elapse
         summary['best_native_objective_breakdown'] = summary.pop('best_objective_breakdown')
         summary['best_objective_breakdown'] = training_monthly_evidence(
             best['result'], monthly_search['months'], min_trades=metadata['minimum_trades'],
-            max_drawdown=metadata['maximum_allowed_drawdown'])
+            max_drawdown=metadata['maximum_allowed_drawdown'], policy=monthly_search['policy'])
     summary['search_finished']=bool(final)
     _write_json(Path(output_dir) / "optimization_summary.json", summary)
     if final and not selection_qualified:
         print('ECONOMIC TARGET / VALIDATION NOT MET: best_params.json is an exploration seed, not an accepted winner.')
     validated = bool(metadata and metadata.get("best_robust_score") is not None)
-    if validated:
+    if (metadata or {}).get('rolling_neighbor_selection'):
+        selection_basis = 'rolling-quarter score after training-neighbor penalty'
+        selected_score = metadata['rolling_neighbor_selection']['adjusted_score']
+    elif validated:
         selection_basis = "rank #1 by validation-adjusted robust score"
         selected_score = metadata["best_robust_score"]
     elif monthly_search:
@@ -1638,7 +1641,8 @@ def _validate_top_candidates(records, args, workers, chunksize):
     return (validated[0] if validated else None), validated
 
 
-def _audit_parameter_neighbors(records, args, grid, start, end, output_dir, score_key='robust_score'):
+def _audit_parameter_neighbors(records, args, grid, start, end, output_dir, score_key='robust_score',
+                               *, monthly_objective=None):
     """Perturb finalists only on the specified selection window, never holdout."""
     from optimizer_neighborhood import parameter_neighbors, neighbor_evidence
     limit = max(0, int(getattr(args, 'neighbor_tests', 0)))
@@ -1648,6 +1652,8 @@ def _audit_parameter_neighbors(records, args, grid, start, end, output_dir, scor
     adapter = _adapter_from_args(args)
     def rank(record):
         value = _finite_number(record.get(score_key))
+        if monthly_objective is not None:
+            return (value is not None, value if value is not None else -math.inf, -record['index'])
         feasible = value is not None and selection_key(record.get('result'))[0]
         if record.get('training_result'):
             feasible = feasible and selection_key(record['training_result'])[0]
@@ -1658,7 +1664,7 @@ def _audit_parameter_neighbors(records, args, grid, start, end, output_dir, scor
     known = {signature(r['params']): r['result'] for r in records if r.get('result') and not r.get('error')}
     plans, pending = [], {}
     for record in ordered[:top]:
-        center = _objective_score(record.get('result'))
+        center = (monthly_objective or _objective_score)(record.get('result'))
         if not math.isfinite(center) or _finite_number(record.get(score_key)) is None:
             continue
         neighbors = parameter_neighbors(record['params'], grid, adapter, limit=limit,
@@ -1685,7 +1691,8 @@ def _audit_parameter_neighbors(records, args, grid, start, end, output_dir, scor
         observations.append(dict(index=index, params=params, result=result, duration=duration, error=error))
     audits = []
     for record, center, neighbors in plans:
-        scores = [_objective_score(known.get(signature(p)), min_trades=getattr(args, 'min_trades', 0),
+        scores = [monthly_objective(known.get(signature(p))) if monthly_objective is not None else
+                  _objective_score(known.get(signature(p)), min_trades=getattr(args, 'min_trades', 0),
                                    max_drawdown=getattr(args, 'max_drawdown', None))
                   for p in neighbors]
         evidence = neighbor_evidence(center, scores, len(neighbors))
@@ -1697,7 +1704,8 @@ def _audit_parameter_neighbors(records, args, grid, start, end, output_dir, scor
     # cannot defeat measured rows by avoiding the extra checks.
     considered = [r for r, _, _ in plans]
     _write_json(Path(output_dir) / 'parameter_neighborhood.json', dict(
-        policy=OBJECTIVE_POLICY, range=[start, end], requested_per_candidate=limit,
+        policy=ROLLING_POLICY if monthly_objective is not None else OBJECTIVE_POLICY,
+        range=[start, end], requested_per_candidate=limit,
         evaluated=len(evaluated), reused=len(known) - len(evaluated), audits=audits,
         observations=observations, ranking_scope='audited shortlist only'))
     return sorted(considered, key=rank, reverse=True) if considered else ordered
@@ -8503,6 +8511,20 @@ def run_staged_optimization(args):
     return archive[0] if archive else None
 
 
+def _robust_months(start, end):
+    try:
+        first, stop = (datetime.fromisoformat(str(value)) for value in (start, end))
+    except ValueError:
+        raise SystemExit('--robust-monthly requires ISO dates for --start and --end') from None
+    for bound in (first, stop):
+        if bound != datetime(bound.year, bound.month, 1):
+            raise SystemExit('--robust-monthly requires month boundaries at midnight, end exclusive')
+    count = (stop.year - first.year) * 12 + stop.month - first.month
+    if count < 12:
+        raise SystemExit('--robust-monthly requires at least 12 complete months')
+    return [_shift_calendar_months(first, i).strftime('%Y-%m') for i in range(count)]
+
+
 def run_optimization(args, grid=None):
     previous_manifest = (_load_json(Path(args.output_dir) / 'parameter_profile.json', {})
                          if getattr(args, 'resume', False) else {})
@@ -8536,10 +8558,20 @@ def run_optimization(args, grid=None):
     if learning_version:
         profile_manifest['search_learning_version'] = learning_version
     monthly_search_months = getattr(args, '_monthly_search_months', None)
+    monthly_policy = STABILITY_POLICY
+    if getattr(args, 'robust_monthly', False):
+        monthly_policy = ROLLING_POLICY
+        monthly_search_months = _robust_months(args.start, args.end)
     if monthly_search_months:
-        profile_manifest['monthly_search'] = dict(policy=STABILITY_POLICY, months=monthly_search_months)
+        profile_manifest['monthly_search'] = dict(policy=monthly_policy, months=monthly_search_months)
+    training_seeds = getattr(args, '_training_seeds', ())
+    if training_seeds:
+        profile_manifest['training_seeds'] = training_seeds
+    adapter = _adapter_from_args(args)
+    if callable(getattr(adapter.module, 'prepare_backtest', None)) and callable(getattr(adapter.module, 'create_strategy', None)):
+        from trade_engine import EXECUTION_ACCOUNTING_VERSION
+        profile_manifest['execution_accounting_version'] = EXECUTION_ACCOUNTING_VERSION
     if not previous_manifest or 'observation_environment' in previous_manifest:
-        adapter = _adapter_from_args(args)
         data_file = _strategy_data_file(args, adapter)
         profile_manifest['observation_environment'] = dict(version=1, mode=args.mode,
             bounds=[_format_range_bound(args.start), _format_range_bound(args.end)],
@@ -8588,11 +8620,13 @@ def run_optimization(args, grid=None):
     def objective(result):
         if monthly_search_months:
             evidence = training_monthly_evidence(result, monthly_search_months,
-                min_trades=min_trades, max_drawdown=max_drawdown)
+                min_trades=min_trades, max_drawdown=max_drawdown, policy=monthly_policy)
             return evidence['score'] if evidence is not None else -math.inf
         return _objective_score(result, min_trades=min_trades, max_drawdown=max_drawdown)
 
     def candidate_rank(record):
+        if monthly_policy == ROLLING_POLICY:
+            return record['objective_score'], -record.get('index', 0)
         if monthly_search_months:
             return record['objective_score']
         return selection_key(record['result'], search_score=record['objective_score'])
@@ -8652,7 +8686,7 @@ def run_optimization(args, grid=None):
         run_metadata['monthly_search'] = profile_manifest['monthly_search']
 
     print(f"Mode: {args.mode} | tests: {requested_tests:,} | workers: {workers}")
-    print(f"Objective: {STABILITY_POLICY if monthly_search_months else OBJECTIVE_POLICY}")
+    print(f"Objective: {monthly_policy if monthly_search_months else OBJECTIVE_POLICY}")
     print(f"Profile: {profile} ({len(keys)} parameters) | base: {base_description}")
     print(f"Range: {start} -> {end}")
 
@@ -8780,6 +8814,18 @@ def run_optimization(args, grid=None):
                     strategy_adapter=_adapter_from_args(args),
                 )
                 generator.seen.update(seen_signatures)
+                # Previously selected parameters are re-evaluated in the new
+                # training window, counting once against the Smart budget.
+                pending_seeds = []
+                for seed in training_seeds:
+                    if set(seed) != set(keys) or any(seed[k] not in grid[k] for k in keys):
+                        raise ValueError('Walk-forward seed outside frozen parameter grid')
+                    signature = tuple(seed[k] for k in keys)
+                    if signature not in generator.seen:
+                        if not is_valid_candidate({**base_tune, **seed}, strategy_adapter):
+                            raise ValueError('Invalid walk-forward seed')
+                        generator.seen.add(signature)
+                        pending_seeds.append(seed)
                 while completed < requested_tests:
                     if learning_version:
                         generator.learn_from(search_history, iteration=completed // batch_size + 1)
@@ -8789,7 +8835,9 @@ def run_optimization(args, grid=None):
                         if math.isfinite(record['objective_score'])
                     ]
                     progress = completed / max(1, requested_tests)
-                    candidates = generator.generate(count, elites=elites, progress=progress)
+                    candidates, pending_seeds = pending_seeds[:count], pending_seeds[count:]
+                    if len(candidates) < count:
+                        candidates.extend(generator.generate(count - len(candidates), elites=elites, progress=progress))
                     if not candidates:
                         break
                     batch = list(enumerate(candidates, start=next_index))
@@ -8832,11 +8880,17 @@ def run_optimization(args, grid=None):
             validation_records = _audit_parameter_neighbors(validation_records, args, grid,
                 _parse_bound(args.validation_start), _parse_bound(args.validation_end), output_dir)
             validated_best = validation_records[0] if validation_records else None
-        elif ranked:
+        elif ranked and best is not None:
             for record in ranked:
                 record['robust_score'] = objective(record['result'])
-            ranked = _audit_parameter_neighbors(ranked, args, grid, start, end, output_dir)
+            ranked = _audit_parameter_neighbors(ranked, args, grid, start, end, output_dir,
+                monthly_objective=objective if monthly_policy == ROLLING_POLICY else None)
             best = ranked[0] if ranked else best
+            if monthly_policy == ROLLING_POLICY and best.get('neighbor_audit'):
+                run_metadata['rolling_neighbor_selection'] = dict(
+                    before_index=training_best['index'], after_index=best['index'],
+                    center_score=best['objective_score'], adjusted_score=best['robust_score'],
+                    evidence=best['neighbor_audit'])
         run_metadata['parameter_neighborhood_audit'] = str(output_dir / 'parameter_neighborhood.json')
     if validation_records:
         _write_json(output_dir / "validation_results.json", validation_records)
@@ -9098,6 +9152,11 @@ def _main(argv=None):
         raise SystemExit('--auto-min-trades-per-day must be finite and nonnegative')
     if args.min_trades < 0:
         raise SystemExit("--min-trades cannot be negative")
+    if args.robust_monthly:
+        if (args.auto or args.research or args.sealed_holdout or args.mode not in ('smart', 'grid')
+                or args.validation_start or args.monthly_evaluation):
+            raise SystemExit('--robust-monthly requires a standalone Smart or Grid training search')
+        _robust_months(args.start, args.end)
     if args.max_drawdown is not None and args.max_drawdown <= 0:
         raise SystemExit("--max-drawdown must be greater than zero")
     if args.overfit_penalty < 0:
