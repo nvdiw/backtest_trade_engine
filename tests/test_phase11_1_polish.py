@@ -114,12 +114,16 @@ class PolishTests(unittest.TestCase):
                     index=list(funnel).index(col)+1
                     for row,value in enumerate(funnel[col],2):
                         if pd.notna(value): self.assertEqual(sheet.cell(row,index).value,value)
-                risk=pd.read_csv(out/'analysis/candidate_risk_reward.csv')
-                if len(risk):
+                risk_path = out/'analysis/candidate_risk_reward.csv'
+                if any(item['chart_type'] == 'scatter' for item in manifest):
+                    risk = pd.read_csv(risk_path)
                     self.assertEqual(len(risk),book['Chart Data'].max_row-1)
                     for row,record in enumerate(risk.itertuples(),2):
                         self.assertAlmostEqual(book['Chart Data'].cell(row,1).value,abs(record.maximum_drawdown))
                         self.assertAlmostEqual(book['Chart Data'].cell(row,2).value,record.total_profit_percent)
+                else:
+                    self.assertFalse(risk_path.exists())
+                    self.assertNotIn('Chart Data', book.sheetnames)
                 self.assertEqual(book['All Results'].max_row-1,12900 if workload=='archive' else json.loads((out/'run_metadata.json').read_text())['evaluation_count'])
             finally: book.close()
 

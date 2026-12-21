@@ -226,6 +226,8 @@ def recover_reporting():
     normalization = []
     def typed_chart_tables(snapshot):
         tables = original(snapshot)
+        if 'candidate_risk_reward' not in tables:
+            return tables
         points = tables['candidate_risk_reward'].copy()
         if 'objective_score' in points:
             values = points['objective_score']

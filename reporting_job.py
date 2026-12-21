@@ -3,6 +3,8 @@
 Plugins supply data; this parent-side job owns schemas, presentation and artifacts.
 No strategy registry, optimization decisions or RNG are consulted here.
 """
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 import html
 import json
@@ -12,6 +14,20 @@ from urllib.parse import quote
 from analytics_export import atomic_export_path
 from reporting_contract import SCHEMA_VERSION, SUMMARY_COLUMNS, metric_rows, summary_row
 from strategy_output import atomic_csv, portable
+
+
+_result_publications = ContextVar('result_publications', default=None)
+
+
+@contextmanager
+def track_result_publications():
+    """Track finished reports for the current CLI invocation, including nested runs."""
+    published = set()
+    token = _result_publications.set(published)
+    try:
+        yield published
+    finally:
+        _result_publications.reset(token)
 
 
 def write_json(path, value):
@@ -80,6 +96,8 @@ class ReportJob:
                         for key in ('monthly_returns','directional_profit','monthly_capital')]
             write_json(self.directory / 'chart_coverage.json', coverage)
         self.publish_index('backtest')
+        if (published := _result_publications.get()) is not None:
+            published.add(self.directory.resolve())
 
     def _result_workbook(self, summary, rows, result, parameters, capital, trade_rows=None):
         """Use the project's shared Excel renderer and palette, including for minimal plugins."""
@@ -164,6 +182,64 @@ class ReportJob:
     def publish_analytics(self, config, excel=True, runtime_summary=None, options=None):
         from optimization_analytics import _build_report
         return _build_report(self.directory, config, excel, runtime_summary, self.progress, options)
+
+    def publish_monthly_evaluation(self, document):
+        """Export the saved out-of-sample results and the selections that preceded them."""
+        import pandas as pd
+        from openpyxl import Workbook
+        from analytics_dashboard import chart, write_table
+        from report_style import style_report
+
+        protocol, folds, summary = (document[key] for key in ('protocol', 'folds', 'summary'))
+        book = Workbook()
+        book.remove(book.active)
+        dashboard = write_table(book, 'Dashboard', pd.DataFrame([
+            ('Strategy', protocol['strategy']),
+            ('Profile', protocol['profile']),
+            ('Account model', 'Each month starts independently. The 12-month equity path compounds the observed returns.'),
+            *[(key, value) for key, value in summary.items() if key != 'year'],
+        ], columns=['Metric', 'Value']))
+        dashboard.column_dimensions['A'].width = 28
+        dashboard.column_dimensions['B'].width = 58
+        for cell, value in dashboard.iter_rows(min_row=2, max_col=2):
+            if cell.value in ('median_month_return', 'worst_month_return', 'worst_month_drawdown', 'year_return_percent'):
+                value.number_format = '0.00"%";[Red]-0.00"%"'
+        metrics = ('total_profit_percent', 'total_profit', 'maximum_drawdown', 'closed_trades',
+                   'win_rate', 'profit_factor', 'total_fees', 'long_trades', 'long_profit',
+                   'short_trades', 'short_profit')
+        results, windows, parameters = [], [], []
+        for fold in folds:
+            identity = {key: fold[key] for key in ('month', 'status')}
+            result = fold.get('result') or {}
+            results.append({**identity, **{key: result.get(key) for key in metrics}})
+            window = {**identity, 'params_sha256': fold.get('params_sha256')}
+            for stage, bounds in (('training', 'train'), ('validation', 'validation'), ('evaluation', 'test')):
+                window[f'{stage}_start'], window[f'{stage}_end_exclusive'] = fold[bounds]
+                if stage != 'evaluation':
+                    stage_result = fold.get(f'{stage}_result') or {}
+                    window[f'{stage}_return_percent'] = stage_result.get('total_profit_percent')
+            windows.append(window)
+            if fold['status'] == 'completed':
+                path = self.directory / 'months' / fold['month'] / 'selected_params.json'
+                chosen = json.loads(path.read_text(encoding='utf-8'))
+                parameters.extend((fold['month'], name, value) for name, value in sorted(chosen.items()))
+
+        monthly = write_table(book, 'Monthly Results', pd.DataFrame(results), final_formats=True)
+        window_sheet = write_table(book, 'Selection Windows', pd.DataFrame(windows), final_formats=True)
+        for cells in window_sheet.iter_rows(min_row=2):
+            for cell in cells:
+                if window_sheet.cell(1, cell.column).value.endswith('_return_percent'):
+                    cell.number_format = '0.00"%";[Red]-0.00"%"'
+        write_table(book, 'Selected Parameters', pd.DataFrame(parameters, columns=['month', 'parameter', 'value']))
+        equity = write_table(book, 'Normalized Equity', pd.DataFrame(summary['year']), final_formats=True)
+        write_table(book, 'Protocol', pd.DataFrame(protocol.items(), columns=['Field', 'Value']))
+        chart(book, dashboard, monthly, 1, 3, 'Monthly out-of-sample return (%)', 'D2')
+        chart(book, dashboard, equity, 1, 3, 'Normalized equity', 'D17', kind='line')
+        style_report(book, preformatted_sheets=book.sheetnames)
+        path = self.directory / 'monthly_evaluation.xlsx'
+        with atomic_export_path(path) as temporary:
+            book.save(temporary)
+        return path
 
     def publish_index(self, kind):
         """Publish navigation last; raw evidence stays in its original artifact."""

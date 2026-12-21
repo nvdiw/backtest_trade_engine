@@ -126,6 +126,35 @@ class SharedStrategyCliTests(unittest.TestCase):
                 sys.path.remove(str(root))
                 sys.modules.pop('new_strategy', None)
 
+    def test_result_only_plugin_gets_excel_report_from_shared_cli(self):
+        from openpyxl import load_workbook
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / 'result_only_strategy.py'
+            script.write_text(
+                'DISPLAY_NAME = "Result Only"\n'
+                'def run(tune, start, end):\n'
+                '    return {"strategy_name": DISPLAY_NAME, "closed_trades": 0, "custom_metric": 17}\n',
+                encoding='utf-8',
+            )
+            output = root / 'report'
+            args = ['--output-dir', str(output), '--no-chart', '--quiet']
+            sys.path.insert(0, str(root))
+            try:
+                main('result_only_strategy:run', args)
+                book = load_workbook(output / 'run_report.xlsx', read_only=True)
+                try:
+                    self.assertIn(('custom_metric', 17), list(book['Plugin Data'].values))
+                finally:
+                    book.close()
+                main('result_only_strategy:run', [*args, '--no-excel'])
+                self.assertFalse((output / 'run_report.xlsx').exists())
+                self.assertTrue((output / 'report_index.html').is_file())
+            finally:
+                sys.path.remove(str(root))
+                sys.modules.pop('result_only_strategy', None)
+
     def test_all_parsers_expose_common_options_and_json_output(self):
         for name in STRATEGIES:
             with self.subTest(strategy=name):

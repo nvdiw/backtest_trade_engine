@@ -241,8 +241,12 @@ def build_parser():
                         help="ranked candidates saved to top_results.json")
     output.add_argument(
         "--excel-top", type=int, default=5000,
-        metavar="N", help="top candidates included in XLSX (0 disables XLSX)",
+        metavar="N", help="top candidates included in the search workbook (0 disables Excel reports)",
     )
+    output.add_argument('--analytics-summary', action='store_true',
+                        help='use the compact Smart/Grid analytics workbook and retain all source evaluations')
+    output.add_argument('--compact-reports', action='store_true',
+                        help='skip duplicate Smart/Grid CSV and legacy workbook exports, keeping raw checkpoints and final analytics')
     output.add_argument('--list-params', action='store_true',
                         help='show every parameter and search value in the selected profile without running backtests')
     output.add_argument("--list-profiles", action="store_true",

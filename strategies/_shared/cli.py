@@ -10,7 +10,7 @@ from runtime_settings import (
 )
 from strategy_adapter import resolve_strategy, _callable_accepts
 from strategy_output import portable
-from strategy_console import BacktestConsole, console_session
+from strategy_console import BacktestConsole, console_session, report_phase
 
 
 def _json(value):
@@ -140,8 +140,14 @@ def main(specification, argv=None):
         options = {key: value for key, value in options.items() if _callable_accepts(adapter.function, key)}
         console.start(getattr(plugin, 'DISPLAY_NAME', adapter.identifier), args,
                       state.get('source') or args.params_file or 'config defaults', args.set_values)
-        with console_session(console):
+        from reporting_job import ReportJob, track_result_publications
+        with console_session(console), track_result_publications() as publications:
             result = adapter.function(tune, _bound(args.start), _bound(args.end), **options)
+            if not args.no_trade_log and Path(args.output_dir).resolve() not in publications:
+                # Plugins returning a result mapping can use the same reports as
+                # native engine jobs without implementing their own exporter.
+                report_phase(args.output_dir)
+                ReportJob(args.output_dir).publish_result(result, adapter.default_values(tune), excel=args.excel)
             finish = getattr(plugin, 'finish_cli', None)
             if finish:
                 finish(args, result, state, console)

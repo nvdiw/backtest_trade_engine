@@ -210,26 +210,7 @@ def cell_value(value):
 
 
 def chart_tables(snapshot):
-    """Shared chart sources: full analytical exports, bounded scatter display only."""
-    raw = snapshot.all_results
-    risk = pd.DataFrame(columns=['candidate_id','cohort_id','stage','objective_score',
-        'total_profit_percent','maximum_drawdown','closed_trades','drawdown_magnitude_percent','hof','finalist'])
-    if {'maximum_drawdown','total_profit_percent','cohort_id','configuration_id','stage'} <= set(raw):
-        final = raw[raw.stage.eq('final')]
-        population = final if not final.empty else raw
-        if not population.empty:
-            cohort = population.groupby('cohort_id', sort=False).size().idxmax()
-            risk = population[population.cohort_id.eq(cohort)].drop_duplicates('configuration_id', keep='last')
-            cols = [c for c in ('candidate_id','cohort_id','stage','objective_score','total_profit_percent','maximum_drawdown','closed_trades') if c in risk]
-            risk = risk[cols].copy()
-            for key in ('maximum_drawdown','total_profit_percent','objective_score'):
-                if key in risk:
-                    risk[key] = pd.to_numeric(risk[key], errors='coerce').replace([np.inf,-np.inf],np.nan)
-            risk = risk.dropna(subset=['maximum_drawdown','total_profit_percent'])
-            risk['drawdown_magnitude_percent'] = risk.maximum_drawdown.abs()
-            ids = set(snapshot.top_candidates.get('candidate_id', []))
-            risk['hof'] = risk.candidate_id.isin(ids) if 'candidate_id' in risk else False
-            risk['finalist'] = risk.stage.eq('final')
+    """Source tables for the report and its remaining charts."""
     runtime = pd.DataFrame(snapshot.runtime.get('stages', [])).reindex(columns=[
         'stage','cycle','wall_seconds','evaluations','evaluations_per_second'])
     summaries = []
@@ -245,7 +226,7 @@ def chart_tables(snapshot):
                     eval_per_second=evaluations/seconds if evaluations is not None and seconds else None))
     return {'job_results': snapshot.all_results,
             'optimization_progress': snapshot.progress, 'stage_funnel': snapshot.stages,
-            'candidate_risk_reward': risk, 'monthly_performance': snapshot.monthly,
+            'monthly_performance': snapshot.monthly,
             'directional_performance': snapshot.directions,
             'runtime_stages': runtime, 'runtime_summary': pd.DataFrame(summaries,
                 columns=['grain','component','seconds','share_percent','evaluations','eval_per_second'])}
@@ -332,48 +313,34 @@ def write_table(book, name, table, *, final_formats=False, progress=None):
 
 def chart(book, target, sheet, x, y, title, anchor, kind='bar', limit=None):
     started = time.perf_counter()
-    from openpyxl.chart import BarChart, LineChart, ScatterChart, Reference, Series
+    from openpyxl.chart import BarChart, LineChart, Reference
     if sheet.max_row < 2 or x is None or y is None: return
     last = min(sheet.max_row, limit + 1) if limit else sheet.max_row
     if not any(isinstance(sheet.cell(row,y).value,(int,float)) and
                np.isfinite(sheet.cell(row,y).value) for row in range(2,last+1)):
         return
-    plot = ScatterChart() if kind == 'scatter' else LineChart() if kind == 'line' else BarChart()
+    plot = LineChart() if kind == 'line' else BarChart()
     plot.title, plot.style = title, 13
     plot.width, plot.height = 14, 7
-    if kind == 'scatter':
-        plot.scatterStyle = 'marker'
-        series = Series(Reference(sheet, min_col=y, min_row=2, max_row=last),
-                        Reference(sheet, min_col=x, min_row=2, max_row=last), title='Observed candidates')
-        series.marker.symbol = 'circle'
-        series.marker.size = 3
-        series.graphicalProperties.line.noFill = True
-        plot.series.append(series)
-    else:
-        plot.add_data(Reference(sheet, min_col=y, min_row=1, max_row=last), titles_from_data=True)
-        plot.set_categories(Reference(sheet, min_col=x, min_row=2, max_row=last))
-        if kind == 'line':
-            for series in plot.series:
-                series.marker.symbol = 'circle'
-                series.marker.size = 4
-        elif kind == 'horizontal':
-            plot.type = 'bar'
+    plot.add_data(Reference(sheet, min_col=y, min_row=1, max_row=last), titles_from_data=True)
+    plot.set_categories(Reference(sheet, min_col=x, min_row=2, max_row=last))
+    if kind == 'line':
+        for series in plot.series:
+            series.marker.symbol = 'circle'
+            series.marker.size = 4
+    elif kind == 'horizontal':
+        plot.type = 'bar'
     plot.legend = None
-    labels = {'drawdown_magnitude_percent':'Max drawdown magnitude (%)',
-              'total_profit_percent':'Profit (%)','return_fraction':'Monthly return (%)',
+    labels = {'total_profit_percent':'Profit (%)','return_fraction':'Monthly return (%)',
               'importance':'Importance (%)','seconds':'Seconds','component':'Stage / cycle',
               'eval_per_second':'Evaluations / second','entered':'Candidates',
               'profit':'Profit (cash)'}
     plot.x_axis.title = labels.get(sheet.cell(1,x).value,str(sheet.cell(1,x).value))
     plot.y_axis.title = labels.get(sheet.cell(1,y).value,str(sheet.cell(1,y).value))
-    if kind == 'scatter':
-        plot.x_axis.axPos, plot.y_axis.axPos = 'b', 'l'
     if sheet.cell(1,y).value in ('return_fraction','importance'):
         plot.y_axis.numFmt = '0.0%'
     elif 'percent' in str(sheet.cell(1,y).value) or sheet.cell(1,y).value == 'Profit %':
         plot.y_axis.numFmt = '0.0"%"'
-    if sheet.cell(1,x).value == 'drawdown_magnitude_percent':
-        plot.x_axis.numFmt = '0.0"%"'
     target.add_chart(plot, anchor)
     from openpyxl.utils import get_column_letter
     if not hasattr(book, '_chart_manifest'): book._chart_manifest = []
@@ -483,20 +450,6 @@ def write_dashboard(book, snapshot, progress=None):
         chart(book, dash, top, headers.index('Rank')+1, headers.index('Score')+1,
               'Top optimizer candidates by rank', 'I34', limit=10)
     chart(book, dash, sheets['Stage Funnel'], 1, 2, 'Candidate funnel (includes reuse)', 'A34', 'horizontal')
-    if 'maximum_drawdown' in snapshot.all_results and 'total_profit_percent' in snapshot.all_results:
-        # Bounded visualization only; full rows and ranking remain untouched.
-        comparable = chart_tables(snapshot)['candidate_risk_reward']
-        points = comparable
-        if len(points) > 2000:
-            leaders = points.sort_values('objective_score',ascending=False).head(20) if 'objective_score' in points else points.head(20)
-            protected = pd.concat([leaders, points[points.hof | points.finalist]]).drop_duplicates()
-            background = points.drop(index=protected.index)
-            count = max(0, 2000-len(protected))
-            sample = background.iloc[np.linspace(0,len(background)-1,min(count,len(background)),dtype=int)] if count and len(background) else background.iloc[:0]
-            points = pd.concat([protected,sample]).sort_index()
-        scatter = write_table(book, 'Chart Data', points[['drawdown_magnitude_percent','total_profit_percent']])
-        chart(book, dash, scatter, 1, 2, 'Profit vs drawdown: one comparable window (%)', 'I19', 'scatter')
-        scatter.sheet_state = 'hidden'
     runtime_stages = pd.DataFrame(run.get('stages', []))
     if not runtime_stages.empty and 'wall_seconds' in runtime_stages:
         stage_sheet = write_table(book, 'Runtime Stages', runtime_stages)
@@ -593,7 +546,6 @@ def chart_coverage(book):
         ('retained_best', 'Dashboard', 'best score by cycle', 'Persisted HOF or stage objective scores'),
         ('top_candidates', 'Dashboard', 'Top optimizer candidates', 'Persisted optimizer winner/ranking'),
         ('stage_funnel', 'Dashboard', 'Candidate funnel', 'Recorded stage entries'),
-        ('risk_reward', 'Dashboard', 'Profit vs drawdown', 'Finite profit and drawdown in one comparable cohort'),
         ('runtime_stage', 'Runtime Performance', 'Recorded runtime by stage', 'Recorded stage wall time'),
         ('runtime_cycle', 'Optimization Progress', 'Recorded evaluations per second', 'Recorded cycle evaluations and wall time'),
         ('parameter_importance', 'Parameter Importance', 'research-score importance', 'Comparable research-score parameter importance'),

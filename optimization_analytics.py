@@ -669,7 +669,6 @@ def _build_report(directory, config, excel, runtime_summary, progress, options=N
             legacy_number_format_and_wrap_seconds=legacy_format_seconds,
             chart_timings=getattr(writer.book, '_export_chart_timings', []),
             width_policy='header_and_first_50_dashboard_or_100_legacy_rows',
-            scatter_policy='existing_one_comparable_cohort_max_2000_points',
             xlsx_build_seconds=timings['xlsx_build_seconds'],
             xlsx_save_seconds=timings['xlsx_save_seconds'],
             xlsx_file_size_bytes=(report / 'optimization_report.xlsx').stat().st_size,

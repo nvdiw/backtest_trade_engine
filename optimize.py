@@ -944,17 +944,7 @@ def _save_optimizer_workbook(
     results_path, output_path, parameter_keys, max_rows=5000, selected_best=None
 ):
     """Create a filterable, frozen-header XLSX companion to the raw CSV."""
-    try:
-        import pandas as pd
-        from openpyxl import load_workbook
-        from openpyxl.chart import BarChart, Reference
-        from openpyxl.chart.label import DataLabelList
-        from openpyxl.formatting.rule import ColorScaleRule
-        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-        from openpyxl.utils import get_column_letter
-        from openpyxl.worksheet.table import Table, TableStyleInfo
-    except ImportError:
-        return None
+    import pandas as pd
 
     results_path = Path(results_path)
     if not results_path.is_file():
@@ -1085,12 +1075,24 @@ def _save_optimizer_workbook(
     ])
     sheets["Core Metrics"] = ranked[core_columns]
 
+    from analytics_export import atomic_export_path
     output_path = Path(output_path)
-    with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
+    with atomic_export_path(output_path) as temporary, pd.ExcelWriter(temporary, engine="openpyxl") as writer:
         for sheet_name, sheet_frame in sheets.items():
             sheet_frame.to_excel(writer, sheet_name=sheet_name, index=False)
+        _format_optimizer_workbook(writer.book, ranked.head(10))
+    return output_path
 
-    workbook = load_workbook(output_path)
+
+def _format_optimizer_workbook(workbook, leaders):
+    from openpyxl.chart import BarChart, Reference
+    from openpyxl.chart.label import DataLabelList
+    from openpyxl.formatting.rule import ColorScaleRule
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.table import Table, TableStyleInfo
+    from report_style import style_report
+
     header_fill = PatternFill("solid", fgColor="17365D")
     header_font = Font(color="FFFFFF", bold=True)
     section_fills = {
@@ -1235,7 +1237,7 @@ def _save_optimizer_workbook(
             dashboard_ws.column_dimensions[letter].width = widths.get(header, 13)
 
     top_rows = []
-    for _, row in ranked.head(10).iterrows():
+    for _, row in leaders.iterrows():
         top_rows.append([
             row.get("rank"), row.get("test_index"), row.get("objective_score"),
             row.get("total_profit_percent"), row.get("total_profit"),
@@ -1250,7 +1252,7 @@ def _save_optimizer_workbook(
     )
 
     directional_rows = []
-    for _, row in ranked.head(10).iterrows():
+    for _, row in leaders.iterrows():
         directional_rows.append([
             row.get("rank"), row.get("long_profit"), row.get("short_profit"),
             row.get("directional_profit_gap"), row.get("stronger_side"),
@@ -1319,10 +1321,7 @@ def _save_optimizer_workbook(
             series.graphicalProperties.solidFill = color
             series.graphicalProperties.line.solidFill = color
         add_report_chart(workbook, chart)
-    from report_style import style_report
     style_report(workbook)
-    workbook.save(output_path)
-    return output_path
 
 
 def _write_best_params_manifest(
@@ -8818,7 +8817,8 @@ def run_optimization(args, grid=None):
                 pool.join()
 
     from strategy_output import export_evaluations
-    export_evaluations(output_dir, combined=True)
+    if not getattr(args, 'compact_reports', False):
+        export_evaluations(output_dir, combined=True)
     if interrupted:
         return best
 
@@ -8876,7 +8876,7 @@ def run_optimization(args, grid=None):
             max_rows=excel_top,
             selected_best=best,
         )
-        if excel_top else None
+        if excel_top and not getattr(args, 'compact_reports', False) else None
     )
     if workbook_path is not None:
         run_metadata["excel_report"] = str(workbook_path)
@@ -9047,6 +9047,8 @@ def _main(argv=None):
                   f"{sum(len(v)>1 for v in grid.values())} mutable | {sum(len(v)==1 for v in grid.values())} singleton | "
                   f"{grid_size(grid):,} raw combinations | fingerprint={metadata.get('fingerprint')}")
         return
+    if args.excel_top < 0:
+        raise SystemExit("--excel-top cannot be negative")
     try:
         _activate_strategy_market_data(args, args._strategy_adapter)
         if getattr(args, 'monthly_evaluation', False):
@@ -9104,8 +9106,6 @@ def _main(argv=None):
         raise SystemExit("--top-n must be greater than zero")
     if args.neighbor_tests < 0 or args.neighbor_top < 1:
         raise SystemExit('--neighbor-tests must be nonnegative and --neighbor-top positive')
-    if args.excel_top < 0:
-        raise SystemExit("--excel-top cannot be negative")
     if sum(bool(value) for value in (args.research, args.sealed_holdout, args.auto)) > 1:
         raise SystemExit("--research, --sealed-holdout, and --auto are separate workflows")
     if args.research:
@@ -9539,8 +9539,10 @@ def _main(argv=None):
     # persisted output only, without rerunning or re-ranking candidates.
     from optimization_analytics import build_report
     from live_progress import LiveProgress
+    from report_options import ReportOptions
+    options = ReportOptions(mode='summary') if args.analytics_summary or args.compact_reports else None
     report = build_report(args.output_dir, excel=bool(args.excel_top),
-                          progress=LiveProgress(events_path=getattr(args,'runtime_events',None)))
+                          progress=LiveProgress(events_path=getattr(args,'runtime_events',None)), options=options)
     print(f'Analytics: {report}',flush=True)
 
 
@@ -9561,8 +9563,12 @@ def _export_completed_auto_analytics(args):
     for campaign in campaigns:
         try:
             from live_progress import LiveProgress
+            options = {}
+            if getattr(args, 'compact_reports', False):
+                from report_options import ReportOptions
+                options['options'] = ReportOptions(mode='summary')
             report = build_report(campaign, excel=bool(args.excel_top),
-                                  progress=LiveProgress(events_path=getattr(args, 'runtime_events', None)))
+                                  progress=LiveProgress(events_path=getattr(args, 'runtime_events', None)), **options)
             print(f"Research analytics: {report}")
         except (OSError, ValueError, ImportError) as error:
             print(f"Analytics export incomplete for {campaign}: {error}. "

@@ -101,6 +101,16 @@ class SummaryReportingTests(unittest.TestCase):
             self.assertFalse(ReportOptions(mode='full').compact(root))
         with self.assertRaises(ValueError):ReportOptions(row_limit=0)
 
+    def test_large_smart_run_uses_summary_by_default(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            summary = root / 'optimization_summary.json'
+            summary.write_text(json.dumps(dict(mode='smart', completed_tests=25000)))
+            self.assertFalse(ReportOptions().compact(root))
+            summary.write_text(json.dumps(dict(mode='smart', completed_tests=100000)))
+            self.assertTrue(ReportOptions().compact(root))
+            self.assertFalse(ReportOptions(mode='full').compact(root))
+
     def test_chunked_archive_matches_pandas_bytes_and_reports_real_row_progress(self):
         import gzip
         from analytics_export import export_gzip_csv

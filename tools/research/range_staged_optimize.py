@@ -21,6 +21,8 @@ def main():
 
     def typed_tables(snapshot):
         tables = original(snapshot)
+        if 'candidate_risk_reward' not in tables:
+            return tables
         points = tables['candidate_risk_reward'].copy()
         if 'objective_score' in points:
             points['objective_score'] = pd.to_numeric(
