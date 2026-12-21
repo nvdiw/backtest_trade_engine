@@ -3,13 +3,17 @@ from __future__ import annotations
 
 import csv
 from collections import Counter
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 import hashlib
+from itertools import chain
 import json
 import os
 from pathlib import Path
 import re
+import tempfile
 import threading
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {'Open time', 'Close time', 'Open', 'High', 'Low', 'Close', 'Volume'}
@@ -25,10 +29,26 @@ def read_json(path, default=None):
 
 def write_json(path, value):
     path = Path(path)
+    payload = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + '\n'
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + '.tmp')
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
-    temporary.replace(path)
+    fd, filename = tempfile.mkstemp(dir=path.parent, prefix=f'{path.name}.', suffix='.tmp')
+    temporary = Path(filename)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(payload)
+        for delay in (.025, .05, .1, .2, .4, None):
+            try:
+                temporary.replace(path)
+                return
+            except PermissionError as exc:
+                # Windows can refuse an atomic replacement while another handle
+                # has the destination open without delete sharing.
+                if delay is None or getattr(exc, 'winerror', None) not in (5, 32, 33):
+                    raise
+                time.sleep(delay)
+    finally:
+        with suppress(OSError):
+            temporary.unlink(missing_ok=True)
 
 
 def utc(value):
@@ -76,7 +96,11 @@ def peek_csv(path, source):
                     timeframe = f'{int(seconds // unit)}{suffix}'
                     break
         report_path = path.with_suffix('.report.json')
-        report = read_json(report_path, {}) or {}
+        report = read_json(report_path, {})
+        if not isinstance(report, dict):
+            report = {}
+        checked = [report.get('checked_start'), report.get('checked_end_exclusive')]
+        download_bounds = checked if all(isinstance(bound, str) for bound in checked) else None
         match = re.search(r'([A-Za-z0-9]+USDT|BTC|ETH)(?:[-_])', path.name, re.I)
         symbol = str(report.get('symbol') or (match[1].upper() if match else ''))
         if symbol in ('BTC', 'ETH'):
@@ -94,9 +118,40 @@ def peek_csv(path, source):
                     coverage_percent=report.get('coverage_percent'),
                     missing_candles=report.get('missing_candles'),
                     actual_candles=report.get('actual_candles'),
+                    download_bounds=download_bounds,
                     quality_report=str(report_path) if report else None)
     except (OSError, ValueError, IndexError, KeyError, csv.Error):
         return None
+
+
+def candle_timeline(times, interval, download_bounds):
+    first, end = times.iloc[0], times.iloc[-1] + interval
+    steps = times.diff()
+    gaps = [dict(start=(times.iloc[index] - delta + interval).isoformat(),
+                 end_exclusive=times.iloc[index].isoformat(), candles=int(delta // interval) - 1)
+            for index, delta in steps[steps > interval].items()]
+
+    window_start, window_end = first, end
+    if download_bounds:
+        # A report can be older than the CSV. Use its compatible requested grid,
+        # but redetect missing candles and never discard newer CSV rows.
+        try:
+            left, right = (utc(bound).replace(tzinfo=None) for bound in download_bounds)
+            overlaps_data = left < right and left < end and right > first
+            same_grid = (first - left) % interval == (first - right) % interval == timedelta(0)
+            if overlaps_data and same_grid:
+                window_start, window_end = min(left, first), max(right, end)
+        except (ValueError, OverflowError):
+            pass
+    if window_start < first:
+        gaps.insert(0, dict(start=window_start.isoformat(), end_exclusive=first.isoformat(),
+                            candles=int((first - window_start) // interval)))
+    if window_end > end:
+        gaps.append(dict(start=end.isoformat(), end_exclusive=window_end.isoformat(),
+                         candles=int((window_end - end) // interval)))
+    missing = sum(gap['candles'] for gap in gaps)
+    return dict(start=window_start.isoformat(), end_exclusive=window_end.isoformat(),
+                gaps=gaps, missing_candles=missing, coverage_percent=100 * len(times) / (len(times) + missing))
 
 
 class Catalog:
@@ -140,6 +195,7 @@ class Catalog:
         from strategy_adapter import resolve_strategy
         with self.lock:
             strategies = []
+            declared_data = []
             for name in discover_strategies():
                 try:
                     adapter = resolve_strategy(name)
@@ -147,28 +203,33 @@ class Catalog:
                                            identifier=adapter.identifier, timeframe=adapter.timeframe,
                                            profiles=list(adapter.profile_sources() or {}),
                                            parameter_count=len(adapter.default_values())))
+                    if adapter.data_file:
+                        path = adapter.data_file.resolve()
+                        if path.is_relative_to(self.root) and path.is_file():
+                            declared_data.append((path, 'project'))
                 except (ValueError, TypeError, ImportError) as exc:
                     strategies.append(dict(id=name, title=name, error=str(exc), profiles=[]))
             self.strategies = strategies
             seen, datasets = set(), []
-            for directory, source in self.directories():
-                for path in csv_files(directory):
-                    path = path.resolve()
-                    if path in seen:
-                        continue
-                    seen.add(path)
-                    try:
-                        revision = (path.stat().st_mtime_ns, path.stat().st_size)
-                        report = path.with_suffix('.report.json')
-                        metadata = path.with_suffix('.source.json')
-                        key = (str(path), revision, report.stat().st_mtime_ns if report.is_file() else None,
-                               (metadata.stat().st_mtime_ns, metadata.stat().st_size) if metadata.is_file() else None)
-                        if key not in self._peeks:
-                            self._peeks[key] = peek_csv(path, source)
-                        if self._peeks[key]:
-                            datasets.append(self._peeks[key])
-                    except OSError:
-                        continue
+            discovered_data = ((path, source) for directory, source in self.directories()
+                               for path in csv_files(directory))
+            for path, source in chain(discovered_data, declared_data):
+                path = path.resolve()
+                if path in seen:
+                    continue
+                seen.add(path)
+                try:
+                    revision = (path.stat().st_mtime_ns, path.stat().st_size)
+                    report = path.with_suffix('.report.json')
+                    metadata = path.with_suffix('.source.json')
+                    key = (str(path), revision, report.stat().st_mtime_ns if report.is_file() else None,
+                           (metadata.stat().st_mtime_ns, metadata.stat().st_size) if metadata.is_file() else None)
+                    if key not in self._peeks:
+                        self._peeks[key] = peek_csv(path, source)
+                    if self._peeks[key]:
+                        datasets.append(self._peeks[key])
+                except OSError:
+                    continue
             self.data = sorted(datasets, key=lambda d: (not d['supported'], d['market_status'] != 'verified',
                                                        d['source'] != 'project', -d['size'], d['name']))
             self.params = self._parameters()
@@ -180,6 +241,7 @@ class Catalog:
             base = self.root / 'outputs' / strategy['id']
             paths.update(base.glob('*/best_params.json'))
             paths.update(base.glob('ui/*/best_params.json'))
+            paths.update(base.glob('ui/*/*/best_params.json'))
         result = []
         for path in paths:
             value = read_json(path)
@@ -222,15 +284,21 @@ class Catalog:
         from market_data import MarketDataSource
         data = self.dataset(identity)
         path = Path(data['path'])
-        key = (str(path), path.stat().st_mtime_ns, path.stat().st_size)
+        stat = path.stat()
+        revision = (stat.st_mtime_ns, stat.st_size)
+        key = (revision, data['download_bounds'])
         with self.lock:
-            cached = self._coverage.get(key)
-        if cached is None:
+            cached_key, cached = self._coverage.get(path, (None, None))
+        if cached_key != key:
             source = MarketDataSource(path)
             value = source.coverage()
-            value = {k: v for k, v in value.items() if isinstance(v, (str, float, int, bool, type(None)))}
-            value['candles'] = len(source.open_times())
+            times = source.open_times()
+            value['candles'] = len(times)
+            value['timeline'] = candle_timeline(times, source.interval(), data['download_bounds'])
+            after = path.stat()
+            if revision != (after.st_mtime_ns, after.st_size):
+                raise ValueError('فایل کندل هنگام بررسی تغییر کرد. فهرست را تازه‌سازی کنید.')
             with self.lock:
-                self._coverage[key] = value
+                self._coverage[path] = (key, value)
             cached = value
         return {**data, **cached}

@@ -76,6 +76,33 @@ class DeskTest(unittest.TestCase):
         self.catalog.refresh()
         self.assertEqual(self.catalog.data[0]['missing_candles'],8)
 
+    def test_timeline_detects_exact_gaps_and_warns_only_for_overlapping_ranges(self):
+        header, *rows = self.data.read_text().splitlines()
+        self.data.write_text('\n'.join([header, *rows[:8], *rows[10:-1]]) + '\n')
+        report = self.data.with_suffix('.report.json')
+        write_json(report, dict(checked_start='2024-12-31T23:45:00Z',
+                                checked_end_exclusive='2025-01-03T00:00:00Z', missing_candles=0))
+        self.catalog.refresh()
+        identity = self.catalog.data[0]['id']
+        coverage = self.catalog.coverage(identity)
+        self.assertEqual(coverage['first_candle'], '2025-01-01 00:00:00')
+        self.assertEqual(coverage['end_exclusive'], '2025-01-02 23:45:00')
+        timeline = coverage['timeline']
+        self.assertEqual(timeline['gaps'], [
+            dict(start='2024-12-31T23:45:00', end_exclusive='2025-01-01T00:00:00', candles=1),
+            dict(start='2025-01-01T02:00:00', end_exclusive='2025-01-01T02:30:00', candles=2),
+            dict(start='2025-01-02T23:45:00', end_exclusive='2025-01-03T00:00:00', candles=1),
+        ])
+        self.assertEqual(timeline['missing_candles'], 4)
+        self.assertAlmostEqual(timeline['coverage_percent'], 100 * 189 / 193)
+        self.assertTrue(any('شکاف داده' in warning for warning in self.manager.plan(self.request())['warnings']))
+        for request in [self.request(end='2025-01-01T02:00'), self.request(start='2025-01-01T02:30')]:
+            self.assertFalse(any('شکاف داده' in warning for warning in self.manager.plan(request)['warnings']))
+
+        report.write_text('[]')
+        self.catalog.refresh()
+        self.assertEqual(self.catalog.coverage(identity)['timeline']['gaps'], timeline['gaps'][1:2])
+
     def test_read_only_manager_does_not_interrupt_existing_runs(self):
         path = self.root / 'outputs/example/ui/existing/desk_run.json'
         record = dict(id='existing',created='2025-01-01',status='running',directory=str(path.parent))
@@ -108,8 +135,36 @@ class DeskTest(unittest.TestCase):
             with self.subTest(changes=changes),self.assertRaises(ValueError):
                 self.manager.plan(self.request(**changes))
 
+    def test_pressure_plan_displays_new_sizing_or_the_saved_fixed_notional(self):
+        plan = self.manager.plan(self.request(strategy='pressure'))
+        default = plan['effective_settings']
+        self.assertEqual(default['leverage'], 5.)
+        self.assertEqual(default['trade_amount_percent'], .5)
+        self.assertIsNone(default['position_notional'])
+        self.assertTrue(default['enable_long'])
+        self.assertTrue(default['enable_short'])
+        self.assertEqual(plan['input_parameters']['execution_model'], 'adaptive')
+        self.assertEqual(plan['input_parameters']['long_atr_period'], 14)
+        self.assertEqual(plan['input_parameters']['defaults_version'], 6)
+        self.assertTrue(plan['input_parameters']['size_from_equity'])
+        self.assertEqual(plan['input_parameters']['short_range_bars'], 8)
+        self.assertEqual(plan['input_parameters']['long_entry_score_threshold'], 65.)
+        self.assertFalse(plan['input_parameters']['resistance_filter_enabled'])
+        experiment = self.manager.plan(self.request(strategy='pressure', overrides={
+            'resistance_filter_enabled': True, 'resistance_action': 'wait', 'resistance_min_room_r': .1}))
+        self.assertEqual(experiment['input_parameters']['resistance_action'], 'wait')
+        self.assertEqual(experiment['input_parameters']['resistance_min_room_r'], .1)
+        self.assertTrue(experiment['input_parameters']['resistance_filter_enabled'])
+
+        params = self.root / 'outputs/pressure/ui/archived/params.json'
+        write_json(params, {'leverage': 1., 'position_notional': 100., 'range_bars': 20})
+        archived = self.manager.plan(self.request(strategy='pressure', params_path=str(params)))
+        self.assertEqual(archived['effective_settings']['leverage'], 1.)
+        self.assertEqual(archived['effective_settings']['position_notional'], 100.)
+        self.assertEqual(archived['tune']['range_bars'], 20)
+
     @unittest.skipUnless(shutil.which('node'), 'Node is optional for JavaScript developer checks')
-    def test_native_utc_report_dates_never_shift_to_previous_day(self):
+    def test_utc_dates_and_calendar_durations_are_independent_of_local_timezone(self):
         script = """
 const assert = require('node:assert/strict');
 const time = require('./engine_ui/assets/time.js');
@@ -119,6 +174,13 @@ assert.equal(time.shortDate('2025-11-01T03:30:00+03:30'),'2025-11-01');
 assert.equal(time.dateInput('2025-11-01 00:00:00.000000'),'2025-11-01T00:00:00');
 assert.equal(time.dateInput(new Date('2025-11-01T00:00:00Z')),'2025-11-01T00:00:00');
 assert.equal(time.shortDate('2025-11-01'),'2025-11-01');
+assert.deepEqual(time.durationUTC('2024-08-31','2026-10-04'), {years:2,months:1,days:4,hours:0,minutes:0});
+assert.deepEqual(time.durationUTC('2024-02-29','2025-02-28'), {years:1,months:0,days:0,hours:0,minutes:0});
+assert.deepEqual(time.durationUTC('2025-01-31','2025-02-28'), {years:0,months:1,days:0,hours:0,minutes:0});
+assert.deepEqual(time.durationUTC('2025-01-31T12:00','2025-02-28T11:00'), {years:0,months:0,days:27,hours:23,minutes:0});
+assert.deepEqual(time.durationUTC('2026-10-25T00:00Z','2026-10-25T13:15Z'), {years:0,months:0,days:0,hours:13,minutes:15});
+assert.equal(time.durationUTC('2026-10-25','2026-10-24'), null);
+assert.equal(time.durationUTC('','2026-10-24'), null);
 """
         for timezone in ('Asia/Tehran','America/Los_Angeles'):
             run = subprocess.run(['node','-e',script],cwd=ROOT,env={**os.environ,'TZ':timezone},
@@ -227,11 +289,28 @@ assert.equal(time.shortDate('2025-11-01'),'2025-11-01');
                     args = build_parser('example').parse_args(plan['command'][5:])
                     self.assertFalse(args.show_chart)
                     self.assertTrue(args.no_chart)
+                    self.assertFalse(args.excel)
                 else:
                     args = optimizer_parser().parse_args(plan['command'][3:])
                     self.assertEqual(args.mode, mode)
                     self.assertEqual(args.date_policy, 'fixed')
                     self.assertEqual(plan['grid_size'], '4')
+                    self.assertEqual(args.excel_top, 0)
+                    with_excel = self.manager.plan(self.request(mode=mode, tests=4, workers=1, excel=True))
+                    self.assertGreater(optimizer_parser().parse_args(with_excel['command'][3:]).excel_top, 0)
+
+    def test_smart_budget_is_capped_by_the_profile_and_grid_uses_all_combinations(self):
+        for mode, budget, expected in [('smart', 2, '2'), ('smart', 100, '4'), ('grid', 2, '4')]:
+            with self.subTest(mode=mode, budget=budget):
+                plan = self.manager.plan(self.request(mode=mode, tests=budget))
+                self.assertEqual(plan['test_counts']['search_total'], expected)
+
+    def test_invalid_output_names_and_preview_ids_cannot_select_other_paths(self):
+        for campaign in ('../escape', 'C:\\escape', 'folder/subfolder', 'NUL', 'COM1', 42):
+            with self.subTest(campaign=campaign), self.assertRaises(ValueError):
+                self.manager.plan(self.request(output_campaign=campaign))
+        with self.assertRaises(ValueError):
+            self.manager.start(self.request(run_id='../../elsewhere'))
 
     def test_script_paths_and_worker_inputs_cannot_be_injected(self):
         for changes in ({'strategy':'../../something'}, {'mode':'custom'}, {'workers':0}, {'workers':1.5}, {'tests':True}, {'symbol':'BTC;whoami'}, {'params_path':str(self.data)}):
@@ -251,6 +330,10 @@ assert.equal(time.shortDate('2025-11-01'),'2025-11-01');
                     start='2025-01-01',end='2026-01-01',tests=4,workers=1))
             args=build_parser().parse_args(plan['command'][3:])
             self.assertTrue(args.monthly_evaluation)
+            self.assertEqual(args.excel_top, 0)
+            self.assertEqual(plan['test_counts']['monthly_rounds'], 12)
+            self.assertEqual(plan['test_counts']['search_total'], '48')
+            self.assertEqual(plan['test_counts']['evaluation_limit'], 12)
             self.assertEqual(args.auto,mode=='auto')
             self.assertEqual(len(plan['monthly_folds']),12)
             self.assertEqual(plan['monthly_folds'][0]['validation'][1],plan['monthly_folds'][0]['test'][0])
@@ -270,17 +353,65 @@ assert.equal(time.shortDate('2025-11-01'),'2025-11-01');
         # temporary output workspace. This is a real CLI call, not a mocked engine.
         env = os.environ.copy()
         env['PYTHONPATH'] = str(ROOT)
+        request = self.request(label='BTC test', output_campaign='December tests', overrides={'period': 4})
+        plan = self.manager.plan(request)
         with patch.dict(os.environ, env):
-            run = self.manager.start(self.request(overrides={'period': 4}))
+            run = self.manager.start(dict(plan['request'], run_id=plan['run_id']))
             finished = self.wait_done(run['id'])
         detail = self.manager.detail(run['id'])
         self.assertEqual(finished['status'],'completed',detail['log'])
         directory = Path(run['directory'])
-        self.assertTrue(directory.is_relative_to(self.root / 'outputs/example/ui'))
+        self.assertEqual(str(directory), plan['output_directory'])
+        self.assertEqual(directory.parent, self.root / 'outputs/example/ui/December tests')
+        self.assertEqual(directory.name, f"BTC-test_{run['id']}")
+        with self.assertRaisesRegex(ValueError, 'پیش‌نمایش'):
+            self.manager.start(dict(plan['request'], run_id=plan['run_id']))
         self.assertEqual(json.loads((directory/'input_params.json').read_text()),{'period':4})
         self.assertTrue((directory/'result.json').is_file())
         self.assertTrue((directory/'console.log').is_file())
         self.assertIn('closed_trades',detail['metrics'])
+        write_json(directory / 'best_params.json', {'period': 4})
+        self.catalog.refresh()
+        self.assertIn(str(directory / 'best_params.json'), [item['path'] for item in self.catalog.params])
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows refuses replacement of an open JSON file')
+    def test_status_write_retries_while_another_handle_reads_it(self):
+        path = self.root / 'outputs/example/ui/locked/desk_run.json'
+        write_json(path, {'status': 'starting'})
+        with path.open('r', encoding='utf-8') as reader:
+            def release_reader_after_blocked_replace(delay):
+                self.assertEqual(json.load(reader), {'status': 'starting'})
+                reader.close()
+
+            with patch('engine_ui.catalog.time.sleep', side_effect=release_reader_after_blocked_replace) as retry:
+                write_json(path, {'status': 'running'})
+            retry.assert_called_once()
+        self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'status': 'running'})
+        self.assertEqual(list(path.parent.glob('*.tmp')), [])
+
+    def test_status_write_failure_does_not_detach_the_engine(self):
+        plan = self.manager.plan(self.request())
+        plan['command'] = [sys.executable, '-c', 'print("engine finished")']
+
+        def lock_after_start(path, record):
+            if Path(path).name == 'desk_run.json' and record['status'] != 'starting':
+                raise PermissionError('persistent status-file lock')
+            write_json(path, record)
+
+        with (patch.object(self.manager, 'plan', return_value=plan),
+              patch('engine_ui.jobs.write_json', side_effect=lock_after_start),
+              self.assertLogs('engine_ui.jobs', level='WARNING')):
+            run = self.manager.start(self.request())
+            self.manager.worker.join(timeout=10)
+            self.assertFalse(self.manager.worker.is_alive())
+        self.assertIsNone(self.manager.active_id)
+        detail = self.manager.detail(run['id'])
+        self.assertEqual(detail['status'], 'completed')
+        self.assertEqual(detail['returncode'], 0)
+        self.assertIn('engine finished', detail['log'])
+        self.assertTrue(any('ذخیرهٔ وضعیت' in warning for warning in detail['warnings']))
+        persisted = (Path(run['directory']) / 'desk_run.json').read_text(encoding='utf-8')
+        self.assertEqual(json.loads(persisted)['status'], 'starting')
 
     def test_cancel_stops_owned_process_and_blocks_concurrent_run(self):
         plan = self.manager.plan(self.request())

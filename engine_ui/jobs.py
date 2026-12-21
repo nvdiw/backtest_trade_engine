@@ -4,9 +4,11 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 import math
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -16,6 +18,10 @@ import uuid
 from .catalog import read_json, utc, write_json
 
 ACTIVE = {'starting', 'running', 'stopping'}
+LOGGER = logging.getLogger(__name__)
+STATUS_SAVE_WARNING = 'ذخیرهٔ وضعیت اجرا ممکن نشد. وضعیت فعلی تا وقتی Trade Desk باز است در دسترس است.'
+RUN_ID_PATTERN = re.compile(r'[0-9]{8}_[0-9]{6}_[a-f0-9]{8}')
+WINDOWS_DEVICE = re.compile(r'(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])', re.IGNORECASE)
 
 
 def now():
@@ -31,6 +37,25 @@ def integer(value, label, low, high):
     return result
 
 
+def planned_test_counts(mode, tests, combinations, folds, train_months, adapter):
+    rounds = len(folds) or 1
+    replay_limit = 0
+    if mode == 'walk-forward':
+        from optimizer_monthly_selection import POLICY, selection_budget
+        policy = adapter.optimizer_capability('walk_forward_selection_policy', POLICY)
+        allocation = selection_budget(tests, train_months, policy=policy)
+        per_round = min(allocation['search_tests'], combinations)
+        replay_limit = allocation['finalist_limit'] * allocation['replay_months']
+    elif mode == 'smart':
+        per_round = min(tests, combinations)
+    elif mode == 'grid':
+        per_round = combinations
+    else:
+        per_round = tests if mode == 'auto' else 1
+    return dict(search_per_round=str(per_round), search_total=str(per_round * rounds),
+                monthly_rounds=len(folds), replay_per_round=replay_limit, evaluation_limit=len(folds))
+
+
 class JobManager:
     def __init__(self, catalog, *, recover=False):
         self.catalog = catalog
@@ -42,14 +67,34 @@ class JobManager:
         self.worker = None
         self.downloader_process = None
         self._data_hashes = {}
+        self._unsaved_records = {}
         # Service-owned runs never overwrite historical study folders.
-        for file in (self.root / 'outputs').glob('*/ui/*/desk_run.json') if recover else ():
+        for file in self._record_paths() if recover else ():
             record = read_json(file, {})
             if record.get('status') in ACTIVE:
                 record.update(status='interrupted', finished=now(), error='رابط پیش از پایان این اجرا بسته شده است؛ لاگ را بررسی کنید.')
                 write_json(file, record)
 
-    def plan(self, request):
+    def _record_paths(self):
+        output = self.root / 'outputs'
+        for pattern in ('*/ui/*/desk_run.json', '*/ui/*/*/desk_run.json'):
+            for path in output.glob(pattern):
+                if path.resolve().is_relative_to(output):
+                    yield path
+
+    def _output_directory(self, strategy, label, campaign, run_id):
+        parent = self.root / 'outputs' / strategy / 'ui'
+        if campaign:
+            parent /= campaign
+        stem = re.sub(r'[^\w-]+', '-', label, flags=re.UNICODE).strip('-_')[:36].rstrip('-_')
+        directory = parent / (f'{stem}_{run_id}' if stem else run_id)
+        if (not directory.is_relative_to(self.root / 'outputs') or directory.resolve() != directory
+                or (parent.exists() and not parent.is_dir())
+                or (campaign and (parent / 'desk_run.json').exists())):
+            raise ValueError('زیرپوشهٔ خروجی باید یک پوشهٔ عادی زیر مسیر Trade Desk باشد.')
+        return directory
+
+    def plan(self, request, *, run_id=None):
         from strategy_adapter import resolve_strategy
         from market_data import MarketDataSource
         from parameter_profiles import read_profile
@@ -61,9 +106,21 @@ class JobManager:
         label = str(request.get('label') or '').strip()
         if len(label) > 80:
             raise ValueError('نام اجرا باید حداکثر ۸۰ نویسه باشد.')
+        campaign = request.get('output_campaign', '')
+        if not isinstance(campaign, str):
+            raise ValueError('نام زیرپوشهٔ خروجی معتبر نیست.')
+        campaign = campaign.strip()
+        if len(campaign) > 40 or WINDOWS_DEVICE.fullmatch(campaign) or any(
+                not (char.isalnum() or char in ' -_') for char in campaign):
+            raise ValueError('نام زیرپوشه حداکثر ۴۰ نویسه و شامل حرف، عدد، فاصله، خط تیره یا زیرخط باشد.')
         strategy = request.get('strategy')
         if strategy not in [s['id'] for s in self.catalog.strategies if not s.get('error')]:
             raise ValueError('استراتژی معتبر انتخاب کنید.')
+        if run_id is None:
+            run_id = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S_') + uuid.uuid4().hex[:8]
+        elif not isinstance(run_id, str) or not RUN_ID_PATTERN.fullmatch(run_id):
+            raise ValueError('شناسهٔ پیش‌نمایش اجرا معتبر نیست. تنظیمات را دوباره بررسی کنید.')
+        directory = self._output_directory(strategy, label, campaign, run_id)
         mode = request.get('mode', 'backtest')
         if mode not in ('backtest', 'smart', 'grid', 'auto', 'walk-forward'):
             raise ValueError('نوع اجرا معتبر نیست.')
@@ -103,11 +160,12 @@ class JobManager:
         if not isinstance(overrides, dict):
             raise ValueError('تغییر پارامترها باید به شکل یک شیء JSON باشد.')
         defaults = adapter.default_values()
-        unknown = set(overrides) - set(defaults)
+        accepted = set(defaults).union(getattr(adapter.module, 'LEGACY_PARAMETER_KEYS', ()))
+        unknown = set(overrides) - accepted
         if unknown:
             raise ValueError('پارامتر ناشناخته: ' + ', '.join(sorted(unknown)))
         # Even permissive legacy config builders must not silently ignore a typo.
-        unknown_tune = set(tune) - set(defaults)
+        unknown_tune = set(tune) - accepted
         if unknown_tune:
             raise ValueError('فایل پارامتر شامل کلید ناشناخته است: ' + ', '.join(sorted(unknown_tune)))
         tune = {**tune, **overrides}
@@ -137,10 +195,11 @@ class JobManager:
         grid_size = None
         raw_grid_size = None
         if mode != 'backtest':
+            from optimizer_candidates import grid_size as count_combinations
             grid = adapter.validate_profile(read_profile(adapter.profile_sources(), profile, dataset['timeframe']), profile_name=profile)
-            raw_grid_size = str(math.prod(len(values) for values in grid.values()))
+            raw_grid_size = str(count_combinations(grid))
             expanded, _ = adapter.materialize_search_space(grid, tune)
-            grid_size = str(math.prod(len(values) for values in expanded.values()))
+            grid_size = str(count_combinations(expanded))
         common = ['--data-file', dataset['path'], '--timeframe', dataset['timeframe'],
                   '--start', start.isoformat(), '--end', end.isoformat(), '--performance', performance]
         symbol = str(request.get('symbol') or dataset['symbol']).strip()
@@ -161,6 +220,8 @@ class JobManager:
             command = [sys.executable, '-u', str(self.root / 'optimize.py'), '--strategy', strategy,
                        '--mode', mode, '--profile', profile, '--date-policy', 'fixed', *common,
                        '--workers', str(workers), '--tests', str(tests), '--seed', str(seed)]
+            if not request.get('excel', True):
+                command += ['--excel-top', '0']
             if mode == 'auto':
                 command[command.index('--mode') + 1] = 'smart'
                 command += ['--auto', '--auto-tests', str(tests),
@@ -175,7 +236,7 @@ class JobManager:
                           params=identity, params_path=custom, overrides=overrides, profile=profile,
                           workers=workers, tests=tests, seed=seed, performance=performance,
                           excel=request.get('excel', True), chart=request.get('chart', True), symbol=symbol,
-                          label=label, trace=request.get('trace', False))
+                          label=label, output_campaign=campaign, trace=request.get('trace', False))
         normalized.update(monthly_evaluation=monthly_enabled, monthly_train_months=monthly_train,
                           monthly_validation_months=monthly_validation)
         warnings = []
@@ -183,12 +244,16 @@ class JobManager:
             warnings.append('بازار این فایل تأیید نشده است؛ نام نماد و فایل، Spot یا Futures بودن داده را ثابت نمی‌کند.')
         if dataset.get('market') == 'spot':
             warnings.append('این اجرا از کندل Spot استفاده می‌کند؛ اهرم، شورت و Funding تنظیم‌شده، شبیه‌سازی هستند و نتیجهٔ معامله روی Futures محسوب نمی‌شوند.')
-        if dataset.get('missing_candles'):
-            warnings.append(f"گزارش دانلودر برای کل فایل {dataset['missing_candles']:,} کندل گمشده ثبت کرده است؛ بررسی کامل موتور هنگام اجرا انجام می‌شود.")
+        gap_start = utc(monthly_folds[0]['train'][0]) if monthly_folds else start
+        affected = sum(utc(gap['start']) < end and utc(gap['end_exclusive']) > gap_start
+                       for gap in dataset['timeline']['gaps'])
+        if affected:
+            window = 'بازهٔ اجرا و تاریخچهٔ آموزش' if monthly_folds else 'بازهٔ تست'
+            warnings.append(f'{window} با {affected:,} شکاف داده هم‌پوشانی دارد. تاریخ دقیق شکاف‌ها در خط زمانی فایل مشخص است.')
         if adapter.timeframe not in (None, 'auto', dataset['timeframe']):
             warnings.append(f"تایم‌فریم پیش‌فرض استراتژی {adapter.timeframe} است؛ این اجرا با {dataset['timeframe']} انجام می‌شود.")
         if mode == 'grid':
-            warnings.append('Grid تمام ترکیب‌های پروفایل را بررسی می‌کند؛ تعداد تست Smart محدودکنندهٔ آن نیست.')
+            warnings.append('سقف Grid از تعداد ترکیب‌های پروفایل به دست می‌آید. موتور هنگام اجرا ترکیب‌های نامعتبر یا تکراری را کنار می‌گذارد.')
         if monthly_enabled:
             warnings.append('بازهٔ انتخابی، ماه‌های ارزیابی است؛ تاریخچهٔ جست‌وجو و اعتبارسنجی پیش از هر ماه قرار دارد. هر ماه حساب مستقلی دارد.')
             if params_path or overrides:
@@ -214,43 +279,67 @@ class JobManager:
                 self._data_hashes[fingerprint_key] = data_hash
         settings = {key: effective[key] for key in (
             'balance', 'leverage', 'long_leverage', 'short_leverage', 'indicator_precision',
+            'enable_long', 'enable_short',
+            'trade_amount_percent', 'position_notional',
             'monthly_profit_close_filter', 'monthly_loss_close_filter', 'fee_rate',
             'slippage_rate', 'funding_rate_per_8h') if key in effective}
-        return dict(request=normalized, command=command, tune=tune,
+        counts = planned_test_counts(mode, tests, int(grid_size or 1), monthly_folds, monthly_train, adapter)
+        # The subprocess loads this snapshot as a file. Explicit model defaults
+        # keep plugin file loaders from selecting an older compatibility mode.
+        input_parameters = effective if adapter.tune_loader is not None else tune
+        return dict(request=normalized, command=command, tune=tune, input_parameters=input_parameters,
                     params_origin=str(params_path) if params_path else None, params_sha256=params_hash,
                     data_revision=revision, data_sha256=data_hash, data_market=dataset.get('market'),
                     market_identity={k: dataset[k] for k in ('market', 'market_label', 'market_status', 'market_metadata') if k in dataset}, effective_settings=settings,
                     data_path=dataset['path'], candles=selected, timeframe=dataset['timeframe'],
-                    grid_size=grid_size, raw_grid_size=raw_grid_size, warnings=warnings,
-                    monthly_folds=monthly_folds, output_template=f'outputs/{strategy}/ui/<run-id>')
+                    grid_size=grid_size, raw_grid_size=raw_grid_size, test_counts=counts, warnings=warnings,
+                    monthly_folds=monthly_folds, run_id=run_id, output_directory=str(directory),
+                    output_template=(directory.parent.relative_to(self.root) / '<run-id>').as_posix())
 
     def start(self, request):
-        plan = self.plan(request)
+        run_id = request.get('run_id') if isinstance(request, dict) else None
+        plan = self.plan(request, run_id=run_id)
         with self.lock:
             if self.active_id:
                 raise ValueError('یک اجرا در حال انجام است؛ تا پایان آن صبر کنید یا متوقفش کنید.')
-            identity = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S_') + uuid.uuid4().hex[:8]
-            directory = self.root / 'outputs' / plan['request']['strategy'] / 'ui' / identity
-            directory.mkdir(parents=True)
+            identity = plan['run_id']
+            directory = Path(plan['output_directory'])
+            if run_id is not None and any(record['id'] == identity for record in self.records()):
+                raise ValueError('این پیش‌نمایش یک بار اجرا شده است. تنظیمات را دوباره بررسی کنید.')
+            try:
+                directory.mkdir(parents=True)
+            except FileExistsError as exc:
+                raise ValueError('این پوشهٔ اجرا از قبل وجود دارد. تنظیمات را دوباره بررسی کنید تا پوشهٔ تازه ساخته شود.') from exc
             command = [*plan['command'], '--output-dir', str(directory), '--runtime-events', str(directory / 'runtime_events.jsonl')]
             # Freeze the chosen base and overrides; original best exports are read-only.
-            write_json(directory / 'input_params.json', plan['tune'])
+            write_json(directory / 'input_params.json', plan['input_parameters'])
             command += ['--params-file', str(directory / 'input_params.json')]
             record = dict(id=identity, status='starting', created=now(), finished=None,
                           strategy=plan['request']['strategy'], mode=plan['request']['mode'],
                           request=plan['request'], directory=str(directory), command=command,
                           provenance={k: plan[k] for k in ('params_origin', 'params_sha256', 'data_revision', 'data_path', 'data_sha256', 'data_market', 'market_identity') if k in plan},
                           effective_settings=plan.get('effective_settings', {}),
-                          candles=plan['candles'], warnings=plan['warnings'], returncode=None)
-            self._save(record)
+                          candles=plan['candles'], test_counts=plan['test_counts'], warnings=plan['warnings'], returncode=None)
+            self._save(record, required=True)
             self.active_id = identity
             self.cancel_before_start = False
-            self.worker = threading.Thread(target=self._run, args=(record,), daemon=True)
+            self.worker = threading.Thread(target=self._run, args=(dict(record),), daemon=True)
             self.worker.start()
             return record
 
-    def _save(self, record):
-        write_json(Path(record['directory']) / 'desk_run.json', record)
+    def _save(self, record, *, required=False):
+        identity = record['id']
+        path = Path(record['directory']) / 'desk_run.json'
+        with self.lock:
+            try:
+                write_json(path, record)
+            except OSError as exc:
+                if required:
+                    raise
+                self._unsaved_records[identity] = dict(record)
+                LOGGER.warning('Could not save Trade Desk run status to %s: %s', path, exc)
+            else:
+                self._unsaved_records.pop(identity, None)
 
     def _run(self, record):
         directory = Path(record['directory'])
@@ -269,17 +358,16 @@ class JobManager:
                         record.update(status='cancelled', finished=now())
                         self._save(record)
                         return
-                    self.process = subprocess.Popen(record['command'], cwd=self.root, env=env,
-                                                    stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **options)
-                    record.update(status='running', pid=self.process.pid)
+                    process = subprocess.Popen(record['command'], cwd=self.root, env=env,
+                                               stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **options)
+                    self.process = process
+                    record.update(status='running', pid=process.pid)
                     self._save(record)
-                    process = self.process
                 code = process.wait()
             with self.lock:
-                current = read_json(directory / 'desk_run.json', record)
-                current.update(returncode=code, finished=now(),
-                               status='cancelled' if current['status'] == 'stopping' else 'completed' if code == 0 else 'failed')
-                self._save(current)
+                current = self._unsaved_records.get(record['id']) or read_json(directory / 'desk_run.json', record)
+                status = 'cancelled' if current['status'] == 'stopping' else 'completed' if code == 0 else 'failed'
+                self._save(dict(record, returncode=code, finished=now(), status=status))
         except Exception as exc:
             record.update(status='failed', error=str(exc), finished=now())
             self._save(record)
@@ -289,8 +377,15 @@ class JobManager:
                 self.active_id = None
 
     def records(self):
-        records = [read_json(p, {}) for p in (self.root / 'outputs').glob('*/ui/*/desk_run.json')]
-        return sorted((r for r in records if r.get('id')), key=lambda r: r['created'], reverse=True)
+        with self.lock:
+            records = {}
+            for path in self._record_paths():
+                record = read_json(path, {})
+                if record.get('id'):
+                    records[record['id']] = record
+            for identity, record in self._unsaved_records.items():
+                records[identity] = dict(record, warnings=[*record.get('warnings', []), STATUS_SAVE_WARNING])
+            return sorted(records.values(), key=lambda r: r['created'], reverse=True)
 
     def record(self, identity):
         record = next((r for r in self.records() if r['id'] == identity), None)
@@ -310,8 +405,9 @@ class JobManager:
             with log_path.open('rb') as handle:
                 handle.seek(max(0, log_path.stat().st_size - 48000))
                 log = handle.read().decode('utf-8', errors='replace')
-        files = [dict(name=str(p.relative_to(directory)), path=str(p.relative_to(output_root)).replace('\\', '/'))
-                 for p in sorted(directory.rglob('*')) if p.is_file() and p.suffix in ('.html', '.xlsx', '.csv', '.json', '.png', '.log')]
+        files = [dict(name=p.relative_to(directory).as_posix(), path=p.relative_to(output_root).as_posix())
+                 for p in sorted(directory.rglob('*')) if p.suffix in ('.html', '.xlsx', '.csv', '.json', '.png', '.log')
+                 and not p.name.startswith(('.', '~$')) and p.is_file()]
         metrics = {}
         result = read_json(directory / 'result.json', {})
         # Optimizer selections have different eligibility contracts. Link their
@@ -329,7 +425,15 @@ class JobManager:
                     value = float(row['net_return_percent'])
                     monthly.append(dict(month=row['month'], return_percent=value if math.isfinite(value) else None))
         evaluation = read_json(directory / 'monthly_evaluation.json')
-        return dict(**record, log=log, files=files, metrics=metrics, monthly=monthly, monthly_evaluation=evaluation)
+        completed_search_tests = None
+        if record['mode'] in ('grid', 'smart', 'walk-forward'):
+            name = 'optimization_summary.json'
+            summaries = [directory / name, *directory.glob(f'months/*/search/{name}')]
+            counts = [summary['completed_tests'] for path in summaries if isinstance(summary := read_json(path), dict)
+                      and isinstance(summary.get('completed_tests'), int)]
+            completed_search_tests = sum(counts) if counts else None
+        return dict(**record, log=log, files=files, metrics=metrics, monthly=monthly, monthly_evaluation=evaluation,
+                    completed_search_tests=completed_search_tests)
 
     def compare(self, identities):
         from .comparison import compare_runs
@@ -339,7 +443,9 @@ class JobManager:
         with self.lock:
             if self.active_id != identity:
                 raise ValueError('این اجرا در حال انجام نیست.')
-            record = self.record(identity)
+            record = dict(self._unsaved_records.get(identity) or self.record(identity))
+            if record['status'] not in ACTIVE:
+                raise ValueError('این اجرا در حال انجام نیست.')
             record['status'] = 'stopping'
             self._save(record)
             process = self.process
