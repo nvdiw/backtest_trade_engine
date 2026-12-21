@@ -316,13 +316,6 @@
       }
       host.append(card);
     }
-    if (finite(trade.exit?.result?.profit)) {
-      const pnl = trade.exit.result.profit;
-      const footer = el('div', null, 'review-trade-net');
-      footer.append(el('span', 'نتیجهٔ خالص معامله پس از هزینه‌ها'),
-        numeric(null, signedCash(pnl) + ' ' + currencyOf(data.symbol), 'review-value ' + tone(pnl)));
-      host.append(footer);
-    }
   }
 
   function focus(host, trade) {

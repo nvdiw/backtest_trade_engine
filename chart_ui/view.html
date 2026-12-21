@@ -63,8 +63,76 @@ __DECISION_STYLE__</style></head>
       <input id="range" type="range" min="0" aria-label="Linked timeline"><span id="status"></span>
     </div>
     <details class="date-jump"><summary>Go to date · UTC</summary><form id="date-form"><label>UTC <input id="jump-date" type="datetime-local" required aria-label="Go to UTC date"></label><button type="submit">Go</button><span class="muted">Selects the nearest candle.</span></form></details>
+    <section id="signal-review" class="card signal-review" aria-label="Breakout comparison and signal controls" hidden>
+      <div id="signal-comparison"></div>
+      <div class="signal-controls">
+        <button id="previous-signal">← Signal</button><button id="next-signal">Signal →</button>
+        <label id="signal-side-control" hidden>Chart direction <select id="signal-side"><option value="all">Long &amp; short</option><option value="long">Long</option><option value="short">Short</option></select></label>
+        <label><input id="show-rejected-signals" type="checkbox" checked> Rejected breakouts</label>
+        <label><input id="show-trade-lines" type="checkbox" checked> Trade levels</label>
+      </div>
+      <ul class="signal-legend" lang="fa" dir="rtl" aria-label="علائم نمودار قیمت">
+        <li><span class="signal-symbol signal-confirmed" aria-hidden="true">▭</span>محدودهٔ پیش از شکست</li>
+        <li><span class="signal-symbol signal-confirmed" aria-hidden="true">◆</span>شکست تأییدشده</li>
+        <li><span class="signal-symbol signal-rejected" aria-hidden="true">◇</span>شکست ردشده با فیلتر قیمت یا حجم</li>
+        <li id="adaptive-retest-legend" hidden><span class="signal-symbol signal-retest" aria-hidden="true">□</span>کندل تأیید پولبک</li>
+        <li id="follow-through-legend" hidden><span class="signal-symbol signal-confirmed" aria-hidden="true">○</span>تأیید ادامهٔ حرکت پس از پولبک ضعیف</li>
+        <li><span class="signal-symbol" aria-hidden="true">▲</span>ورود اجراشده</li>
+        <li><span class="signal-symbol" aria-hidden="true">×</span>خروج معامله</li>
+      </ul>
+      <details class="signal-guide" lang="fa" dir="rtl">
+        <summary>راهنمای علائم و پنل‌ها</summary>
+        <dl>
+          <div>
+            <dt>باکس روی قیمت</dt>
+            <dd>سقف و کف، بیشترین و کمترین قیمت کندل‌های قبل از شکست‌اند. پیش‌فرض ۱۲ کندل است و باکس پیش از کندل شکست تمام می‌شود. در نسخهٔ تطبیقی، عرض باکس و میزان حرکت یک‌طرفه باید از سقف مجاز کمتر یا مساوی باشند. باکس خط‌چین، باند پولبک اطراف ضلع شکسته‌شده را نشان می‌دهد.</dd>
+          </div>
+          <div>
+            <dt>لوزی‌ها و علامت‌های معامله</dt>
+            <dd>لوزی پُر یعنی شرایط شکست برقرار است و لوزی توخالی یعنی فیلتر قیمت یا حجم آن را رد کرده است. روی لوزی یا مربع پولبک بزنید تا باکس و دلیل تصمیم را در <bdi>Inspect</bdi> ببینید. مثلث، قیمت ورود واقعی و ضربدر، قیمت خروج را نشان می‌دهد. سبز برای لانگ و قرمز برای شورت است.</dd>
+          </div>
+          <div>
+            <dt>کندل‌ها و خطوط قیمت</dt>
+            <dd>بدنه فاصلهٔ باز تا بسته‌شدن و سایه‌ها بیشترین و کمترین قیمت کندل‌اند. <bdi>Active stop</bdi> خط قرمز حد ضرر و <bdi>Profit target</bdi> خط سبز حد سود است. با انتخاب معامله، نوار کم‌رنگ بازهٔ ورود تا خروج را نشان می‌دهد و حلقهٔ روشن دور علامت‌های همان معامله می‌آید.</dd>
+          </div>
+          <div>
+            <dt><bdi>Volume</bdi></dt>
+            <dd>حجم کل معامله‌شده در هر کندل، بر حسب دارایی پایه. ستون‌های کم‌رنگ پایین نمودار قیمت همین حجم را با مقیاس جداگانه نشان می‌دهند.</dd>
+          </div>
+          <div>
+            <dt><bdi>Taker buy share (%)</bdi></dt>
+            <dd>خط متغیر، درصد حجم خرید تهاجمی از حجم کل همان کندل است. ۵۰٪ خط میانی است. در حالت B با آستانه‌های پیش‌فرض، لانگ به ۶۰٪ یا بیشتر و شورت به ۴۰٪ یا کمتر نیاز دارد.</dd>
+          </div>
+          <div>
+            <dt><bdi>Compression (%)</bdi></dt>
+            <dd>برای هر جهت، <bdi>prior normalized ATR</bdi> نسبت ATR به قیمت بسته‌شدنِ کندل قبلی است. با پیش‌فرض‌ها، دورهٔ ATR برابر ۱۴ است و آستانه صدک ۲۵ این نسبت در ۶۷۲ کندل پیش از کندل ارزیابی‌شده است.</dd>
+          </div>
+          <div>
+            <dt><bdi>Compression streak</bdi></dt>
+            <dd>تعداد کندل‌های بسته‌شدهٔ متوالی پیش از کندل فعلی را می‌شمارد که ATR نرمال‌شدهٔ هرکدام به آستانهٔ خودش رسیده یا پایین‌تر از آن بوده است. خط‌چین حداقل لازم را نشان می‌دهد. پیش‌فرض اجرای تازه ۳ کندل است.</dd>
+          </div>
+          <div>
+            <dt><bdi>Entry score</bdi></dt>
+            <dd>هر شرطِ برقرار یک امتیاز دارد. A به فشردگی و شکست نیاز دارد و امتیاز لازم ۲ است. B تأیید حجم را هم می‌خواهد و امتیاز لازم ۳ است. پس از تأیید، فقط مثلث ثبت‌شده نشان می‌دهد که موتور توانسته وارد معامله شود.</dd>
+          </div>
+          <div>
+            <dt>ورود و خروج تطبیقی</dt>
+            <dd>بعد از تأیید پولبک در بسته‌شدن کندل، ورود برای بازشدن کندل بعد بررسی می‌شود. حد ضرر اولیه پشت سایهٔ پولبک و حد سود بر پایهٔ عرض باکس و ریسک قیمت ورود تعیین می‌شوند. خط حد ضرر بعد از حرکت مساعد به‌روزرسانی می‌شود. بسته‌شدن داخل محدوده فراتر از باند، خروج در بازشدن کندل بعد را فعال می‌کند.</dd>
+          </div>
+          <div>
+            <dt><bdi>Capital / equity</bdi></dt>
+            <dd><bdi>Capital</bdi> سرمایه را بر اساس تسویه‌های ثبت‌شده نشان می‌دهد. <bdi>Equity</bdi> اثر سود و زیان و هزینهٔ انباشتهٔ پوزیشن باز را هم با قیمت همان کندل لحاظ می‌کند.</dd>
+          </div>
+          <div>
+            <dt>جدول مقایسهٔ A و B</dt>
+            <dd>جدول تعداد معاملات بسته، نتیجهٔ خالص حساب پس از هزینه‌ها، بیشترین افت درصدی ارزش حساب از سقف قبلی و میانگین نتیجهٔ خالص معاملات بسته را نشان می‌دهد. برای دیدن همان کندل در حالت دیگر، روی نام A یا B بزنید. بخش «دلیل معاملات» نتیجهٔ معاملات با شرایط ورود و خروج مشترک را کنار هم نشان می‌دهد.</dd>
+          </div>
+        </dl>
+        <p>با کلیک روی نام هر خط، نمایش آن را تغییر دهید. نشانگر متحرک زمان کندل و مقدار زیر ماوس را نشان می‌دهد. محور زمان همهٔ پنل‌ها مشترک و به وقت UTC است. مثلث و ضربدر، پنجرهٔ قیمت اجرا، مارجین، کارمزد و سود و زیان را باز می‌کنند.</p>
+      </details>
+    </section>
     <section id="trade-focus" class="trade-focus card" aria-labelledby="focus-title" hidden>
-      <div class="section-heading"><h2 id="focus-title"></h2><div class="focus-actions"><button id="focus-prev">← Trade</button><button id="focus-next">Trade →</button><button id="focus-refit">Fit trade</button><button id="focus-entry-jump">Entry</button><button id="focus-exit-jump">Exit</button><button id="focus-clear">Return to previous view</button><button id="review-price-overlays" aria-pressed="false" hidden>میانگین‌ها</button><button id="review-trade-details" hidden>ریز امتیازها</button></div></div>
+      <div class="section-heading"><h2 id="focus-title"></h2><div class="focus-actions"><button id="focus-prev">← Trade</button><button id="focus-next">Trade →</button><button id="focus-refit">Fit trade</button><button id="focus-entry-jump">Entry</button><button id="focus-exit-jump">Exit</button><button id="focus-clear" class="leave-trade" title="Esc">برگشت به نمای قبلی ×</button><button id="review-price-overlays" aria-pressed="false" hidden>میانگین‌ها</button><button id="review-trade-details" hidden>جزئیات معامله</button></div></div>
       <p id="focus-description" class="muted"></p>
       <div class="focus-values"><div><span id="focus-entry-label">Entry price</span><strong id="focus-entry"></strong></div><div><span>Exit price</span><strong id="focus-exit"></strong></div><div><span>Initial stop</span><strong id="focus-stop"></strong></div><div><span>Recorded target</span><strong id="focus-target"></strong></div><div><span>Fees · exit receipt</span><strong id="focus-fees"></strong></div><div><span>Net realized PnL</span><strong id="focus-pnl"></strong></div></div>
       <p id="focus-reasons"></p><p id="focus-notes" class="muted"></p>
@@ -85,12 +153,14 @@ __DECISION_STYLE__</style></head>
   <aside id="inspector" class="inspector">
     <div class="section-heading"><h2>Candle inspector</h2><button id="unpin" class="text-button" hidden>Unpin</button></div>
     <div id="selection-state" class="selection-state"></div><div id="candle-values"></div>
+    <details id="signal-details" open hidden><summary>Breakout signal</summary><pre id="signal-text"></pre></details>
     <details id="execution-details" open><summary>Executions at candle <span id="execution-count"></span></summary><pre id="candle"></pre></details>
     <details><summary>Parameters</summary><input id="parameter-search" type="search" placeholder="Find a parameter…" aria-label="Search parameters"><pre id="params"></pre></details>
     <details><summary>Full metrics &amp; diagnostics</summary><pre id="metrics"></pre></details>
   </aside>
 </div>
-<div id="tooltip" class="tooltip" role="tooltip" hidden><pre id="tooltip-text" tabindex="0" aria-label="Complete hover details"></pre><div id="tooltip-actions" hidden><button id="tooltip-details">Full trade details ↗</button><span>Scroll to read all text</span></div></div>
+<div id="tooltip" class="tooltip" role="tooltip" hidden><pre id="tooltip-text" tabindex="0" aria-label="Complete hover details"></pre><div id="tooltip-actions" hidden><button id="tooltip-details">جزئیات معامله ↗</button></div></div>
+<button id="leave-trade" class="leave-trade" type="button" title="Esc" hidden>خروج از نمای معامله ×</button>
 <div id="toast" class="toast" role="status" hidden></div>
 <pre id="font-license" hidden>__FONT_LICENSE__</pre>
 <dialog id="help-dialog" class="export-dialog help-dialog" aria-labelledby="help-title">
@@ -101,13 +171,13 @@ __DECISION_STYLE__</style></head>
     <p><b>Auto و کنترل مستقل:</b> هر پنل دکمهٔ Auto: on/off مستقل دارد. وقتی روشن است، مقیاس عمودی با داده‌های قابل‌نمایش تنظیم می‌شود و زوم/درگ عمودی دستی غیرفعال است. خاموش‌کردن Auto همان نمای فعلی را ثابت نگه می‌دارد؛ بعد از آن درگ محور راست، +Y/−Y یا Shift+wheel فقط همان پنل را تغییر می‌دهند. تغییر بازهٔ زمانی محور دستی را تنظیم مجدد نمی‌کند. روشن‌کردن دوبارهٔ Auto یا دوبار کلیک روی محور راست، کنترل را به سیستم برمی‌گرداند؛ Fit charts، Auto همهٔ پنل‌ها را روشن می‌کند. اندازهٔ بیرونی پنل با دستگیره‌ها و Settings جداگانه قابل تنظیم است.</p>
     <p><b>حرکت آزاد:</b> Free pan روشن و Auto همان پنل خاموش باشد، داخل چارت در هر جهت بکشید؛ زمان همهٔ پنل‌ها مشترک است، اما حرکت عمودی فقط محور همان پنل را جابه‌جا می‌کند. در ابتدا و انتهای داده هم فضای خالی در دسترس است. خاموش‌کردن Free pan حرکت را فقط زمانی می‌کند و حالت Auto پنل‌ها را تغییر نمی‌دهد.</p>
     <p><b>حجم و ترتیب:</b> Volume ستون‌های حجم را با مقیاس مستقل در پایین نمودار قیمت روشن/خاموش می‌کند؛ محور قیمت تغییر نمی‌کند. پنل حجم جداگانه هم در Panels در دسترس است. دستگیرهٔ ⠿ در عنوان هر پنل را روی نیمهٔ بالایی/پایینی پنل مقصد رها کنید تا قبل/بعد آن قرار بگیرد. با ↑/↓ در Panels یا Settings هم ترتیب تغییر می‌کند؛ روی دستگیره، کلیدهای بالا/پایین همین کار را می‌کنند. ترتیب روی همین دستگاه ذخیره می‌شود و Undo آن را برمی‌گرداند.</p>
-    <p><b>Hover معاملات:</b> متن علامت ورود/خروج کامل است؛ موس را روی کادر ببرید و اسکرول کنید. Full trade details یا کلیک روی خود علامت، پنجرهٔ جزئیات کامل را باز می‌کند. اگر چند اجرا در یک کندل باشد، از فهرست داخل پنجره انتخاب کنید؛ Previous و Next میان تمام اجراها جابه‌جا می‌شوند.</p>
+    <p><b>جزئیات معاملات</b> روی علامت ورود یا خروج کلیک کنید تا نتیجهٔ خالص، هزینه‌ها و اندازهٔ پوزیشن را ببینید. با «بستن»، Esc یا کلیک بیرون پنجره به نمای قبلی برگردید. «نمایش روی چارت» نمای متمرکز معامله را باز نگه می‌دارد.</p>
     <p><b>اطلاعات کندل:</b> روی نمودار کلیک کنید یا Freeze candle را بزنید؛ اطلاعات ثابت می‌ماند. Follow mouse نشانگر زنده را برمی‌گرداند. Inspect همهٔ مقادیر اصلی را نشان می‌دهد، حتی خطوط مخفی.</p>
     <p><b>اندازه و خطوط:</b> لبهٔ بیرونی پایین برای ارتفاع، راست برای عرض و گوشه برای هر دو است. کشیدن لبهٔ پایین یا گوشه به پایین، ارتفاع پنل را بیشتر و به بالا کمتر می‌کند؛ کلیدهای پایین/بالا روی دستگیرهٔ ارتفاع همین رفتار را دارند. برای عرض، درگ به راست بزرگ‌تر و به چپ کوچک‌تر می‌کند؛ کلیدهای راست/چپ روی دستگیرهٔ عرض همین رفتار را دارند. محورهای داخل چارت زوم را تغییر می‌دهند. Settings و دکمهٔ ⛶ نیز در دسترس‌اند.</p>
     <p><b>Tools:</b> Measure price یا M را بزنید و دو نقطهٔ نمودار قیمت را انتخاب کنید؛ اختلاف قیمت، درصد، تعداد کندل و زمان واقعی UTC نمایش داده می‌شود. Clear measurement یا C آن را پاک می‌کند. Visible range stats یا R، سقف/کف، حجم، تغییر قیمت و سود خالص خروج‌های محدوده را نشان می‌دهد. Best/Worst exit بر اساس سود خالص معامله‌اند؛ درصد بازده کل بازه نیستند. Crosshair نشانگر را خاموش/روشن می‌کند.</p>
     <p><b>برگشت آسان:</b> Undo تغییرات نمایش را به عقب برمی‌گرداند؛ Fit charts محورهای Y و عرض محیط را تنظیم می‌کند و محدودهٔ زمانی را نگه می‌دارد. Reset view در منوی Panels نمای اولیه را برمی‌گرداند.</p>
     <p><b>معاملات و تاریخ:</b> دکمه‌های Trade به کندل اجرای قبلی یا بعدی می‌روند. Go to date تاریخ را برحسب UTC می‌گیرد و نزدیک‌ترین کندل را انتخاب می‌کند.</p>
-    <p><b>تمرکز روی معامله:</b> با انتخاب علامت یا ردیف معامله، محدودهٔ ورود تا خروج در همهٔ پنل‌ها مشخص می‌شود؛ پنجرهٔ جزئیات را ببندید یا Focus on chart را بزنید تا چارت دیده شود. قیمت ورود، خروج، حد ضرر اولیه و تارگت ثبت‌شده روی نمودار قیمت مشخص می‌شوند؛ سود خالص و کارمزد رسید خروج در کارت بالای چارت هستند. Trade در این کارت میان معامله‌ها، Entry/Exit میان ابتدا و انتها و Fit trade به نمای کامل معامله می‌روند. Return to previous view چیدمان و محدودهٔ قبل از تمرکز را برمی‌گرداند. معامله‌های بیش از ۴۰۰۰ کندل با Entry/Exit قابل بررسی‌اند. دادهٔ ثبت‌نشده حدس زده نمی‌شود و معاملهٔ باز سود تحقق‌یافتهٔ خروج ندارد.</p>
+    <p><b>تمرکز روی معامله</b> با انتخاب علامت یا ردیف معامله، محدودهٔ ورود تا خروج در همهٔ پنل‌ها مشخص می‌شود. دکمهٔ «نمایش روی چارت» قیمت اجرا و سطح‌های حد ضرر و حد سود را روی چارت نشان می‌دهد. Trade میان معامله‌ها، Entry/Exit میان ابتدا و انتها و Fit trade به نمای کامل معامله می‌روند. Return to previous view نما و محدودهٔ قبلی را برمی‌گرداند.</p>
     <p><b>مقایسه:</b> Normalized 0–100 شکل حرکت خطوط را مقایسه می‌کند؛ درصد بازده نیست. مقادیر Inspect و CSV همواره اصلی‌اند.</p>
     <p><b>میانبرها:</b> ← / → حرکت زمانی؛ Home / End ابتدا و انتها؛ + / − زوم؛ Esc خروج از پنل بزرگ‌شده یا تمام‌صفحه. هنگام تایپ، میانبرهای حرکت غیرفعال‌اند.</p>
   </div>
@@ -119,12 +189,44 @@ __DECISION_STYLE__</style></head>
   <textarea id="csv-preview" readonly aria-label="CSV export preview" hidden></textarea>
   <img id="png-preview" alt="Preview of exported visible charts" hidden>
 </dialog>
-<dialog id="trade-dialog" class="export-dialog trade-dialog" aria-labelledby="trade-title">
-  <div class="section-heading"><h2 id="trade-title">Trade details</h2><button id="close-trade">Close</button></div>
-  <div class="trade-navigation"><button id="trade-prev">← Previous execution</button><select id="trade-picker" aria-label="Choose execution at this candle"></select><button id="trade-next">Next execution →</button></div>
-  <button id="trade-focus-chart">Focus on chart ↗</button><p id="trade-context" class="muted"></p>
-  <div id="trade-decision-detail" dir="rtl" lang="fa" hidden></div><pre id="trade-text"></pre>
-  <details><summary>All execution fields</summary><pre id="trade-json"></pre></details>
+<dialog id="trade-dialog" class="export-dialog trade-dialog" aria-labelledby="trade-title" lang="fa" dir="rtl">
+  <header class="trade-heading">
+    <div>
+      <div class="trade-heading-line"><h2 id="trade-title">جزئیات معامله</h2><span id="trade-side" class="trade-side" hidden></span><span id="trade-status" class="trade-status" hidden></span></div>
+      <p class="trade-context"><bdi id="trade-reference" dir="ltr"></bdi><span id="trade-context"></span></p>
+    </div>
+    <button id="close-trade" type="button" title="Esc" autofocus>بستن ×</button>
+  </header>
+  <div id="trade-summary">
+    <section class="trade-result" aria-labelledby="trade-result-title">
+      <div class="trade-result-main">
+        <h3 id="trade-result-title">سود و زیان خالص <small lang="en" dir="ltr">Net PnL</small></h3>
+        <bdi id="trade-net" dir="ltr"></bdi>
+      </div>
+      <dl id="trade-breakdown" class="trade-kpis"></dl>
+      <dl id="trade-cost-breakdown" class="trade-kpis trade-cost-breakdown" hidden></dl>
+      <p id="trade-accounting-note" class="trade-note"></p>
+    </section>
+    <div class="trade-detail-grid">
+      <section class="trade-section" aria-labelledby="trade-fills-title">
+        <h3 id="trade-fills-title">ورود و خروج</h3>
+        <div id="trade-fills"></div>
+        <p id="trade-duration" class="trade-note"></p>
+        <p id="trade-execution-note" class="trade-note" hidden></p>
+      </section>
+      <section class="trade-section" aria-labelledby="trade-size-title">
+        <h3 id="trade-size-title">اندازه و ریسک پوزیشن</h3>
+        <dl id="trade-position"></dl>
+      </section>
+    </div>
+  </div>
+  <div class="trade-navigation">
+    <button id="trade-focus-chart">نمایش روی چارت</button>
+    <select id="trade-picker" aria-label="انتخاب اجرا در این کندل"></select>
+    <div class="trade-step"><button id="trade-prev">اجرای قبلی</button><button id="trade-next">اجرای بعدی</button></div>
+  </div>
+  <details id="trade-decisions" class="trade-disclosure" hidden><summary>دلیل و امتیاز ورود و خروج</summary><div id="trade-decision-detail" hidden></div></details>
+  <details id="trade-technical" class="trade-disclosure"><summary>داده‌های ثبت‌شدهٔ اجرا</summary><pre id="trade-text" dir="ltr"></pre><pre id="trade-json" dir="ltr"></pre></details>
 </dialog>
 <script id="chart-data" type="application/json" data-encoding="__ENCODING__">__DATA__</script>
 <template id="magnal-report-brand"><img class="magnal-report-mark" src="data:image/webp;base64,__MAGNAL_MARK__" alt="Magnal"></template>

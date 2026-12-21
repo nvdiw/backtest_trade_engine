@@ -1,6 +1,6 @@
 """Strategy-owned presentation requests; the renderer knows no strategy names."""
 from dataclasses import dataclass, field
-from typing import Mapping, Sequence
+from typing import Literal, Mapping, Sequence
 from collections.abc import Mapping as MappingABC
 
 
@@ -32,6 +32,9 @@ class ChartPanel:
     title: str
     series: Mapping[str, Sequence]
     limits: tuple[float, float] | None = None
+    series_styles: Mapping[str, Literal['points', 'dashed']] = field(default_factory=dict)
+    description: str = ''
+    trade_scores: bool = False
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,8 @@ class ChartSpec:
     signals: Mapping[str, Sequence] = field(default_factory=dict)
     notes: str = ''
     decision_report: bool = False
+    signal_reviews: tuple[Mapping, ...] = ()
+    comparison: Mapping = field(default_factory=dict)
 
 
 def scored_decision(kind, label, score, threshold, components):

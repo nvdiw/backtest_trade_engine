@@ -9,7 +9,6 @@ globalThis.startChartWorkspace = function (D) {
     header.querySelector('.brand-mark').replaceWith($('magnal-report-brand').content.cloneNode(true));
     header.querySelector('.eyebrow').textContent = 'MAGNAL / BACKTEST';
     $('review-anchor').hidden = false;
-    $('trade-focus-chart').textContent = 'نمایش روی چارت ↗';
   }
   const palette = ['#78b5ff', '#f5bf77', '#c3a6ff', '#65d4b1', '#f38da2', '#e4d17a', '#e79ad4', '#62d1e5'];
   const uiFont = '"Vazirmatn", "Segoe UI", sans-serif';
@@ -17,10 +16,37 @@ globalThis.startChartWorkspace = function (D) {
     green: '#56dbab', red: '#fb8396', accent: '#67d9c1', cursor: '#91a9c4', cursorBg: '#273b54', pinBg: '#204c46'};
   const colorProperties = {bg: '--bg', plot: '--plot', text: '--text', muted: '--muted', grid: '--grid',
     green: '--green', red: '--red', accent: '--accent', cursor: '--cursor', cursorBg: '--cursor-bg', pinBg: '--pin-bg'};
+  const signalSeriesHelp = {
+    active_stop: 'حد ضرر فعال معامله',
+    profit_target: 'حد سود معامله',
+    capital: 'سرمایه براساس تسویه‌های ثبت‌شده',
+    equity: 'ارزش حساب با سود و زیان و هزینهٔ پوزیشن‌های باز',
+    volume: 'حجم کل معامله‌شده در هر کندل',
+    entry_score: 'تعداد شرایط برقرار برای ورود در این جهت',
+    required_score: 'حداقل امتیاز لازم برای تأیید شکست',
+    taker_buy_share_pct: 'درصد حجم خرید تهاجمی از کل حجم همان کندل',
+    reference_40: 'مرجع ۴۰٪، آستانهٔ پیش‌فرض شورت',
+    reference_50: 'مرجع ۵۰٪، نصف حجم از خرید تهاجمی',
+    reference_60: 'مرجع ۶۰٪، آستانهٔ پیش‌فرض لانگ',
+    buy_threshold: 'آستانهٔ تنظیم‌شدهٔ حجم برای این جهت',
+    prior_normalized_atr_pct: 'نسبت ATR به قیمت بسته‌شدن کندل قبلی، بر حسب درصد',
+    compression_threshold_pct: 'آستانهٔ فشردگی محاسبه‌شده از کندل‌های پیشین، بر حسب درصد',
+    compression_streak: 'تعداد کندل‌های متوالی قبل از این کندل که هرکدام به آستانهٔ فشردگی خود رسیده‌اند',
+    required_compression_bars: 'حداقل تعداد کندل‌های متوالی لازم برای تأیید فشردگی',
+    box_width_atr_ratio: 'عرض باکس نسبت به بیشترین عرض مجاز',
+    box_efficiency_ratio: 'جهت‌داری باکس نسبت به بیشترین مقدار مجاز',
+    box_quality_limit: 'هر دو معیار باید روی این خط یا پایین‌تر باشند',
+  };
   let offset = 0;
   const seriesOffsets = D.panels.map(panel => { const start = offset; offset += Object.keys(panel.series).length; return start; });
   const numberFormat = new Intl.NumberFormat('en', {maximumFractionDigits: 5});
-  const axisFormat = new Intl.NumberFormat('en', {maximumFractionDigits: 2, notation: 'compact'});
+  const axisFormats = new Map();
+  const axisFont = '11px ' + uiFont;
+  function axisFormat(step) {
+    const digits = M.clamp(1 - Math.floor(Math.log10(step)), 2, 16);
+    if (!axisFormats.has(digits)) axisFormats.set(digits, new Intl.NumberFormat('en', {maximumFractionDigits: digits}));
+    return axisFormats.get(digits);
+  }
   const num = v => M.finite(v) ? numberFormat.format(v) : 'N/A';
   const node = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const key = 'backtest-chart:view:v2:' + JSON.stringify([D.title, D.symbol, D.timeframe, D.panels.map(p => [p.title, Object.keys(p.series)])]);
@@ -37,12 +63,23 @@ globalThis.startChartWorkspace = function (D) {
   let hoverEvent = null, hoverTimer = 0, tooltipHeld = false, tradeIndex = -1;
   let tooltipContent = '';
   let measuring = false, measurePoints = [], rangeCache = null;
-  let focusedTrade = null, focusDetails = null, focusReturn = null;
+  let focusedTrade = null, focusDetails = null, focusReturn = null, backdropPress = false;
+  let tradeMarkerEvents = [];
   let focusPriceOverlays = false;
   const dirtyScenes = new Set(), inspectorRows = [];
   const viewHistory = [];
   const eventMap = new Map();
+  const markerRadius = 8, markerSpacing = 19;
+  const markerOffsets = [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [0, -2], [0, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]];
   D.events.forEach(e => { if (!eventMap.has(e.bar)) eventMap.set(e.bar, []); eventMap.get(e.bar).push(e); });
+  const reviewedSignals = D.signal_reviews || [];
+  const signalMap = new Map(reviewedSignals.map(signal => [signal.bar, signal]));
+  const retestMap = new Map(reviewedSignals.filter(signal => M.finite(signal.retest_bar))
+    .map(signal => [signal.retest_bar, signal.bar]));
+  const followThroughMap = new Map(reviewedSignals.filter(signal => M.finite(signal.follow_through_bar))
+    .map(signal => [signal.follow_through_bar, signal.bar]));
+  const scenarioLinks = [];
+  let showRejectedSignals = true, showTradeLines = true, signalSide = 'all';
   const orderedEvents = [...D.events].sort((a, b) => a.bar - b.bar);
   const tradeCatalog = M.tradeIndex(D.events);
   const profitableExits = orderedEvents.filter(e => e.kind === 'close' && M.finite(e.result?.profit));
@@ -85,11 +122,12 @@ globalThis.startChartWorkspace = function (D) {
       else dirtyScenes.forEach(scene => { if (scenes.includes(scene)) drawBase(scene); });
       dirtyScenes.clear();
       if (hover && !drag && !tooltipHeld && hover.scene.geometry) {
-        const box = hover.scene.cursor.getBoundingClientRect(), hit = M.pointerLocation(hover.scene.geometry, hover.clientX - box.left, hover.clientY - box.top);
-        const execution = nearestExecution(hover.scene, hit); if (execution) hit.bar = execution.bar;
-        if (hit.bar !== hover.bar || hit.value !== hover.value) hoverDirty = true;
+        const hit = pointerAt(hover.scene, hover);
+        if (hit.marker !== hover.marker) detailDirty = true;
+        if (hit.marker !== hover.marker || hit.bar !== hover.bar || hit.value !== hover.value) hoverDirty = true;
         Object.assign(hover, hit);
-        if (!pinned && hit.bar >= 0 && hit.bar < N && selected !== hit.bar) { selected = hit.bar; detailDirty = true; }
+        hover.scene.cursor.style.cursor = cursorForHit(hit, hover.scene.state);
+        if (hit.zone !== 'value' && !hit.marker && !pinned && hit.bar >= 0 && hit.bar < N && selected !== hit.bar) { selected = hit.bar; detailDirty = true; }
       }
       scenes.forEach(scene => drawCursor(scene));
       if (detailDirty) { showDetails(); detailDirty = false; }
@@ -153,10 +191,19 @@ globalThis.startChartWorkspace = function (D) {
     updateTradeFocus();
   }
   function sourceLines(index) {
-    return Object.entries(D.panels[index].series).map(([name, values], i) => ({name, values,
-      color: /stop|drawdown/i.test(name) ? paint.red : /target|profit|^equity$/i.test(name) ? paint.green : palette[(seriesOffsets[index] + i) % palette.length], source: index, key: name}));
+    const panel = D.panels[index];
+    const scoreColors = {long_exit_score: palette[0], short_exit_score: palette[1],
+      entry_score: paint.muted, exit_score: palette[2]};
+    return Object.entries(panel.series).map(([name, values], i) => ({name, values,
+      color: (panel.trade_scores && scoreColors[name.replace(/_threshold$/, '')]) ||
+        (/stop|drawdown|short_entry_score/i.test(name) ? paint.red :
+        /target|profit|^equity$|long_entry_score/i.test(name) ? paint.green : palette[(seriesOffsets[index] + i) % palette.length]),
+      style: panel.series_styles?.[name] || (D.comparison && name.startsWith('short_') ? 'dashed' : 'line'),
+      source: index, key: name}));
   }
-  function enabledLines(lines) { return lines.filter(line => !prefs.panels[line.source].hidden.includes(line.key)); }
+  function enabledLines(lines) { return lines.filter(line => !prefs.panels[line.source].hidden.includes(line.key) &&
+    (showTradeLines || !/(^|_)(active_stop|profit_target)$/.test(line.key)) &&
+    (!D.comparison || !/^(long|short)_/.test(line.key) || matchSignalSide(line.key.split('_', 1)[0]))); }
   function comparisonLines() {
     const lines = [];
     if (prefs.comparePrice) {
@@ -316,9 +363,29 @@ globalThis.startChartWorkspace = function (D) {
         scenes.filter(s => s.lines.some(l => l.source === line.source && l.key === line.key)).forEach(s => requestDraw(true, false, s)); save();
       });
       b.dataset.source = line.source; b.dataset.series = line.key;
+      b.dataset.style = line.style || 'line';
+      const help = D.comparison && signalSeriesHelp[line.key.replace(/^(long|short)_/, '')];
+      if (typeof help === 'string') b.title = help;
       b.style.setProperty('--line-color', line.color); b.setAttribute('aria-pressed', String(!prefs.panels[line.source].hidden.includes(line.key))); legend.appendChild(b);
     }); card.appendChild(legend);
-    if (comparison) card.appendChild(node('div', prefs.compareScale === 'normalized' ? 'Normalized 0–100 · each line uses its visible range · inspector shows raw values' : 'Raw values · one shared Y axis · use lines with comparable units', 'panel-subtitle'));
+    if (price || definition.trade_scores) {
+      const guide = node('span', null, 'execution-key');
+      guide.dir = 'rtl'; guide.lang = 'fa'; guide.hidden = !prefs.markers || !D.events.length;
+      for (const [label, icon, variant] of [['ورود', '▲', ''], ['خروج', '×', ''], ['لانگ', '●', ' long'], ['شورت', '●', ' short']]) {
+        const item = node('span', null, 'execution-key-item' + variant);
+        const shape = node('b', icon); shape.setAttribute('aria-hidden', 'true');
+        item.append(shape, node('span', label)); guide.appendChild(item);
+      }
+      legend.appendChild(guide);
+    }
+    const description = comparison
+      ? (prefs.compareScale === 'normalized' ? 'Normalized 0–100 · each line uses its visible range · inspector shows raw values' : 'Raw values · one shared Y axis · use lines with comparable units')
+      : definition.description;
+    if (description) {
+      const subtitle = node('p', description, 'panel-subtitle');
+      subtitle.dir = 'auto';
+      card.appendChild(subtitle);
+    }
     const wrap = node('div', null, 'plot-wrap'), canvas = node('canvas'), cursor = node('canvas', null, 'crosshair');
     cursor.setAttribute('aria-label', definition.title + ' chart'); cursor.tabIndex = 0; wrap.append(canvas, cursor); card.appendChild(wrap);
     const axisHint = node('div', null, 'axis-hint'); axisHint.hidden = true; wrap.appendChild(axisHint);
@@ -374,27 +441,28 @@ globalThis.startChartWorkspace = function (D) {
         return;
       }
       const hit = pointerAt(scene, e);
-      const execution = nearestExecution(scene, hit); if (execution) hit.bar = execution.bar;
       clearTimeout(hoverTimer); tooltipHeld = false;
       if (hover?.scene !== scene) clearHover();
+      if (hover?.marker !== hit.marker) detailDirty = true;
       hover = {scene, ...hit, clientX: e.clientX, clientY: e.clientY}; hoverDirty = true;
-      wrap.dataset.zone = hit.zone; cursor.style.cursor = hit.zone === 'time' ? 'ew-resize' : hit.zone === 'value' ? state.auto ? 'not-allowed' : 'ns-resize' : 'crosshair';
+      wrap.dataset.zone = hit.zone; cursor.style.cursor = cursorForHit(hit, state);
       axisHint.hidden = hit.zone === 'plot'; axisHint.dataset.zone = hit.zone;
       axisHint.textContent = hit.zone === 'time' ? '← Enlarge · reduce →' : state.auto ? 'Auto on · switch off for manual Y' : '↑ Enlarge · reduce ↓';
-      if (!pinned && hit.bar >= 0 && hit.bar < N && hit.bar !== selected) { selected = hit.bar; requestDraw(false, true); }
+      if (hit.zone !== 'value' && !hit.marker && !pinned && hit.bar >= 0 && hit.bar < N && hit.bar !== selected) { selected = hit.bar; detailDirty = true; }
       requestDraw(false);
     };
     cursor.onpointerup = e => {
       if (drag?.scene !== scene) return;
-      let execution = null;
-      if (!drag.moved && drag.type === 'pan' && pointerAt(scene, e).bar >= 0 && pointerAt(scene, e).bar < N) {
-        const hit = pointerAt(scene, e); selected = hit.bar;
+      const hit = pointerAt(scene, e);
+      const marker = !drag.moved && drag.type === 'pan' ? hit.marker : null;
+      if (!marker && !drag.moved && drag.type === 'pan' && hit.bar >= 0 && hit.bar < N) {
+        selected = hit.bar;
         if (measuring && scene.price) {
           rememberView('Price measurement'); measurePoints.push({bar: hit.bar, value: hit.value});
           if (measurePoints.length === 2) measuring = false;
           pinned = true; updateMeasurement();
         } else {
-          execution = nearestExecution(scene, hit); pinned = execution ? true : !pinned;
+          pinned = !pinned;
         }
         requestDraw(false, true); renderEvents();
       }
@@ -402,7 +470,8 @@ globalThis.startChartWorkspace = function (D) {
       const box = cursor.getBoundingClientRect();
       if (e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) cursor.onpointermove(e);
       else clearHover();
-      if (execution) openTrade(execution);
+      if (marker?.signal) selectSignal(marker.signal.bar);
+      else if (marker?.event) openTrade(marker.event, marker.events);
       save();
     };
     cursor.onpointercancel = () => { drag = null; clearHover(); save(); };
@@ -478,6 +547,93 @@ globalThis.startChartWorkspace = function (D) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, width, height);
   }
+  function drawFillMarker(ctx, kind, color, x, y) {
+    ctx.fillStyle = paint.plot; ctx.strokeStyle = paint.bg; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(x, y, markerRadius, 0, Math.PI * 2); ctx.stroke(); ctx.fill();
+    ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.beginPath();
+    if (kind === 'open') {
+      ctx.moveTo(x, y - 5); ctx.lineTo(x - 4.5, y + 3.5); ctx.lineTo(x + 4.5, y + 3.5); ctx.closePath(); ctx.fill();
+    } else if (kind === 'close') {
+      ctx.lineWidth = 2; ctx.moveTo(x - 3.5, y - 3.5); ctx.lineTo(x + 3.5, y + 3.5);
+      ctx.moveTo(x + 3.5, y - 3.5); ctx.lineTo(x - 3.5, y + 3.5); ctx.stroke();
+    } else {
+      ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function drawExecutions(scene, executions, position) {
+    const {ctx, geometry: g} = scene;
+    const occupied = new Map(), markers = [];
+    const bucket = (col, row) => `${col},${row}`;
+    const collision = (x, y) => {
+      const col = Math.floor(x / markerSpacing), row = Math.floor(y / markerSpacing);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        for (const item of occupied.get(bucket(col + dx, row + dy)) || []) {
+          if (Math.hypot(item.x - x, item.y - y) < markerSpacing) return item;
+        }
+      }
+      return null;
+    };
+    for (const event of executions) {
+      if (!matchSignalSide(event.side)) continue;
+      const originX = g.px(event.bar), {y: originY, top = g.top, bottom = g.bottom} = position(event);
+      if (!M.finite(originY) || originY < top || originY > bottom) continue;
+      let blockedBy = null;
+      for (const [dx, dy] of markerOffsets) {
+        const x = M.clamp(originX + dx * markerSpacing, g.left + markerRadius, Math.max(g.left + markerRadius, g.right - markerRadius));
+        const y = M.clamp(originY + dy * markerSpacing, top + markerRadius, Math.max(top + markerRadius, bottom - markerRadius));
+        const blocker = collision(x, y);
+        if (blocker) { blockedBy ||= blocker; continue; }
+        const marker = {x, y, originX, originY, event, events: [event]};
+        const key = bucket(Math.floor(x / markerSpacing), Math.floor(y / markerSpacing));
+        if (!occupied.has(key)) occupied.set(key, []);
+        occupied.get(key).push(marker); markers.push(marker);
+        blockedBy = null;
+        break;
+      }
+      if (blockedBy) blockedBy.events.push(event);
+    }
+    for (const marker of markers) {
+      const {x, y, originX, originY, event} = marker;
+      if (Math.hypot(originX - x, originY - y) < 1) continue;
+      ctx.strokeStyle = event.side === 'long' ? paint.green : paint.red; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(x, y); ctx.stroke();
+    }
+    let nextLabelX = g.left;
+    ctx.font = '11px ' + uiFont;
+    for (const marker of markers) {
+      const {x, y, events} = marker;
+      if (focusedTrade) marker.event = events.find(fill => tradeCatalog.byEvent.get(fill) === focusedTrade) || marker.event;
+      const {event} = marker;
+      const color = event.side === 'long' ? paint.green : paint.red;
+      if (focusedTrade && events.some(fill => tradeCatalog.byEvent.get(fill) === focusedTrade)) {
+        ctx.strokeStyle = paint.text; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, markerRadius + 3, 0, Math.PI * 2); ctx.stroke();
+      }
+      drawFillMarker(ctx, event.kind, color, x, y);
+      scene.markerTargets.push(marker);
+      const score = event.decision?.score;
+      if (events.length > 1) {
+        const label = '+' + (events.length - 1), width = 8 + label.length * 7;
+        const left = x + markerRadius + width + 2 < g.right ? x + markerRadius - 2 : x - markerRadius - width + 2;
+        const top = M.clamp(y - 16, g.top, Math.max(g.top, g.bottom - 14));
+        ctx.fillStyle = paint.plot; ctx.fillRect(left, top, width, 14);
+        ctx.strokeStyle = paint.cursor; ctx.lineWidth = 1; ctx.strokeRect(left, top, width, 14);
+        ctx.fillStyle = paint.text;
+        ctx.fillText(label, left + 4, top + 11);
+      } else if (scene.definition.trade_scores && M.finite(score)) {
+        const label = num(score);
+        const width = label.length * 7;
+        const labelX = x + 11 + width < g.right ? x + 11 : x - 11 - width;
+        const nearby = collision(labelX + width / 2, y + 4);
+        if (labelX >= nextLabelX && (!nearby || nearby === marker)) {
+          ctx.fillStyle = color;
+          ctx.fillText(label, labelX, y + 4);
+          nextLabelX = labelX + width + 10;
+        }
+      }
+    }
+  }
   function drawBase(scene, force = false) {
     if (!force && !scene.inView) return;
     const W = scene.wrap.clientWidth, H = scene.wrap.clientHeight; if (!W || !H || !N) return;
@@ -487,38 +643,75 @@ globalThis.startChartWorkspace = function (D) {
     const lines = activeSceneLines(scene), normalized = scene.comparison && prefs.compareScale === 'normalized';
     const focusLevels = scene.price && focusDetails ? [focusDetails.entryPrice, focusDetails.exitPrice, focusDetails.initialStop, focusDetails.exitStop, focusDetails.target].filter(M.finite) : [];
     const focusVisible = focusDetails && (focusDetails.entryBar ?? focusDetails.exitBar) < end && focusDetails.endBar >= start;
-    const signature = JSON.stringify([lines.map(line => [line.source, line.key]), focusVisible ? focusLevels : []]);
+    const scoreFills = !!scene.definition.trade_scores && prefs.markers;
+    const priceFills = scene.price && prefs.markers;
+    const signature = JSON.stringify([lines.map(line => [line.source, line.key]), focusVisible ? focusLevels : [], scoreFills, priceFills]);
     if (!scene.rangeCache || scene.rangeCache.start !== start || scene.rangeCache.end !== end || scene.rangeCache.signature !== signature) {
       const ranges = new Map();
       if (normalized) lines.forEach(line => ranges.set(line, M.extent([line.values], start, end)));
       const rawRange = normalized ? {lo: 0, hi: 100} : M.extent([...lines.map(l => l.values), ...(scene.price ? [D.candles.low, D.candles.high] : [])], start, end);
       if (focusVisible) focusLevels.forEach(value => { rawRange.lo = Math.min(rawRange.lo, value); rawRange.hi = Math.max(rawRange.hi, value); });
+      const fills = [];
+      let showRules = false;
+      if (scoreFills || priceFills) for (let i = actual.start; i < actual.end; i++) for (const event of eventMap.get(i) || []) {
+        if (priceFills) {
+          if (!M.finite(event.price)) continue;
+          fills.push(event);
+          rawRange.lo = Math.min(rawRange.lo, event.price);
+          rawRange.hi = Math.max(rawRange.hi, event.price);
+          continue;
+        }
+        if (event.kind !== 'open' && event.kind !== 'close') continue;
+        fills.push(event);
+        const score = event.decision?.score;
+        if (M.finite(score)) {
+          rawRange.lo = Math.min(rawRange.lo, score);
+          rawRange.hi = Math.max(rawRange.hi, score);
+        } else showRules = true;
+      }
       let volumeMax = 0;
       if (scene.price) for (let i = actual.start; i < actual.end; i++) {
         const volume = D.candles.volume?.[i]; if (M.finite(volume)) volumeMax = Math.max(volumeMax, volume);
       }
-      scene.rangeCache = {start, end, signature, ranges, rawRange, volumeMax};
+      scene.rangeCache = {start, end, signature, ranges, rawRange, volumeMax, fills, showRules};
     }
-    const {ranges, rawRange} = scene.rangeCache;
+    const {ranges, rawRange, fills, showRules} = scene.rangeCache;
     const range = !scene.state.auto && scene.state.axis ? M.manualAxis(scene.state.axis, scene.state.scale) : M.axisRange(normalized ? {lo: 0, hi: 100} : rawRange, scene.state.auto ? 1 : scene.state.scale, scene.state.auto ? 0 : scene.state.shift, scene.definition.limits);
     if (!scene.state.auto && !scene.state.axis) scene.state.axis = {...range, scale: scene.state.scale};
     updateAuto(scene);
-    const left = 12, right = Math.max(left + 1, W - 66), top = 9, bottom = Math.max(top + 1, H - 27);
-    const px = i => left + (i - start + .5) / size * (right - left), py = v => bottom - (v - range.lo) / (range.hi - range.lo) * (bottom - top);
-    scene.geometry = {left, right, top, bottom, W, H, px, py, start, end, range};
+    const left = 12, top = 9, bottom = Math.max(top + 1, H - 27);
+    const valueBottom = showRules ? Math.max(top + 1, bottom - 30) : bottom;
+    const tickStep = (range.hi - range.lo) / 4;
+    const tickFormat = axisFormat(tickStep);
+    const pointerFormat = axisFormat((range.hi - range.lo) / (valueBottom - top));
+    const tickValues = [range.lo, range.lo + tickStep, range.lo + 2 * tickStep, range.hi - tickStep, range.hi];
+    ctx.font = axisFont;
+    const textWidth = text => ctx.measureText(text)?.width || 0;
+    const integerWidth = Math.max(...[range.lo, range.hi].map(value => textWidth((value < 0 ? '-' : '') + Math.ceil(Math.abs(value)).toLocaleString('en'))));
+    const decimalWidth = textWidth('.' + '0'.repeat(pointerFormat.resolvedOptions().maximumFractionDigits));
+    const axisWidth = Math.min(Math.max(66, Math.ceil(integerWidth + decimalWidth + 16)), Math.max(1, W - left - 12));
+    const right = W - axisWidth;
+    if (scene.axisWidth !== axisWidth) { scene.axisWidth = axisWidth; scene.wrap.style.setProperty('--value-axis-width', axisWidth + 'px'); }
+    const px = i => left + (i - start + .5) / size * (right - left);
+    const py = v => valueBottom - (v - range.lo) / (range.hi - range.lo) * (valueBottom - top);
+    scene.geometry = {left, right, top, bottom, valueBottom, W, H, px, py, start, end, range, pointerFormat};
     scene.markerTargets = [];
     delete scene.card.dataset.focus;
     scene.card.dataset.window = `${start}:${end}`;
     scene.card.dataset.axis = `${range.lo}:${range.hi}`;
-    ctx.font = '11px ' + uiFont; ctx.lineWidth = .6; ctx.strokeStyle = paint.grid; ctx.fillStyle = paint.muted;
-    for (let j = 0; j < 5; j++) { const value = range.lo + (range.hi - range.lo) * j / 4, y = py(value); ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke(); ctx.fillText(axisFormat.format(value), right + 7, y + 3); }
+    ctx.lineWidth = .6; ctx.strokeStyle = paint.grid; ctx.fillStyle = paint.muted;
+    for (const value of tickValues) {
+      const y = py(value); ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+      ctx.fillText(tickFormat.format(value), right + 7, y + 3, Math.max(1, axisWidth - 14));
+    }
+    if (showRules) ctx.fillText('Rule fills', right + 7, valueBottom + 18);
     const ticks = Math.max(2, Math.min(6, Math.floor((right - left) / 145)));
     for (let j = 0; j < ticks; j++) {
       const i = Math.round(start + (size - 1) * j / (ticks - 1)), x = px(i), text = String(D.times[i]).replace('T', ' ').slice(5, 16);
       if (i < 0 || i >= N) continue;
       ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke(); ctx.fillText(text, M.clamp(x - 34, left, right - 70), H - 8);
     }
-    ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, valueBottom - top); ctx.clip();
     drawTradeBand(scene, ctx, scene.geometry);
     scene.card.dataset.volume = String(scene.price && prefs.priceVolume && !!D.candles.volume);
     if (scene.price && prefs.priceVolume && D.candles.volume) {
@@ -530,7 +723,7 @@ globalThis.startChartWorkspace = function (D) {
         const height = volume / max * band; ctx.fillRect(px(i) - barWidth / 2, bottom - height, barWidth, height);
       }
       ctx.globalAlpha = 1; ctx.fillStyle = paint.muted; ctx.font = '10px ' + uiFont;
-      ctx.fillText('VOL · independent scale · max ' + axisFormat.format(Math.max(0, max)), left + 7, bottom - band - 5);
+      ctx.fillText('VOL · independent scale · max ' + num(max), left + 7, bottom - band - 5);
     }
     if (scene.price) {
       const {open, high, low, close} = D.candles, cw = Math.max(.7, Math.min(14, (right - left) / size * .65));
@@ -542,29 +735,86 @@ globalThis.startChartWorkspace = function (D) {
       }
     }
     lines.forEach(line => {
-      ctx.strokeStyle = line.color; ctx.lineWidth = 1.5; ctx.beginPath(); let active = false;
+      const points = line.style === 'points';
+      ctx.strokeStyle = ctx.fillStyle = line.color;
+      ctx.lineWidth = 1.5; ctx.setLineDash(line.style === 'dashed' ? [5, 3] : []);
+      ctx.beginPath(); let active = false;
       for (let i = actual.start; i < actual.end; i++) {
         const raw = line.values[i], value = normalized ? M.normalize(raw, ranges.get(line)) : raw;
         if (!M.finite(value)) { active = false; continue; }
-        if (active) ctx.lineTo(px(i), py(value)); else { ctx.moveTo(px(i), py(value)); active = true; }
-      } ctx.stroke();
+        const x = px(i), y = py(value);
+        if (points) {
+          ctx.moveTo(x + 2.5, y);
+          ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+        } else if (active) ctx.lineTo(x, y);
+        else { ctx.moveTo(x, y); active = true; }
+      }
+      if (points) ctx.fill(); else ctx.stroke();
     });
-    if (scene.price && prefs.markers) for (let i = actual.start; i < actual.end; i++) for (const e of eventMap.get(i) || []) {
-      const x = px(e.bar), y = py(e.price); scene.markerTargets.push({x, y, event: e}); ctx.fillStyle = ctx.strokeStyle = e.side === 'long' ? paint.green : paint.red; ctx.lineWidth = 1.7; ctx.beginPath();
-      if (e.kind === 'penalty') { ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.stroke(); }
-      else if (e.kind === 'open') { ctx.moveTo(x, y - 7); ctx.lineTo(x - 5, y + 4); ctx.lineTo(x + 5, y + 4); ctx.closePath(); ctx.fill(); }
-      else { ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4); ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke(); }
+    ctx.setLineDash([]);
+    if (scene.price && prefs.markers && signalMap.size) {
+      for (let i = actual.start; i < actual.end; i++) {
+        const retest = visibleSignal(retestMap.get(i));
+        if (retest) {
+          const x = px(i), y = M.clamp(py(retest.retest_price), top + 5, bottom - 5);
+          scene.markerTargets.push({x, y, bar: i, signal: retest, label: 'تأیید پولبک', price: retest.retest_price});
+          ctx.strokeStyle = palette[2]; ctx.lineWidth = 2;
+          ctx.strokeRect(x - 4, y - 4, 8, 8);
+        }
+        const followThrough = visibleSignal(followThroughMap.get(i));
+        if (followThrough) {
+          const x = px(i), y = M.clamp(py(followThrough.follow_through_close), top + 5, bottom - 5);
+          scene.markerTargets.push({x, y, bar: i, signal: followThrough, label: 'تأیید ادامهٔ حرکت', price: followThrough.follow_through_close});
+          ctx.strokeStyle = paint.accent; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.stroke();
+        }
+        const signal = visibleSignal(i);
+        if (!signal) continue;
+        const x = px(i), y = M.clamp(py(signal.close) + (signal.side === 'long' ? -11 : 11), top + 6, bottom - 6);
+        const rejected = signal.status !== 'confirmed';
+        scene.markerTargets.push({x, y, bar: i, signal, label: rejected ? 'سیگنال شکست ردشده' : 'سیگنال شکست', price: signal.close});
+        ctx.strokeStyle = ctx.fillStyle = rejected ? paint.muted : paint.accent;
+        ctx.lineWidth = 1.8; ctx.beginPath();
+        ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath();
+        if (rejected) ctx.stroke(); else ctx.fill();
+      }
     }
     drawTradeLevels(scene, ctx, scene.geometry);
     ctx.restore();
+    if (showRules) {
+      ctx.strokeStyle = paint.grid; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(left, valueBottom); ctx.lineTo(right, valueBottom); ctx.stroke();
+    }
+    if (scoreFills || priceFills) {
+      ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
+      drawExecutions(scene, fills, event => {
+        if (priceFills) return {y: py(event.price)};
+        if (M.finite(event.decision?.score)) return {y: py(event.decision.score), bottom: valueBottom};
+        return {y: valueBottom + (event.kind === 'open' ? 8 : 22), top: valueBottom};
+      });
+      ctx.restore();
+    }
     if (!scene.price && !lines.length) { ctx.fillStyle = paint.muted; ctx.fillText('All lines hidden · click a legend to restore', left + 10, (top + bottom) / 2); }
   }
   function drawCursor(scene, force = false) {
     if (!force && !scene.inView) return;
     const g = scene.geometry; if (!g) return; const ctx = scene.overlay; surface(scene.cursor, ctx, g.W, g.H);
+    if (scene.price) drawSignalBox(scene, ctx, g);
     drawMeasurement(scene, ctx, g);
-    if (!prefs.crosshair) return;
-    const pointer = !drag && hover?.scene === scene ? hover : null, bar = pointer ? pointer.bar : selected;
+    const pointer = !drag && hover?.scene === scene ? hover : null;
+    if (pointer?.marker) {
+      const {x, y, bounds} = pointer.marker;
+      ctx.strokeStyle = paint.text; ctx.lineWidth = 1.5;
+      if (bounds) ctx.strokeRect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+      else { ctx.beginPath(); ctx.arc(x, y, pointer.marker.event ? markerRadius + 3 : 9, 0, Math.PI * 2); ctx.stroke(); }
+      return;
+    }
+    if (pointer?.zone === 'value') {
+      if (pointer.y <= g.valueBottom) drawAxisValue(ctx, g, pointer.y, pointer.value);
+      return;
+    }
+    if (!prefs.crosshair || (!drag && hover?.marker)) return;
+    const bar = pointer ? pointer.bar : selected;
     if (bar < 0 || bar >= N || bar < g.start || bar >= g.end) return;
     const x = g.px(bar); ctx.strokeStyle = pinned && !pointer ? paint.accent : paint.cursor; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
     ctx.beginPath(); ctx.moveTo(x, g.top); ctx.lineTo(x, g.bottom); ctx.stroke(); ctx.setLineDash([]);
@@ -572,59 +822,107 @@ globalThis.startChartWorkspace = function (D) {
       ctx.strokeStyle = paint.accent; ctx.beginPath(); ctx.moveTo(g.px(selected), g.top); ctx.lineTo(g.px(selected), g.bottom); ctx.stroke(); ctx.strokeStyle = paint.cursor;
     }
     const raw = scene.price ? D.candles.close[bar] : activeSceneLines(scene)[0]?.values[bar];
-    if ((pointer?.zone === 'plot') || (M.finite(raw) && !scene.comparison)) {
+    if (pointer?.zone === 'plot' ? pointer.y <= g.valueBottom : M.finite(raw) && !scene.comparison) {
       const y = pointer?.zone === 'plot' ? pointer.y : g.py(raw);
       if (y >= g.top && y <= g.bottom) { ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.moveTo(g.left, y); ctx.lineTo(g.right, y); ctx.stroke(); ctx.setLineDash([]); }
-      if (pointer?.zone === 'plot') { ctx.fillStyle = paint.cursorBg; ctx.fillRect(g.right + 1, M.clamp(y - 11, 0, g.H - 22), 65, 22); ctx.fillStyle = paint.text; ctx.font = '11px ' + uiFont; ctx.fillText(axisFormat.format(pointer.value), g.right + 5, M.clamp(y + 4, 15, g.H - 7)); }
+      if (pointer?.zone === 'plot') drawAxisValue(ctx, g, y, pointer.value);
     }
     ctx.fillStyle = pinned && !pointer ? paint.pinBg : paint.cursorBg; const stamp = String(D.times[bar]).replace('T', ' ').slice(0, 16);
     const width = 137; ctx.fillRect(M.clamp(x - width / 2, g.left, Math.max(g.left, g.right - width)), g.H - 24, width, 22);
     ctx.fillStyle = paint.text; ctx.font = '11px ' + uiFont; ctx.fillText(stamp, M.clamp(x - width / 2 + 5, g.left + 5, Math.max(g.left + 5, g.right - width + 5)), g.H - 9);
   }
-  function pointerAt(scene, event) { const box = scene.cursor.getBoundingClientRect(); return M.pointerLocation(scene.geometry, event.clientX - box.left, event.clientY - box.top); }
+  function drawAxisValue(ctx, g, y, value) {
+    const top = M.clamp(y - 11, 0, Math.max(0, g.bottom - 22));
+    ctx.fillStyle = paint.cursorBg;
+    ctx.fillRect(g.right + 1, top, g.W - g.right - 1, 22);
+    ctx.fillStyle = paint.text; ctx.font = axisFont;
+    ctx.fillText(g.pointerFormat.format(value), g.right + 5, top + 15, Math.max(1, g.W - g.right - 10));
+  }
+  function pointerAt(scene, event) {
+    const box = scene.cursor.getBoundingClientRect();
+    const hit = M.pointerLocation(scene.geometry, event.clientX - box.left, event.clientY - box.top);
+    const marker = nearestMarker(scene, hit);
+    return {...hit, marker, bar: marker?.bar ?? marker?.event?.bar ?? hit.bar};
+  }
+  function cursorForHit(hit, state) {
+    if (hit.marker) return 'pointer';
+    if (hit.zone === 'time') return 'ew-resize';
+    if (hit.zone === 'value') return state.auto ? 'not-allowed' : 'ns-resize';
+    return 'crosshair';
+  }
   function indexAt(scene, event) { return pointerAt(scene, event).bar; }
   function clearHover() {
     clearTimeout(hoverTimer); hoverEvent = null; tooltipHeld = false; tooltipContent = '';
     if (hover) { hover.scene.axisHint.hidden = true; hover.scene.wrap.dataset.zone = 'plot'; hover.scene.cursor.style.cursor = 'crosshair'; }
     const changed = !!hover; hover = null; hoverDirty = false; $('tooltip').hidden = true;
-    if (changed) requestDraw(false);
+    if (changed) requestDraw(false, true);
   }
-  function nearestExecution(scene, hit) {
-    if (measuring || !scene.price || !prefs.markers || hit.zone !== 'plot') return null;
+  function nearestMarker(scene, hit) {
+    if (measuring || !prefs.markers || hit.zone !== 'plot') return null;
     let nearest = null, distance = Infinity;
     for (const marker of scene.markerTargets || []) {
       const g = scene.geometry; if (marker.x < g.left || marker.x > g.right || marker.y < g.top || marker.y > g.bottom) continue;
-      const dx = hit.x - marker.x, dy = hit.y - marker.y;
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 13 && dx * dx + dy * dy < distance) { nearest = marker.event; distance = dx * dx + dy * dy; }
+      const dx = hit.x - marker.x, dy = hit.y - marker.y, squared = dx * dx + dy * dy;
+      const radius = marker.event ? markerRadius + 5 : 12;
+      if (squared <= radius * radius && squared < distance) { nearest = marker; distance = squared; }
     }
-    return nearest;
+    return nearest || scene.signalRegions?.find(({bounds}) =>
+      hit.x >= bounds.left - 2 && hit.x <= bounds.right + 2 && hit.y >= bounds.top - 2 && hit.y <= bounds.bottom + 2) || null;
   }
   function showHover() {
     if (!hover || drag) { $('tooltip').hidden = true; return; }
-    const {scene, bar, zone, value, x, y, clientX, clientY} = hover, g = scene.geometry;
-    const text = [scene.definition.title + ' · Hover', bar >= 0 && bar < N ? String(D.times[bar]).replace('T', ' ').slice(0, 19) + ' UTC' : 'Empty space · no candle data'];
-    hoverEvent = null;
-    if (zone === 'time') text.push('↔ Drag left: zoom in · right: zoom out · all panels linked');
-    else if (zone === 'value') text.push(scene.state.auto ? 'Auto on · switch off for manual Y control' : '↕ Drag up: enlarge · down: reduce · double-click: Auto on');
-    else {
-      const hit = nearestExecution(scene, hover);
-      hoverEvent = hit;
-      if (hit) text.push(`${hit.side.toUpperCase()} ${hit.kind.toUpperCase()} · ${hit.trade_id || 'Execution'} · Fill ${num(hit.price)}`, M.eventText(hit));
+    const {scene, bar, zone, value, y, clientX, clientY, marker} = hover, g = scene.geometry;
+    const candleTime = bar >= 0 && bar < N ? String(D.times[bar]).replace('T', ' ').slice(0, 19) + ' UTC' : 'Empty space · no candle data';
+    const hit = marker?.event;
+    const text = [];
+    hoverEvent = hit || null;
+    if (marker?.signal) {
+      text.push(marker.label);
+      if (marker.range) {
+        text.push('محدودهٔ قیمت · ' + marker.range.map(num).join(' تا '), `${D.times[marker.start]} → ${D.times[marker.end]} UTC`);
+      } else text.push(candleTime);
+      if (M.finite(marker.price)) text.push('قیمت علامت · ' + num(marker.price));
+      text.push(signalText(marker.signal, true));
+    } else if (hit) {
+      text.push(`${hit.side.toUpperCase()} ${hit.kind.toUpperCase()} · ${hit.trade_id || 'Execution'} · Fill ${num(hit.price)}`, hit.execution_time ? `${hit.execution_time} UTC` : candleTime);
+      if (marker.events?.length > 1) text.push(`${marker.events.length} اجرا کنار هم · برای انتخاب کلیک کنید`);
+      if (scene.definition.trade_scores) {
+        const decision = hit.decision;
+        text.push(M.finite(decision?.score) ? `Score ${num(decision.score)} / ${num(decision.threshold)}` : 'Rule-based fill');
+        if (hit.signal_time) text.push(`Signal UTC: ${hit.signal_time}`);
+      }
+      text.push(M.eventText(hit));
+    } else {
+      text.push(scene.definition.title + ' · Hover', candleTime);
+      if (zone === 'time') text.push('↔ Drag left: zoom in · right: zoom out · all panels linked');
+      else if (zone === 'value') { $('tooltip').hidden = true; return; }
       else {
-        text.push((scene.comparison && prefs.compareScale === 'normalized' ? 'Normalized axis (0–100): ' : 'Pointer value: ') + num(value));
+        if (y > g.valueBottom) text.push('Rule-based fills');
+        else text.push((scene.comparison && prefs.compareScale === 'normalized' ? 'Normalized axis (0–100): ' : 'Pointer value: ') + g.pointerFormat.format(value));
         if (bar >= 0 && bar < N) {
           if (scene.price) text.push(...['open', 'high', 'low', 'close', 'volume'].map(name => `${name.toUpperCase()}: ${num(D.candles[name]?.[bar])}`));
+          if (scene.price && D.indicators?.taker_buy_share_pct) {
+            const share = D.indicators.taker_buy_share_pct[bar];
+            text.push('Taker buy share: ' + (M.finite(share) ? num(share) + '%' : 'N/A'));
+          }
           text.push(...activeSceneLines(scene).map(line => `${line.name.replaceAll('_', ' ')}: ${num(line.values[bar])}`));
         }
       }
     }
     const content = text.join('\n');
     if (tooltipContent !== content) { $('tooltip-text').textContent = content; $('tooltip-text').scrollTop = 0; tooltipContent = content; }
-    $('tooltip').hidden = false;
-    $('tooltip').dataset.interactive = String(!!hoverEvent); $('tooltip-actions').hidden = !hoverEvent;
-    $('tooltip').setAttribute('role', hoverEvent ? 'dialog' : 'tooltip');
-    $('tooltip').style.left = Math.max(8, Math.min(innerWidth - ($('tooltip').offsetWidth || 310) - 12, clientX + 18)) + 'px';
-    $('tooltip').style.top = Math.max(8, Math.min(innerHeight - ($('tooltip').offsetHeight || 140) - 12, clientY + 18)) + 'px';
+    const tooltip = $('tooltip');
+    tooltip.hidden = false;
+    tooltip.dataset.kind = marker ? 'marker' : 'candle';
+    tooltip.dataset.interactive = String(!!hoverEvent); $('tooltip-actions').hidden = !hoverEvent;
+    tooltip.setAttribute('role', hoverEvent ? 'dialog' : 'tooltip');
+    const box = scene.cursor.getBoundingClientRect();
+    const showAtMarker = marker && !marker.bounds;
+    const x = showAtMarker ? box.left + marker.x : clientX, anchorY = showAtMarker ? box.top + marker.y : clientY;
+    const width = tooltip.offsetWidth || 310, height = tooltip.offsetHeight || 140, gap = hit ? 10 : 16;
+    tooltip.style.left = Math.max(8, Math.min(innerWidth - width - 8, x + gap + width <= innerWidth - 8 ? x + gap : x - width - gap)) + 'px';
+    const top = marker ? anchorY - 16 : anchorY + gap + height <= innerHeight - 8 ? anchorY + gap : anchorY - height - gap;
+    tooltip.style.top = Math.max(8, Math.min(innerHeight - height - 8, top)) + 'px';
   }
   function valueRow(label, values) { const row = node('div', null, 'value-row'), cell = node('span', num(values[selected])); row.append(node('span', label.replaceAll('_', ' ')), cell); inspectorRows.push({cell, values}); return row; }
   function showDetails() {
@@ -632,9 +930,20 @@ globalThis.startChartWorkspace = function (D) {
     $('selection-pin').disabled = !N;
     if (!N) { $('selection-brief').textContent = 'No candles in this chart.'; return; }
     const outside = selected < windowState.start || selected >= windowState.end;
-    $('selection-brief').textContent = `${pinned ? 'PINNED' : 'LIVE'} · ${String(D.times[selected]).slice(0, 19)} UTC · Close ${num(D.candles.close[selected])}${outside ? ' · outside visible window' : ''}`;
+    const marker = hover?.marker;
+    $('selection-brief').textContent = marker ? `${marker.label || executionName[marker.event.kind] || marker.event.kind} · ${String(D.times[hover.bar]).slice(0, 19)} UTC`
+      : `${pinned ? 'PINNED' : 'LIVE'} · ${String(D.times[selected]).slice(0, 19)} UTC · Close ${num(D.candles.close[selected])}${outside ? ' · outside visible window' : ''}`;
     $('selection-pin').textContent = pinned ? 'Follow mouse' : 'Freeze candle'; $('selection-pin').setAttribute('aria-pressed', String(pinned));
+    $('inspector').dataset.hover = marker ? 'marker' : 'candle';
+    if (D.comparison) {
+      const signal = visibleSignal(selected) || visibleSignal(focusedTrade?.entry?.signal_bar);
+      $('signal-details').hidden = !signal;
+      $('signal-text').textContent = signal ? signalText(signal) : '';
+      const direction = signalSide === 'all' ? '' : '&side=' + signalSide;
+      scenarioLinks.forEach(({link, path}) => { link.href = path + '#candle=' + selected + direction; });
+    }
     if (!prefs.inspector) return;
+    if (marker) { $('selection-state').textContent = $('selection-brief').textContent; return; }
     $('selection-state').textContent = `${pinned ? 'PINNED' : 'LIVE CROSSHAIR'}${outside ? ' · outside visible window' : ''} · Candle ${selected}\nOpen UTC: ${D.times[selected]}\nClose UTC: ${D.close_times[selected]}`;
     $('selection-state').style.whiteSpace = 'pre-line'; $('unpin').hidden = !pinned;
     if (!inspectorRows.length) {
@@ -645,44 +954,352 @@ globalThis.startChartWorkspace = function (D) {
       fragment.append(node('div', 'SIGNALS', 'value-group'), valueRow('Long', D.signals.long), valueRow('Short', D.signals.short));
       $('candle-values').replaceChildren(fragment);
     } else inspectorRows.forEach(row => { row.cell.textContent = num(row.values[selected]); });
-    const events = eventMap.get(selected) || []; $('execution-count').textContent = `(${events.length})`;
+    const events = (eventMap.get(selected) || []).filter(event => matchSignalSide(event.side)); $('execution-count').textContent = `(${events.length})`;
     $('candle').textContent = events.length ? events.map(e => M.eventText(e)).join('\n\n────────────────\n\n') : 'No execution at this candle.';
   }
   function jump(bar) { if (!N) return; selected = M.clamp(bar, 0, N - 1); pinned = true; applyWindow({...windowState, end: selected + Math.round(windowState.size * .7)}); requestDraw(false, true); renderEvents(); }
+  function matchSignalSide(side) { return signalSide === 'all' || side === signalSide; }
+  function visibleSignal(bar) {
+    const signal = signalMap.get(bar);
+    return signal && matchSignalSide(signal.side) &&
+      (showRejectedSignals || signal.status === 'confirmed') ? signal : null;
+  }
+  function signalText(signal, compact = false) {
+    const reasons = {
+      zero_volume: 'Zero base-asset volume',
+      invalid_base_volume: 'Invalid base-asset volume',
+      missing_or_invalid_taker_buy_base_volume: 'Missing or invalid taker buy base volume',
+      taker_buy_share_below_long_minimum: 'Taker buy share below the long threshold',
+      taker_buy_share_above_short_maximum: 'Taker buy share above the short threshold',
+      taker_buy_share_confirmed: 'Taker buy share meets the directional threshold',
+      volume_filter_disabled: 'Volume filter off',
+      volume_filter_rejected: 'No entry · volume filter rejected the breakout',
+      position_already_open: 'No entry · a position was open at the next open',
+      entry_open_beyond_stop: 'No entry · next open was at or beyond the stop',
+      invalid_stop_distance: 'No entry · invalid distance between fill and stop',
+      stop_beyond_liquidation: 'No entry · stop is at or beyond the liquidation price for this leverage',
+      invalid_target_price: 'No entry · the target must be a finite positive price',
+      insufficient_balance: 'No entry · insufficient available capital',
+      missing_next_candle: 'No entry · data gap at the next open',
+      no_next_candle: 'No entry · backtest ended before the next open',
+      trading_disabled: 'No entry · trading disabled',
+      fixed_notional_exceeds_sizing_limits: 'No entry · fixed position size exceeds account limits',
+      box_atr_unavailable: 'Box volatility reference unavailable',
+      box_too_wide: 'Box exceeded the width limit',
+      box_too_directional: 'Box drift exceeded the sideways threshold',
+      weak_breakout: 'Breakout distance or close location failed the threshold',
+      trend_ema_filter: 'Breakout closed on the wrong side of the trend EMA, or the EMA was unavailable',
+      setup_filter_rejected: 'No entry · price setup rejected',
+      setup_already_waiting: 'No entry · an earlier setup was waiting for a retest or fill',
+      retest_failed: 'No entry · candle closed back through the retest band',
+      retest_expired: 'No entry · no valid retest in the allowed candles',
+      retest_insufficient_reclaim: 'No entry · retest closed too close to the box edge',
+      retest_data_gap: 'No entry · data gap interrupted the retest',
+      retest_end_of_data: 'No entry · backtest ended during the retest window',
+      retest_follow_through_failed: 'No entry · the weak retest failed before follow-through',
+      retest_follow_through_expired: 'No entry · the weak retest had no confirming close in time',
+      retest_open_back_inside: 'No entry · the open after the retest was back inside the box',
+      entry_risk_too_wide: 'No entry · risk from the slipped fill to the stop exceeded the ATR cap',
+      entry_overextended: 'No entry · slipped entry price was too far from the box edge',
+      entry_cost_too_high: 'No entry · initial price risk was too small relative to estimated costs',
+      filled: signal.follow_through_time ? 'Entered at the open after the follow-through close'
+        : signal.retest_time ? 'Entered at the open after retest confirmation' : 'Entered at the next open',
+    };
+    const outcome = reasons[signal.execution_reason] || signal.execution_reason?.replaceAll('_', ' ');
+    const headline = `${signal.side.toUpperCase()} · ${signal.status !== 'confirmed' ? 'REJECTED' : 'CONFIRMED'}`;
+    if (compact) return [headline, outcome, signal.fill_time && `Fill: ${signal.fill_time} UTC · ${num(signal.fill_price)}`].filter(Boolean).join('\n');
+    const pct = value => M.finite(value) ? num(value * 100) + '%' : 'N/A';
+    const range = `${String(D.times[signal.range_start]).slice(0, 16)} to ${String(D.times[signal.range_end]).slice(0, 16)} UTC`;
+    const score = M.finite(signal.score) ? [
+      `Entry score: ${signal.score} / ${signal.required_score}`,
+      `Compression ${signal.compression_points}/1 · Breakout ${signal.breakout_points}/1` +
+        (M.finite(signal.volume_points) ? ` · Volume ${signal.volume_points}/1` : ''),
+    ] : [];
+    const setup = M.finite(signal.breakout_level) ? [
+      `Box width: ${num(signal.box_width_atr)} / ${num(signal.max_box_width_atr)} reference ATR`,
+      `Box drift: ${pct(signal.box_efficiency)} · Maximum: ${pct(signal.max_box_efficiency)}`,
+      `Breakout: ${num(signal.breakout_atr)} ATR · Minimum: ${num(signal.min_breakout_atr)} ATR`,
+      `Breakout close location: ${pct(signal.breakout_close_location)} · Minimum: ${pct(signal.min_breakout_close_location)}`,
+      ...(M.finite(signal.trend_ema_bars) ? [`Trend EMA(${signal.trend_ema_bars}): ${num(signal.trend_ema)}`] : []),
+      ...(M.finite(signal.retest_lower) ? [`Retest band: ${num(signal.retest_lower)} – ${num(signal.retest_upper)}`] : []),
+      ...(M.finite(signal.min_retest_reclaim_atr) ? [`Minimum retest reclaim: ${num(signal.min_retest_reclaim_atr)} ATR`] : []),
+      ...(signal.retest_time ? [`Retest close: ${signal.retest_time} UTC · ${num(signal.retest_price)}`, `Initial SL: ${num(signal.planned_stop)}`] : []),
+      ...(M.finite(signal.refinement_max_atr_percent) ? [
+        `Additional retest rules: ${signal.refinement_eligible ? 'active' : 'inactive'} · prior normalized ATR limit ${num(signal.refinement_max_atr_percent)}%`,
+      ] : []),
+      ...(M.finite(signal.follow_through_level) ? [`Weak retest · required close ${signal.side === 'long' ? 'above' : 'below'} ${num(signal.follow_through_level)}`] : []),
+      ...(signal.follow_through_time ? [`Follow-through close: ${signal.follow_through_time} UTC · ${num(signal.follow_through_close)}`] : []),
+      ...(M.finite(signal.target_r) ? [`Projected target: ${num(signal.measured_target)} · Selected reward: ${num(signal.target_r)} R`] : []),
+      ...(M.finite(signal.initial_target) ? [`Initial TP: ${num(signal.initial_target)} · Initial price risk: ${num(signal.initial_risk)}`] : []),
+    ] : [];
+    return [headline,
+      ...score,
+      `Candle open: ${signal.candle_time} UTC`, `Signal close: ${signal.signal_time} UTC`,
+      `Close: ${num(signal.close)}`, `Box: ${num(signal.range_low)} – ${num(signal.range_high)}`,
+      `Box candles: ${range}`, `Previous ATR / Close: ${pct(signal.prior_normalized_atr)}`,
+      `Compression threshold: ${pct(signal.compression_threshold)}`,
+      ...(M.finite(signal.compression_streak) && M.finite(signal.compression_confirm_bars)
+        ? [`Compression streak: ${signal.compression_streak} candles · Minimum: ${signal.compression_confirm_bars}`] : []),
+      ...setup,
+      `Taker buy share: ${pct(signal.taker_buy_share)} · Limit: ${pct(signal.volume_limit)}`,
+      reasons[signal.filter_reason] || signal.filter_reason,
+      outcome,
+      ...(signal.fill_time ? [`Fill: ${signal.fill_time} UTC · ${num(signal.fill_price)}`] : [])].join('\n');
+  }
+  function selectSignal(bar) {
+    const signal = visibleSignal(bar);
+    if (!signal) { jump(bar); return; }
+    if (focusedTrade) clearTradeFocus();
+    selected = bar; pinned = true;
+    const boxSize = signal.bar - signal.range_start;
+    const size = Math.min(N, Math.max(boxSize + 12, Math.min(windowState.size, 72)));
+    applyWindow({size, end: bar + Math.max(4, Math.floor((size - boxSize) / 2))});
+    requestDraw(true, true); renderEvents();
+  }
+  function drawSignalBox(scene, ctx, g) {
+    const signal = hover?.marker?.signal || visibleSignal(pinned || !hover ? selected : hover.bar) ||
+      visibleSignal(focusedTrade?.entry?.signal_bar);
+    const half = (g.right - g.left) / windowState.size / 2;
+    if (scene.signalRegionGeometry !== g || scene.signalRegionSource !== signal) {
+      scene.signalRegionGeometry = g; scene.signalRegionSource = signal; scene.signalRegions = [];
+      if (signal) {
+        const addRegion = (label, start, end, low, high) => {
+          if (![start, end, low, high].every(M.finite)) return;
+          const bounds = {left: Math.max(g.left, g.px(start) - half), right: Math.min(g.right, g.px(end) + half),
+            top: Math.max(g.top, g.py(high)), bottom: Math.min(g.bottom, g.py(low))};
+          if (bounds.right > bounds.left && bounds.bottom > bounds.top) scene.signalRegions.push({label, bounds, start, end, bar: signal.bar, signal, range: [low, high]});
+        };
+        addRegion('محدودهٔ پیش از شکست', signal.range_start, signal.range_end, signal.range_low, signal.range_high);
+        if (signal.status === 'confirmed') addRegion('باند پولبک', signal.bar + 1,
+          Math.min(N - 1, signal.retest_bar ?? signal.retest_deadline_bar), signal.retest_lower, signal.retest_upper);
+      }
+    }
+    if (!signal) return;
+    const left = Math.max(g.left, g.px(signal.range_start) - half);
+    const right = Math.min(g.right, g.px(signal.range_end) + half);
+    const top = g.py(signal.range_high), bottom = g.py(signal.range_low);
+    ctx.save(); ctx.beginPath(); ctx.rect(g.left, g.top, g.right - g.left, g.bottom - g.top); ctx.clip();
+    ctx.strokeStyle = ctx.fillStyle = signal.status === 'confirmed' ? paint.accent : paint.muted;
+    if (right > left) {
+      ctx.globalAlpha = .15; ctx.fillRect(left, top, right - left, bottom - top);
+      ctx.globalAlpha = 1; ctx.lineWidth = 1.4; ctx.strokeRect(left, top, right - left, bottom - top);
+    }
+    if (signal.status === 'confirmed' && M.finite(signal.retest_upper)) {
+      const start = Math.max(g.left, g.px(signal.bar) + half);
+      const end = Math.min(g.right, g.px(signal.retest_bar ?? Math.min(N - 1, signal.retest_deadline_bar)) + half);
+      if (end > start && M.finite(signal.retest_lower)) {
+        const y = g.py(signal.retest_upper), height = g.py(signal.retest_lower) - y;
+        ctx.setLineDash([4, 3]); ctx.strokeRect(start, y, end - start, height);
+      }
+    }
+    ctx.restore();
+  }
+  function initSignalReview() {
+    if (!D.comparison) return;
+    $('signal-review').hidden = false;
+    $('adaptive-retest-legend').hidden = D.parameters.execution_model !== 'adaptive';
+    $('follow-through-legend').hidden = !followThroughMap.size;
+    const {mode, metrics, links} = D.comparison;
+    const table = node('table', null, 'scenario-table');
+    const header = node('tr');
+    for (const label of ['Mode', 'Closed trades', 'Net PnL (USDT)', 'Max drawdown', 'Avg. net / trade (USDT)']) {
+      const cell = node('th', label); cell.scope = 'col'; header.appendChild(cell);
+    }
+    const head = node('thead'); head.appendChild(header); table.appendChild(head);
+    const body = node('tbody');
+    for (const [name, label] of [['A', 'Compression + breakout'], ['B', 'With volume confirmation']]) {
+      const row = node('tr'); row.dataset.active = String(name === mode);
+      const title = node('th'); title.scope = 'row';
+      const link = node('a', name + ' · ' + label);
+      link.href = links[name]; if (name === mode) link.setAttribute('aria-current', 'page');
+      scenarioLinks.push({link, path: links[name]});
+      title.appendChild(link); row.appendChild(title);
+      const values = metrics[name];
+      row.append(node('td', num(values.closed_trades)), node('td', num(values.net_profit)),
+        node('td', num(values.maximum_drawdown) + '%'), node('td', num(values.average_trade)));
+      body.appendChild(row);
+    }
+    table.appendChild(body); $('signal-comparison').appendChild(table);
+    $('show-rejected-signals').onchange = e => { showRejectedSignals = e.target.checked; requestDraw(true, true); };
+    $('show-trade-lines').onchange = e => { showTradeLines = e.target.checked; requestDraw(true); };
+    const linkBar = /^#candle=(\d+)(?:&side=(long|short))?$/.exec(window.location.hash);
+    if ('enable_long' in D.parameters && 'enable_short' in D.parameters) {
+      $('signal-side-control').hidden = !(D.parameters.enable_long && D.parameters.enable_short);
+      signalSide = linkBar?.[2] || 'all';
+      $('signal-side').value = signalSide;
+      $('signal-side').onchange = e => {
+        signalSide = e.target.value;
+        if (focusedTrade && !matchSignalSide(focusedTrade.side)) clearTradeFocus();
+        if (!visibleSignal(selected)) {
+          const first = reviewedSignals.find(s => s.bar >= selected && visibleSignal(s.bar)) ||
+            reviewedSignals.find(s => visibleSignal(s.bar));
+          if (first) selectSignal(first.bar);
+        }
+        requestDraw(true, true); renderEvents();
+      };
+    }
+    const go = direction => {
+      const signal = direction > 0 ? reviewedSignals.find(s => s.bar > selected && visibleSignal(s.bar)) :
+        reviewedSignals.findLast(s => s.bar < selected && visibleSignal(s.bar));
+      if (signal) selectSignal(signal.bar); else toast('No ' + (direction > 0 ? 'later' : 'earlier') + ' breakout.');
+    };
+    $('previous-signal').onclick = () => go(-1); $('next-signal').onclick = () => go(1);
+    if (linkBar) selectSignal(Number(linkBar[1]));
+    else {
+      const first = reviewedSignals.find(signal => signal.execution_reason === 'filled') || reviewedSignals[0];
+      if (first) selectSignal(first.bar);
+    }
+  }
   function moveTrade(direction) {
-    const event = direction > 0 ? orderedEvents.find(e => e.bar > selected) : orderedEvents.findLast(e => e.bar < selected);
+    const event = direction > 0 ? orderedEvents.find(e => e.bar > selected && matchSignalSide(e.side)) :
+      orderedEvents.findLast(e => e.bar < selected && matchSignalSide(e.side));
     if (event) jump(event.bar); else toast(direction > 0 ? 'No later execution.' : 'No earlier execution.');
   }
-  function openTrade(event) {
+  const tradePair = /^([A-Z0-9]+?)[/_-]?(USDT|USDC|BUSD|FDUSD|USD|BTC|ETH|EUR)$/.exec(String(D.symbol || '').toUpperCase());
+  const cashFormat = new Intl.NumberFormat('en', {minimumFractionDigits: 2, maximumFractionDigits: 6});
+  const sizeFormat = new Intl.NumberFormat('en', {maximumFractionDigits: 10});
+  const tradeTone = value => value > 0 ? 'positive' : value < 0 ? 'negative' : '';
+  const tradeSide = {long: 'لانگ', short: 'شورت'};
+  const executionName = {open: 'ورود', close: 'خروج', penalty: 'جریمه'};
+  const tradeStatus = {Closed: 'بسته‌شده', Open: 'باز', 'Unmatched exit': 'خروج ثبت‌شده',
+    'Unresolved position': 'وضعیت نامشخص'};
+  const tradeReasons = {pressure_breakout: 'شکست محدودهٔ فشردگی', stop_exit: 'حد ضرر',
+    fixed_target_exit: 'حد سود', data_gap_exit: 'وقفهٔ داده', liquidation_exit: 'لیکویید شدن',
+    failed_breakout_exit: 'بازگشت قیمت به داخل محدوده', trailing_stop_exit: 'حد ضرر متحرک',
+    early_retest_failure_exit: 'خروج زودهنگام پس از شکست ریتست'};
+  function tradeNumber(value, unit, format, signed = false) {
+    if (!M.finite(value)) return '—';
+    const magnitude = Math.abs(value), rounded = format.format(magnitude);
+    const digits = magnitude > 0 && Number(rounded) === 0 ? magnitude.toExponential(2) : rounded;
+    return (value < 0 ? '−' : signed && value > 0 ? '+' : '') + digits + unit;
+  }
+  const tradeCash = (value, signed = false) => tradeNumber(value, ' ' + (tradePair?.[2] || 'واحد حساب'), cashFormat, signed);
+  const tradeTime = value => value ? String(value).replace('T', ' ')
+    .replace(/(?:Z|\+00:00)$/, '').replace(/\.0+$/, '') + ' UTC' : '';
+  function tradeRows(host, rows) {
+    host.replaceChildren(...rows.map(([label, value, tone]) => {
+      const row = node('div'), cell = node('dd', null, tone), number = node('bdi', value);
+      number.dir = 'ltr';
+      if (value === '—') number.setAttribute('aria-label', 'ثبت نشده');
+      cell.append(number);
+      row.append(node('dt', label), cell);
+      return row;
+    }));
+  }
+  function tradeFill(label, price, time, fill, selected, fallback) {
+    const card = node('div', null, 'trade-fill'), header = node('div', null, 'trade-fill-heading');
+    const number = node('bdi', tradeCash(price));
+    number.dir = 'ltr';
+    header.append(node('h4', label), number);
+    card.dataset.selected = String(selected);
+    if (selected) card.setAttribute('aria-current', 'true');
+    card.append(header);
+    if (time) {
+      const stamp = node('bdi', tradeTime(time));
+      stamp.dir = 'ltr';
+      const line = node('p');
+      line.append(stamp); card.append(line);
+    }
+    const reason = fill?.decision?.label || tradeReasons[fill?.reason] || fill?.reason?.replaceAll('_', ' ') || fallback;
+    const phase = {open: 'بازشدن کندل', intrabar: 'درون کندل'}[fill?.checks?.execution_phase];
+    if (reason) card.append(node('p', phase ? reason + ' · ' + phase : reason, 'trade-fill-reason'));
+    return card;
+  }
+  function renderTradeSummary(trade, f, event) {
+    $('trade-summary').hidden = !trade;
+    if (!trade) return;
+    const {entry, exit} = trade;
+    const net = $('trade-net');
+    net.textContent = exit ? tradeCash(f.pnl, true) : f.status === 'Open' ? 'تسویه نشده' : 'نامشخص';
+    net.dir = exit ? 'ltr' : 'rtl';
+    net.className = tradeTone(f.pnl);
+    net.dataset.unsettled = String(!exit);
+    tradeRows($('trade-breakdown'), [
+      ['سود و زیان ناخالص', tradeCash(f.grossPnl, true), tradeTone(f.grossPnl)],
+      ['مجموع هزینه‌ها', tradeCash(f.fees)],
+      ['بازده خالص روی مارجین', tradeNumber(f.netMarginReturn, '٪', cashFormat, true), tradeTone(f.netMarginReturn)],
+    ]);
+    const fees = [['کارمزد ورود', f.entryFee], [f.liquidation ? 'کارمزد لیکوییدیشن' : 'کارمزد خروج', f.exitFee],
+      ['فاندینگ', f.fundingFee]].filter(([, value]) => M.finite(value));
+    $('trade-cost-breakdown').hidden = fees.length === 0;
+    tradeRows($('trade-cost-breakdown'), fees.map(([label, value]) => [label, tradeCash(value)]));
+    $('trade-accounting-note').textContent = exit
+      ? 'سود خالص = سود ناخالص منهای مجموع هزینه‌ها. ' + (f.liquidation
+        ? 'سود و زیان ناخالص از تسویهٔ مارجین به دست می‌آید.'
+        : 'اثر لغزش در قیمت‌های اجرا لحاظ شده است.')
+      : 'نتیجهٔ خالص پس از ثبت خروج مشخص می‌شود.';
+    const multiEntry = trade.entries.length > 1;
+    $('trade-fills').replaceChildren(
+      tradeFill(multiEntry ? 'میانگین قیمت ورود' : 'قیمت ورود', f.entryPrice, f.entryTime, entry, trade.entries.includes(event),
+        f.entryTime ? '' : 'زمان ورود ثبت نشده'),
+      tradeFill(f.liquidation ? 'قیمت فعال‌شدن لیکوییدیشن' : 'قیمت خروج', f.exitPrice, f.exitTime, exit, event === exit,
+        exit ? 'دلیل خروج ثبت نشده' : 'خروجی برای این پوزیشن ثبت نشده است.')
+    );
+    $('trade-duration').hidden = f.minutes == null;
+    $('trade-duration').textContent = f.minutes == null ? '' : 'مدت نگهداری · ' + num(f.minutes) + ' دقیقه';
+    $('trade-execution-note').hidden = !exit?.checks?.stop_and_target_touched_intrabar;
+    $('trade-execution-note').textContent = 'هر دو سطح در یک کندل لمس شدند و موتور حد ضرر را در اولویت اجرا قرار داد.';
+    tradeRows($('trade-position'), [
+      ['مارجین (وجه تضمین)', tradeCash(f.margin)],
+      ['ارزش پوزیشن در ورود', tradeCash(f.notional)],
+      ['مقدار دارایی پایه', tradeNumber(f.quantity, tradePair ? ' ' + tradePair[1] : '', sizeFormat)],
+      ['اهرم', tradeNumber(f.leverage, '×', sizeFormat)],
+      ['حد ضرر اولیه', tradeCash(f.initialStop)],
+      ['حد سود ثبت‌شده', tradeCash(f.target)],
+      ...(M.finite(focusedTrade.entry?.target_r) ? [['نسبت حد سود به ریسک اولیه', tradeNumber(focusedTrade.entry.target_r, ' R', sizeFormat)]] : []),
+      ...(f.exitStop !== null && f.exitStop !== f.initialStop ? [['حد ضرر هنگام خروج', tradeCash(f.exitStop)]] : []),
+      ...(exit?.reason === 'early_retest_failure_exit' ? [
+        ['کندل تأیید خروج', String(exit.checks.exit_signal_time) + ' UTC'],
+        ['بیشترین پیشروی / پیشروی لازم', tradeNumber(exit.checks.peak_close_r, ' R', sizeFormat)
+          + ' / ' + tradeNumber(exit.checks.required_progress_r, ' R', sizeFormat)],
+      ] : []),
+      ...(f.initialRisk !== null ? [['ریسک قیمت تا حد ضرر، پیش از هزینه‌ها', tradeCash(f.initialRisk)]] : []),
+    ]);
+  }
+  function openTrade(event, nearby = tradeMarkerEvents) {
     tradeIndex = orderedEvents.indexOf(event); if (tradeIndex < 0) return;
-    const group = eventMap.get(event.bar) || [];
+    tradeMarkerEvents = $('trade-dialog').open || nearby?.includes(event) ? nearby || [] : [];
+    const group = [...new Set([...(eventMap.get(event.bar) || []), ...tradeMarkerEvents])].sort((a, b) => a.bar - b.bar);
+    $('trade-picker').setAttribute('aria-label', tradeMarkerEvents.length > 1 ? 'انتخاب اجراهای نزدیک این علامت' : 'انتخاب اجرا در این کندل');
+    const trade = tradeCatalog.byEvent.get(event);
     $('trade-picker').replaceChildren();
-    group.forEach(e => { const option = node('option', `${e.side} ${e.kind} · ${num(e.price)} · ${e.trade_id || e.reason}`); option.value = orderedEvents.indexOf(e); $('trade-picker').appendChild(option); });
+    group.forEach(e => {
+      const stamp = e.bar === event.bar ? '' : `${String(D.times[e.bar]).slice(0, 16)} UTC · `;
+      const option = node('option', `${stamp}${executionName[e.kind] || e.kind} · ${tradeSide[e.side] || e.side} · ${num(e.price)} · ${e.trade_id || e.reason || ''}`);
+      option.value = orderedEvents.indexOf(e);
+      $('trade-picker').appendChild(option);
+    });
     $('trade-picker').value = tradeIndex;
-    $('trade-title').textContent = decisionReview && event.decision
-      ? `${event.trade_id} · ${event.side.toUpperCase()}`
-      : `${event.side.toUpperCase()} ${event.kind.toUpperCase()} · ${event.trade_id || 'Execution'}`;
-    $('trade-context').textContent = `${event.execution_time || D.times[event.bar]} UTC · Candle ${event.bar + 1} · ${group.length} execution(s) at this candle`;
+    $('trade-picker').hidden = group.length < 2;
+    $('trade-title').textContent = trade ? 'جزئیات معامله' : 'جزئیات اجرا';
+    $('trade-side').textContent = tradeSide[event.side] || '';
+    $('trade-side').dataset.side = event.side;
+    $('trade-side').hidden = !tradeSide[event.side];
+    $('trade-reference').textContent = trade?.id || event.trade_id || '';
+    $('trade-context').textContent = [D.symbol, D.timeframe, D.comparison ? 'حالت ' + D.comparison.mode : '', executionName[event.kind]].filter(Boolean).join(' · ');
     $('trade-text').textContent = M.eventText(event);
     $('trade-json').textContent = JSON.stringify(event, null, 2);
     $('trade-prev').disabled = tradeIndex <= 0; $('trade-next').disabled = tradeIndex >= orderedEvents.length - 1;
-    const trade = tradeCatalog.byEvent.get(event);
-    if (decisionReview) {
-      decisionReview.explain($('trade-decision-detail'), trade, event, D);
-      $('trade-text').hidden = !!trade;
-    }
     if (trade) focusOnTrade(trade, event); else { if (focusedTrade) clearTradeFocus(); jump(event.bar); }
+    $('trade-status').textContent = tradeStatus[focusDetails?.status] || '';
+    $('trade-status').hidden = !trade;
+    renderTradeSummary(trade, focusDetails, event);
+    $('trade-decisions').hidden = !(decisionReview && (trade?.entry?.decision || trade?.exit?.decision));
+    if (!$('trade-decisions').hidden) decisionReview.explain($('trade-decision-detail'), trade, event, D);
+    $('trade-decisions').open = false;
+    $('trade-technical').open = !trade;
     $('trade-focus-chart').disabled = !trade; clearHover();
     if (!$('trade-dialog').open) $('trade-dialog').showModal();
     $('trade-dialog').scrollTop = 0;
   }
   function updateTradeFocus() {
     $('trade-focus').hidden = !focusedTrade;
+    $('leave-trade').hidden = !focusedTrade;
+    $('review-trade-details').hidden = !focusedTrade;
     const selectedTrade = tradeCatalog.byEvent.get(orderedEvents[tradeIndex]) || tradeCatalog.byEvent.get((eventMap.get(selected) || [])[0]);
     $('focus-selected-trade').disabled = !selectedTrade;
     if (decisionReview) {
       decisionReview.focus($('focus-decision-review'), focusedTrade);
-      $('review-trade-details').hidden = !focusedTrade;
       $('review-price-overlays').hidden = !focusedTrade;
       $('review-price-overlays').setAttribute('aria-pressed', String(focusPriceOverlays));
       document.documentElement.classList.toggle('review-clean-price', !!focusedTrade && !focusPriceOverlays);
@@ -717,7 +1334,9 @@ globalThis.startChartWorkspace = function (D) {
   function focusOnTrade(trade, event = trade.entry || trade.exit) {
     if (!N || !trade) return;
     rememberView('Focus trade', true);
-    if (!focusReturn) focusReturn = {prefs: JSON.parse(JSON.stringify(prefs)), window: {...windowState}, selected, pinned};
+    if (!focusReturn) focusReturn = {prefs: JSON.parse(JSON.stringify(prefs)), window: {...windowState}, selected, pinned,
+      signalSide, scroll: scrollY, expandedPanel: expandedScene?.index};
+    if (!matchSignalSide(trade.side)) { signalSide = trade.side; $('signal-side').value = signalSide; }
     focusedTrade = trade; focusDetails = M.describeTrade(trade, D.times);
     selected = M.clamp(event.bar, 0, N - 1); pinned = true;
     const priceHidden = !prefs.panels[0].visible; prefs.panels[0].visible = true;
@@ -732,12 +1351,28 @@ globalThis.startChartWorkspace = function (D) {
     if (priceHidden) rebuild(); else { updateTradeFocus(); requestDraw(true, true); }
     renderEvents(); save();
   }
-  function clearTradeFocus() {
+  function clearTradeFocus({restorePosition = false} = {}) {
     if (!focusedTrade) return;
     rememberView('Leave trade focus', true);
     const previous = focusReturn; focusedTrade = null; focusDetails = null; focusReturn = null;
-    if (previous) { prefs = M.preferences(previous.prefs, D.panels, N, __WINDOW__); windowState = previous.window; selected = previous.selected; pinned = previous.pinned; }
+    if (previous) {
+      prefs = M.preferences(previous.prefs, D.panels, N, __WINDOW__); windowState = previous.window;
+      selected = previous.selected; pinned = previous.pinned;
+      if (restorePosition) { signalSide = previous.signalSide; $('signal-side').value = signalSide; }
+    }
     rebuild(); renderEvents(); save();
+    if (restorePosition) {
+      const restored = scenes.find(scene => scene.index === previous?.expandedPanel);
+      if (restored) maximizePanel(restored);
+      (restored || scenes.find(scene => scene.price) || scenes[0])?.cursor.focus({preventScroll: true});
+      if (previous) scrollTo(0, previous.scroll);
+    }
+  }
+  function leaveTrade() {
+    if ($('trade-dialog').open) $('trade-dialog').close();
+    tradeMarkerEvents = [];
+    clearHover();
+    clearTradeFocus({restorePosition: true});
   }
   function drawTradeBand(scene, ctx, g) {
     if (!focusDetails) return;
@@ -752,7 +1387,7 @@ globalThis.startChartWorkspace = function (D) {
     scene.card.dataset.focus = `${start}:${end}`;
   }
   function drawTradeLevels(scene, ctx, g) {
-    if (!scene.price || !focusDetails) return;
+    if (!scene.price || !focusDetails || !showTradeLines || !matchSignalSide(focusedTrade.side)) return;
     const f = focusDetails, start = f.entryBar ?? f.exitBar;
     if (start == null || f.endBar < g.start || start >= g.end) return;
     const x1 = Math.max(g.left, g.px(start)), x2 = Math.min(g.right, g.px(f.endBar));
@@ -766,13 +1401,6 @@ globalThis.startChartWorkspace = function (D) {
     level(f.exitPrice, decisionReview ? '' : 'EXIT', f.pnl == null || f.pnl >= 0 ? paint.green : paint.red);
     level(f.initialStop, 'INITIAL STOP', paint.red); level(f.target, 'TARGET', paint.green);
     if (f.exitStop !== f.initialStop) level(f.exitStop, 'STOP AT EXIT', paint.red);
-    for (const [bar, value, label, color] of [[f.entryBar, f.entryPrice, 'IN', paint.accent], [f.exitBar, f.exitPrice, 'OUT', f.pnl == null || f.pnl >= 0 ? paint.green : paint.red]]) {
-      if (bar == null || !M.finite(value) || bar < g.start || bar >= g.end) continue;
-      const x = g.px(bar), y = g.py(value); ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.stroke(); ctx.font = '600 11px ' + uiFont;
-      const text = label + ' ' + num(value), labelX = Math.max(g.left + 5, Math.min(x + 11, g.right - text.length * 6.4));
-      ctx.fillText(text, labelX, M.clamp(y + (label === 'OUT' ? -14 : 13), g.top + 13, g.bottom - 4));
-    }
   }
   function updateRangeStats() {
     $('range-summary').hidden = !prefs.rangeStats;
@@ -808,7 +1436,8 @@ globalThis.startChartWorkspace = function (D) {
   }
   function renderEvents() {
     eventsDirty = false;
-    filteredEvents = D.events.filter(e => M.eventMatches(e, eventQuery, eventKind, windowState, visibleEvents));
+    filteredEvents = D.events.filter(e => matchSignalSide(e.side) &&
+      M.eventMatches(e, eventQuery, eventKind, windowState, visibleEvents));
     const pageCount = Math.max(1, Math.ceil(filteredEvents.length / 100)); eventPage = M.clamp(eventPage, 0, pageCount - 1);
     const fragment = document.createDocumentFragment();
     filteredEvents.slice(eventPage * 100, (eventPage + 1) * 100).forEach(e => {
@@ -888,8 +1517,17 @@ globalThis.startChartWorkspace = function (D) {
   $('tooltip').onpointerenter = () => { if (hoverEvent) { clearTimeout(hoverTimer); tooltipHeld = true; } };
   $('tooltip-text').onfocus = () => $('tooltip').onpointerenter();
   $('tooltip').onpointerleave = () => { tooltipHeld = false; clearHover(); };
-  $('tooltip-details').onclick = () => { if (hoverEvent) openTrade(hoverEvent); };
-  $('close-trade').onclick = () => $('trade-dialog').close();
+  $('tooltip-details').onclick = () => { if (hoverEvent) openTrade(hoverEvent, hover?.marker?.events); };
+  $('close-trade').onclick = leaveTrade;
+  $('trade-dialog').oncancel = event => { event.preventDefault(); leaveTrade(); };
+  $('trade-dialog').onpointerdown = event => { backdropPress = event.target === $('trade-dialog'); };
+  $('trade-dialog').onclick = event => {
+    if (backdropPress && event.target === $('trade-dialog')) {
+      const {top, left, bottom, right} = $('trade-dialog').getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) leaveTrade();
+    }
+    backdropPress = false;
+  };
   $('trade-focus-chart').onclick = () => {
     const event = orderedEvents[tradeIndex], trade = tradeCatalog.byEvent.get(event);
     if (!trade) return;
@@ -901,9 +1539,13 @@ globalThis.startChartWorkspace = function (D) {
     const trade = tradeCatalog.byEvent.get(event); if (trade) focusOnTrade(trade, event);
     $('tools-menu').open = false;
   };
-  $('focus-clear').onclick = clearTradeFocus;
+  $('focus-clear').onclick = $('leave-trade').onclick = leaveTrade;
+  $('review-trade-details').onclick = () => {
+    if (!focusedTrade) return;
+    const event = orderedEvents[tradeIndex];
+    openTrade(tradeCatalog.byEvent.get(event) === focusedTrade ? event : focusedTrade.exit || focusedTrade.entry);
+  };
   if (decisionReview) {
-    $('review-trade-details').onclick = () => { if (focusedTrade) openTrade(focusedTrade.exit || focusedTrade.entry); };
     $('review-price-overlays').onclick = () => {
       focusPriceOverlays = !focusPriceOverlays; updateTradeFocus(); requestDraw();
     };
@@ -947,7 +1589,8 @@ globalThis.startChartWorkspace = function (D) {
   $('date-form').onsubmit = e => {
     e.preventDefault(); const bar = M.nearestBar(D.times, $('jump-date').value);
     if (bar < 0) { toast('Choose a valid UTC date in a chart with candles.'); return; }
-    jump(bar); toast('Selected nearest candle: ' + String(D.times[bar]).slice(0, 19) + ' UTC');
+    if (visibleSignal(bar)) selectSignal(bar); else jump(bar);
+    toast('Selected nearest candle: ' + String(D.times[bar]).slice(0, 19) + ' UTC');
   };
   $('selection-pin').onclick = () => { if (!N) return; pinned = !pinned; requestDraw(false, true); renderEvents(); };
   $('help').onclick = () => $('help-dialog').showModal();
@@ -968,7 +1611,11 @@ globalThis.startChartWorkspace = function (D) {
     requestDraw();
   });
   $('layout').onchange = e => { rememberView('Layout'); prefs.layout = e.target.value; prefs.panels.forEach(p => { p.span = prefs.layout === 'grid' ? 6 : 12; p.manualWidth = false; }); rebuild(); save(); };
-  $('markers').onchange = e => { rememberView('Execution markers'); prefs.markers = e.target.checked; requestDraw(); save(); };
+  $('markers').onchange = e => {
+    rememberView('Execution markers'); prefs.markers = e.target.checked;
+    document.querySelectorAll('.execution-key').forEach(key => { key.hidden = !prefs.markers || !D.events.length; });
+    requestDraw(); save();
+  };
   $('compare-scale').onchange = e => { rememberView('Comparison scale'); prefs.compareScale = e.target.value; prefs.compare.scale = 1; prefs.compare.shift = 0; prefs.compare.axis = null; rebuild(); save(); };
   $('free-pan').onclick = () => {
     rememberView('Free pan', true); prefs.freePan = !prefs.freePan;
@@ -998,8 +1645,13 @@ globalThis.startChartWorkspace = function (D) {
     catch (_) { $('csv-preview').focus(); $('csv-preview').select(); toast('CSV selected · press Ctrl+C to copy.'); }
   };
   window.addEventListener('keydown', e => {
-    if ($('export-dialog').open || $('help-dialog').open || $('trade-dialog').open) return;
+    if ($('export-dialog').open || $('help-dialog').open) return;
+    if ($('trade-dialog').open) {
+      if (e.key === 'Escape') { e.preventDefault(); leaveTrade(); }
+      return;
+    }
     if (e.key === 'Escape') {
+      if (focusedTrade) { e.preventDefault(); leaveTrade(); return; }
       if (tooltipHeld) { clearHover(); return; }
       if (expandedScene) { e.preventDefault(); restorePanel(); return; }
       if (focusMode) { e.preventDefault(); exitFullscreen(); return; }
@@ -1014,6 +1666,6 @@ globalThis.startChartWorkspace = function (D) {
     if (e.key === '+' || e.key === '=') zoom(.8); if (e.key === '-') zoom(1.25);
     if (e.key === 'Escape') { pinned = false; clearHover(); if (measuring && measurePoints.length < 2) measurePoints = []; measuring = false; updateMeasurement(); requestDraw(false, true); renderEvents(); }
   });
-  rebuild(); renderEvents(); updateUndo();
+  rebuild(); initSignalReview(); renderEvents(); updateUndo();
   if (document.fonts) document.fonts.ready.then(() => requestDraw(true, true));
 };

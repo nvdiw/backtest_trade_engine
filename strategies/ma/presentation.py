@@ -1,14 +1,26 @@
 """MA chart series and read-only explanations of recorded fills."""
+import numpy as np
+
 from chart_contract import ChartSpec, ChartPanel, execution_details, rule_decision, scored_decision
 from generate_reason_text import generate_close_reason_text, generate_entry_reason_text
 from .config import ma_phase_config
 
 
-def chart_spec(config, directions, overlays, volume):
+def chart_spec(config, directions, overlays, volume, *, entry_scores=None, exit_scores=None):
+    entry_scores = entry_scores or {}
+    exit_scores = exit_scores or {}
     series = {key: {} for key in ('RSI', 'ADX', 'ATR', 'Volume average')}
+    scores = {}
+    thresholds = {'entry': {}, 'exit': {}}
     for side, cfg, arrays in directions:
-        if not getattr(config, side.lower() + '_enabled'):
+        direction = side.lower()
+        if not getattr(config, direction + '_enabled'):
             continue
+        for phase, values in (('entry', entry_scores), ('exit', exit_scores)):
+            if direction in values:
+                name = f'{direction}_{phase}_score'
+                scores[name] = values[direction]
+                thresholds[phase][name + '_threshold'] = getattr(cfg, f'{phase}_score_threshold')
         for panel, key, period in (('RSI', 'rsi_list', cfg.period_rsi),
                                    ('ADX', 'adx', cfg.period_adx),
                                    ('ATR', 'atr', cfg.period_atr),
@@ -17,6 +29,18 @@ def chart_spec(config, directions, overlays, volume):
             series[panel][f'{side} {key} ({period})'] = arrays[key]
     panels = [ChartPanel(name, values, (0, 100) if name in ('RSI', 'ADX') else None)
               for name, values in series.items() if values]
+    if scores:
+        guides = {}
+        for phase, levels in thresholds.items():
+            if len(levels) > 1 and len(set(levels.values())) == 1:
+                levels = {f'{phase}_score_threshold': next(iter(levels.values()))}
+            guides.update({name: np.full(len(volume), value, dtype=float) for name, value in levels.items()})
+        panels.insert(0, ChartPanel('Entry / Exit Scores', {**guides, **scores},
+            series_styles={**dict.fromkeys(guides, 'dashed'),
+                           **{name: 'points' for name in scores if name.endswith('_exit_score')}},
+            description='خط‌ها امتیاز ورود، نقطه‌ها بالاترین امتیاز خروجِ پوزیشن‌های ارزیابی‌شده و خط‌چین‌ها '
+                        'آستانه‌اند. ▲ اجرای ورود · × اجرای خروج',
+            trade_scores=True))
     panels.append(ChartPanel('Volume', {'volume': volume}))
     return ChartSpec(overlays, tuple(panels), notes='MA closed-candle decisions; next-open fills. '
         'Liquidation uses the engine’s protective execution policy. All times are UTC.',
@@ -109,6 +133,11 @@ def fill_recorder(prepared, events):
             return
         position = receipt.position
         result = execution_details(receipt.result)
+        if receipt.result.get('liquidated') and decision['kind'] != 'liquidation':
+            decision = rule_decision('liquidation', 'خروج اجباری · لیکویید', (
+                ('liquidation', 'قیمت بازشدن کندل از حد لیکویید عبور کرد'),
+            ))
+            signal_bar = None
         opened = kind == 'open'
         price = position.entry_price if opened else result['close_price']
         timestamp = position.open_time_value if opened else result['close_time_value']

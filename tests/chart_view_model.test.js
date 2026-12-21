@@ -57,8 +57,11 @@ test('trade summaries preserve receipts, missing risk, open positions, snapshots
   const times = Array.from({length: 5}, (_, i) => new Date(Date.UTC(2025,0,1) + i * 900000).toISOString());
   const d = M.describeTrade(M.tradeIndex(events).trades[0], times);
   assert.equal(d.minutes, 1); assert.equal(d.bars, 1); assert.equal(d.initialStop, 95); assert.equal(d.target, null); assert.equal(d.pnl, -6.1);
+  assert.equal(d.grossPnl, -6);
+  assert.equal(d.netMarginReturn, null);
   const open = M.describeTrade(M.tradeIndex([events[0]]).trades[0], times);
   assert.equal(open.status, 'Open'); assert.equal(open.pnl, null); assert.equal(open.fees, null); assert.equal(open.endBar, 4);
+  assert.equal(open.grossPnl, null);
   const snapshot = M.describeTrade(M.tradeIndex([{kind:'close', side:'short', bar:4, position:{entry_index:1,entry_price:101}, price:100}]).trades[0], times);
   assert.equal(snapshot.entryPrice, 101); assert.equal(snapshot.entryBar, 1); assert.equal(snapshot.pairing, 'unmatched');
 });

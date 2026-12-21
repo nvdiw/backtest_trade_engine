@@ -39,6 +39,9 @@ function workspace(native = 'unsupported', options = {}) {
     getContext() {
       if (!this.context) {
         const context = {fills: [], rectangles: [], texts: [], images: [], fillRect(...args) { this.fills.push(this.fillStyle); this.rectangles.push({args, alpha: this.globalAlpha, color: this.fillStyle}); }, fillText(text) { this.texts.push(text); }, drawImage(image) { this.images.push(image); }};
+        context.arcs = [];
+        if (options.measureAxis) context.measureText = text => ({width: String(text).length * 7});
+        context.arc = function (x, y, radius) { this.arcs.push({x, y, radius, color: this.fillStyle}); };
         this.context = new Proxy(context, {get: (target, name) => target[name] ?? (() => {})});
       }
       return this.context;
@@ -61,6 +64,7 @@ function workspace(native = 'unsupported', options = {}) {
     panels: [{title: 'Price', series: {ema: values}}, {title: 'Equity', series: {equity: values}}]};
   if (options.indicators) evidence.panels.push({title: 'RSI', series: {rsi: values}});
   if (options.risk) Object.assign(evidence.panels[0].series, {active_stop: values, profit_target: values});
+  Object.assign(evidence, options.signalData);
   get('chart-data').textContent = options.encoded || JSON.stringify(evidence);
   get('chart-data').dataset.encoding = options.encoding || 'json';
   const document = {body: new Element('body'), documentElement: new Element('html'), fullscreenEnabled: native !== 'unsupported',
@@ -82,7 +86,7 @@ function workspace(native = 'unsupported', options = {}) {
     getComputedStyle: element => ({getPropertyValue: name => themeColors[element.dataset.theme || 'dark'][name] || ''}),
     localStorage: {getItem: () => options.saved ? JSON.stringify(options.saved) : null, setItem(key, value) { stored = JSON.parse(value); }}, setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id),
     requestAnimationFrame: fn => { frames.push(fn); return frames.length; }, ResizeObserver: class {observe() {} disconnect() {}},
-    window: {addEventListener: (name, fn) => listeners.set(name, fn)}};
+    window: {location: {hash: options.hash || ''}, addEventListener: (name, fn) => listeners.set(name, fn)}};
   if (options.lazy) context.IntersectionObserver = class { constructor(callback) { intersectionCallback = callback; } observe() {} disconnect() {} };
   if (options.scripts) {
     options.scripts.forEach(script => vm.runInNewContext(script, context));
@@ -290,6 +294,113 @@ test('PNG composition waits for the embedded font and redraws the latest theme b
 function plotOf(card) { return card.children.find(e => e.className === 'plot-wrap'); }
 function pointer(x, y, target) { return {clientX: x, clientY: y, pointerId: 1, button: 0, currentTarget: target, preventDefault() {}, stopPropagation() { this.stopped = true; }}; }
 
+test('breakout review follows the selected signal across modes and draws its exact prior range', () => {
+  const signal = (bar, status, buyShare, reason, outcome) => ({
+    bar, range_start: bar - 12, range_end: bar - 1, side: 'long', status,
+    close: 100 + bar, range_high: 99 + bar, range_low: 88 + bar,
+    candle_time: '2025-01-01 05:45:00', signal_time: '2025-01-01 06:00:00',
+    prior_normalized_atr: .002, compression_threshold: .003, taker_buy_share: buyShare, volume_limit: .6,
+    filter_reason: reason, execution_reason: outcome,
+  });
+  const metrics = {closed_trades: 1, maximum_drawdown: -.1, net_profit: -.2, average_trade: -.2};
+  const w = workspace('unsupported', {count: 50, risk: true, hash: '#candle=23', signalData: {
+    parameters: {enable_long: true, enable_short: true},
+    comparison: {mode: 'B', metrics: {A: metrics, B: metrics}, links: {A: 'without_volume/chart.html', B: 'chart.html'}},
+    signal_reviews: [
+      signal(23, 'confirmed', .634, 'taker_buy_share_confirmed', 'filled'),
+      signal(27, 'rejected_volume', .58, 'taker_buy_share_below_long_minimum', 'volume_filter_rejected'),
+      {...signal(36, 'confirmed', .36, 'taker_buy_share_confirmed', 'stop_beyond_liquidation'), side: 'short',
+        compression_streak: 6, compression_confirm_bars: 3,
+        breakout_level: 122, box_width_atr: 3.2, max_box_width_atr: 5, box_efficiency: .4, max_box_efficiency: .6,
+        breakout_atr: .8, min_breakout_atr: .15, breakout_close_location: .8, min_breakout_close_location: .65,
+        retest_bar: 38, retest_price: 121.5, retest_lower: 121.5, retest_upper: 122.5,
+        retest_time: '2025-01-01 06:30:00', planned_stop: 122.75, measured_target: 111, target_r: 1.8,
+        score: 3, required_score: 3, compression_points: 1, breakout_points: 1, volume_points: 1},
+    ],
+  }});
+  w.flush();
+  assert.match(w.get('signal-text').textContent, /CONFIRMED[\s\S]*63\.4%/);
+  assert.doesNotMatch(w.get('signal-text').textContent, /Compression streak/);
+  const comparison = w.get('signal-comparison').children[0];
+  const modeA = comparison.children[1].children[0].children[0].children[0];
+  assert.equal(modeA.href, 'without_volume/chart.html#candle=23');
+  const canvas = plotOf(w.get('charts').children[0]).children[1].context;
+  const price = w.get('charts').children[0];
+  assert.equal(w.find(price, 'Toggle active_stop').title, 'حد ضرر فعال معامله');
+  assert.equal(w.find(price, 'Toggle profit_target').title, 'حد سود معامله');
+  const box = canvas.rectangles.find(rectangle => rectangle.alpha === .15);
+  assert.ok(box);
+  assert.ok(Math.abs(box.args[2] - 12 * (600 - 66 - 12) / 50) < 1e-8);
+  w.get('next-signal').click(); w.flush();
+  assert.match(w.get('signal-text').textContent, /REJECTED[\s\S]*58%[\s\S]*below the long threshold/);
+  assert.equal(modeA.href, 'without_volume/chart.html#candle=27');
+  const boxCount = () => canvas.rectangles.filter(rectangle => rectangle.alpha === .15).length;
+  const before = boxCount();
+  w.get('show-rejected-signals').onchange({target: {checked: false}}); w.flush();
+  assert.equal(w.get('signal-details').hidden, true);
+  assert.equal(boxCount(), before);
+  w.get('signal-side').onchange({target: {value: 'short'}}); w.flush();
+  assert.match(w.get('signal-text').textContent, /SHORT · CONFIRMED[\s\S]*Entry score: 3 \/ 3/);
+  assert.match(w.get('signal-text').textContent, /Compression streak: 6 candles · Minimum: 3/);
+  assert.match(w.get('signal-text').textContent, /Box width: 3\.2 \/ 5 reference ATR/);
+  assert.match(w.get('signal-text').textContent, /Retest close: 2025-01-01 06:30:00 UTC/);
+  assert.match(w.get('signal-text').textContent, /Initial SL: 122\.75[\s\S]*Selected reward: 1\.8 R/);
+  assert.match(w.get('signal-text').textContent, /No entry · stop is at or beyond the liquidation price/);
+  assert.equal(modeA.href, 'without_volume/chart.html#candle=36&side=short');
+});
+
+test('entry score preserves isolated evaluated candles and uses a distinct threshold legend', () => {
+  const score = 'long_entry_score', threshold = 'long_entry_score_threshold', count = 8;
+  const w = workspace('unsupported', {count, signalData: {panels: [
+    {title: 'Price', series: {}},
+    {title: 'Entry score', description: 'Recorded entry evaluations', series: {
+      [threshold]: Array(count).fill(4), [score]: [null, 0, null, null, -1, 4, null, null],
+    }, series_styles: {[threshold]: 'dashed', [score]: 'points'}},
+  ]}}); w.flush();
+  const panel = w.get('charts').children[1], plot = plotOf(panel);
+  const marks = plot.children[0].context.arcs;
+  assert.equal(marks.length, 3);
+  assert.ok(marks.every(point => point.color === themeColors.dark['--green']));
+  const width = plot.clientWidth - 66 - 12;
+  assert.deepEqual(marks.map(point => point.x), [1, 4, 5].map(bar => 12 + (bar + .5) / count * width));
+  assert.equal(w.find(panel, 'Toggle ' + score).dataset.style, 'points');
+  assert.equal(w.find(panel, 'Toggle ' + threshold).dataset.style, 'dashed');
+  assert.ok(panel.children.some(child => child.textContent === 'Recorded entry evaluations'));
+});
+
+test('the score panel shows fills on execution candles and keeps rule fills outside the score axis', () => {
+  const count = 8, scoreEntry = 'long_entry_score', scoreExit = 'long_exit_score';
+  const events = [
+    {kind: 'open', side: 'long', trade_id: 'T1', price: 102, bar: 2, signal_bar: 1,
+      signal_time: '2025-01-01 00:29', decision: {score: 0, threshold: 0}},
+    {kind: 'close', side: 'long', trade_id: 'T1', price: 105, bar: 5, signal_bar: 4,
+      decision: {score: 7, threshold: 6}},
+    {kind: 'close', side: 'short', trade_id: 'T2', price: 107, bar: 7, decision: {kind: 'liquidation'}},
+  ];
+  const w = workspace('unsupported', {count, events, signalData: {panels: [
+    {title: 'Price', series: {}},
+    {title: 'Entry / Exit Scores', trade_scores: true, series: {
+      [scoreEntry]: [1, 0, 3, 4, 1, 2, 1, 1], [scoreExit]: [null, null, 2, 2, 7, null, null, null],
+    }, series_styles: {[scoreEntry]: 'points', [scoreExit]: 'points'}},
+  ]}}); w.flush();
+  const panel = w.get('charts').children[1], plot = plotOf(panel), [canvas, cursor] = plot.children;
+  const [lo, hi] = panel.dataset.axis.split(':').map(Number);
+  const bottom = plot.clientHeight - 27 - 30;
+  const hover = (bar, y) => {
+    const x = 12 + (bar + .5) / count * (plot.clientWidth - 66 - 12);
+    cursor.onpointermove(pointer(x, y, cursor)); w.flush();
+    return w.get('tooltip-text').textContent;
+  };
+  const py = score => bottom - (score - lo) / (hi - lo) * (bottom - 9);
+  assert.match(hover(2, py(0)), /LONG OPEN · T1[\s\S]*Score 0 \/ 0[\s\S]*Signal UTC: 2025-01-01 00:29/);
+  assert.match(hover(5, py(7)), /LONG CLOSE · T1[\s\S]*Score 7 \/ 6/);
+  assert.match(hover(7, bottom + 22), /SHORT CLOSE · T2[\s\S]*Rule-based fill/);
+  assert.ok(canvas.context.texts.includes('Rule fills'));
+  assert.ok(canvas.context.texts.includes('7'));
+  w.get('markers').onchange({target: {checked: false}}); w.flush();
+  assert.doesNotMatch(hover(5, py(7)), /LONG CLOSE/);
+});
+
 test('hover shows UTC time, panel and raw values without redrawing base charts or rebuilding inspector rows', () => {
   const w = workspace('unsupported', {count: 1000}); w.flush();
   const card = w.get('charts').children[0], plot = plotOf(card), cursor = plot.children[1];
@@ -331,6 +442,23 @@ test('bottom axis advertises horizontal zoom and its drag zooms the shared time 
   assert.ok(Number(w.get('window').value) < 500);
   assert.equal(new Set(w.get('charts').children.map(e => e.dataset.window)).size, 1);
   assert.match(w.get('selection-brief').textContent, /^LIVE/);
+});
+
+test('right-axis ticks and hover show full grouped prices and preserve small decimals', () => {
+  const count = 8, range = {lo: 64000.5, hi: 64250.5};
+  const tiny = {lo: 0.000006125, hi: 0.000006375};
+  const w = workspace('unsupported', {count, measureAxis: true, saved: {panels: [
+    {auto: false, axis: range}, {auto: false, axis: tiny},
+  ]}}); w.flush();
+  for (const [pane, middle] of [[0, '64,125.5'], [1, '0.00000625']]) {
+    const plot = plotOf(w.get('charts').children[pane]), [canvas, cursor] = plot.children;
+    const axisWidth = Number.parseInt(plot.css.get('--value-axis-width'), 10);
+    assert.ok(axisWidth > 66);
+    assert.ok(canvas.context.texts.includes(middle));
+    cursor.onpointermove(pointer(plot.clientWidth - 8, (9 + plot.clientHeight - 27) / 2, cursor)); w.flush();
+    assert.ok(cursor.context.texts.includes(middle));
+    assert.equal(w.get('tooltip').hidden, true);
+  }
 });
 
 test('right-axis drag changes only its panel, reuses cached extents and advertises vertical scaling', () => {
@@ -431,6 +559,32 @@ test('long execution Hover stays open while reading and full details preserve ev
   w.get('close-trade').click(); assert.equal(w.get('trade-dialog').open, false);
 });
 
+test('same-price fills remain independently clickable in both panes and dense groups keep every execution', () => {
+  const bar = 660, price = 880, count = 1000;
+  const events = Array.from({length: 28}, (_, i) => ({bar, price, side: i % 2 ? 'short' : 'long',
+    kind: i % 2 ? 'close' : 'open', trade_id: 'T' + i, decision: {score: 4}}));
+  const w = workspace('unsupported', {count, events, signalData: {panels: [
+    {title: 'Price', series: {}}, {title: 'Entry / Exit Scores', trade_scores: true, series: {score: Array(count).fill(4)}},
+  ]}}); w.flush();
+  for (const card of w.get('charts').children) {
+    const [canvas, cursor] = plotOf(card).children;
+    const markers = canvas.context.arcs.filter(mark => mark.radius === 8);
+    assert.ok(markers.length > 1, 'overlapping fills need separate locations');
+    assert.equal(new Set(markers.map(p => `${p.x}:${p.y}`)).size, markers.length);
+    const tips = markers.map(({x, y}) => { cursor.onpointermove(pointer(x, y, cursor)); w.flush(); return w.get('tooltip-text').textContent; });
+    assert.ok(tips.some(text => /LONG OPEN · T0/.test(text)));
+    assert.ok(tips.some(text => /SHORT CLOSE · T1/.test(text)));
+    assert.ok(tips.some(text => /اجرا کنار هم/.test(text)));
+  }
+  const priceCard = w.get('charts').children[0], [canvas, cursor] = plotOf(priceCard).children;
+  const point = canvas.context.arcs.find(mark => mark.radius === 8);
+  cursor.onpointerdown(pointer(point.x, point.y, cursor)); cursor.onpointerup(pointer(point.x, point.y, cursor)); w.flush();
+  assert.equal(w.get('trade-dialog').open, true);
+  assert.equal(w.get('trade-picker').children.length, events.length);
+  w.get('trade-picker').onchange({target: {value: '27'}}); w.flush();
+  assert.match(w.get('trade-json').textContent, /"trade_id": "T27"/);
+});
+
 test('clicking a marker opens details and the popover closes after leaving both surfaces', () => {
   const w = workspace('unsupported', {count: 1000, events: [{bar: 660, price: 880, side: 'long', kind: 'close', tooltip: 'Complete exit'}]});
   w.flush(); const cursor = plotOf(w.get('charts').children[0]).children[1];
@@ -438,6 +592,64 @@ test('clicking a marker opens details and the popover closes after leaving both 
   assert.equal(w.get('tooltip').hidden, true);
   cursor.onpointerdown(pointer(180, 83, cursor)); cursor.onpointerup(pointer(180, 83, cursor)); w.flush();
   assert.equal(w.get('trade-dialog').open, true); assert.equal(w.get('trade-text').textContent, 'Complete exit');
+});
+
+test('a retest square explains its own candle and suppresses candle hover until the pointer leaves', () => {
+  const count = 40, signalBar = 25, retestBar = 30, retestPrice = 130;
+  const signal = {bar: signalBar, side: 'long', status: 'confirmed', close: 125, range_start: 20,
+    range_end: 24, range_high: 125, range_low: 119, retest_bar: retestBar, retest_price: retestPrice,
+    execution_reason: 'no_next_candle'};
+  const w = workspace('unsupported', {count, signalData: {signal_reviews: [signal]}}); w.flush();
+  const card = w.get('charts').children[0], plot = plotOf(card), cursor = plot.children[1];
+  const [lo, hi] = card.dataset.axis.split(':').map(Number);
+  const x = 12 + (retestBar + .5) / count * (plot.clientWidth - 66 - 12);
+  const y = plot.clientHeight - 27 - (retestPrice - lo) / (hi - lo) * (plot.clientHeight - 27 - 9);
+  cursor.onpointermove(pointer(x, y, cursor)); w.flush();
+  assert.equal(w.get('tooltip').dataset.kind, 'marker');
+  assert.equal(w.get('inspector').dataset.hover, 'marker');
+  assert.match(w.get('tooltip-text').textContent, /^تأیید پولبک\n2025-01-01 07:30:00 UTC\nقیمت علامت · 130/);
+  assert.doesNotMatch(w.get('tooltip-text').textContent, /OPEN:|Pointer value:/);
+  assert.equal(cursor.context.arcs.at(-1).radius, 9);
+  const [boxX, boxY] = [12 + 22.5 / count * (plot.clientWidth - 78),
+    plot.clientHeight - 27 - (122 - lo) / (hi - lo) * (plot.clientHeight - 36)];
+  cursor.onpointermove(pointer(boxX, boxY, cursor)); w.flush();
+  assert.match(w.get('tooltip-text').textContent, /^محدودهٔ پیش از شکست\nمحدودهٔ قیمت · 119 تا 125/);
+  assert.doesNotMatch(w.get('tooltip-text').textContent, /OPEN:/);
+  cursor.onpointermove(pointer(x + 24, y, cursor)); w.flush();
+  assert.equal(w.get('tooltip').dataset.kind, 'candle');
+  assert.equal(w.get('inspector').dataset.hover, 'candle');
+  assert.match(w.get('tooltip-text').textContent, /OPEN:/);
+});
+
+test('entry and exit markers show the same settled trade with separate margin, gross, costs and net', () => {
+  const position = {entry_price: 880, position_size: .25, margin: 110, leverage: 2};
+  const events = [
+    {kind: 'open', side: 'long', trade_id: 'P1', bar: 660, price: 880, stop: 850, target: 900, position},
+    {kind: 'close', side: 'long', trade_id: 'P1', bar: 670, price: 900, position, reason: 'fixed_target_exit',
+      result: {pnl: 5, pnl_no_fee: 7, profit: 4.7555, total_fee: .2445, entry_fee: .11, exit_fee: .1125, funding_fee: .022}},
+    {kind: 'open', side: 'short', trade_id: 'P2', bar: 690, price: 895, position: {margin: 25}},
+  ];
+  const w = workspace('unsupported', {count: 1000, events, signalData: {symbol: 'BTCUSDT'}}); w.flush();
+  const cursor = plotOf(w.get('charts').children[0]).children[1];
+  cursor.onpointerdown(pointer(180, 83, cursor)); cursor.onpointerup(pointer(180, 83, cursor)); w.flush();
+  const values = id => w.get(id).children.map(row => row.children[1].children[0].textContent);
+  assert.equal(w.get('trade-dialog').open, true);
+  assert.equal(w.get('trade-reference').textContent, 'P1');
+  assert.equal(w.get('trade-net').textContent, '+4.7555 USDT');
+  assert.deepEqual(values('trade-breakdown'), ['+5.00 USDT', '0.2445 USDT', '+4.323182٪']);
+  assert.deepEqual(values('trade-cost-breakdown'), ['0.11 USDT', '0.1125 USDT', '0.022 USDT']);
+  assert.deepEqual(values('trade-position').slice(0, 4), ['110.00 USDT', '220.00 USDT', '0.25 BTC', '2×']);
+  assert.equal(w.get('trade-fills').children[0].dataset.selected, 'true');
+  assert.equal(w.get('trade-technical').open, false);
+  w.get('trade-next').click(); w.flush();
+  assert.equal(w.get('trade-fills').children[1].dataset.selected, 'true');
+  assert.equal(w.get('trade-net').textContent, '+4.7555 USDT');
+  w.get('trade-next').click(); w.flush();
+  assert.equal(w.get('trade-reference').textContent, 'P2');
+  assert.equal(w.get('trade-net').textContent, 'تسویه نشده');
+  assert.equal(w.get('trade-cost-breakdown').hidden, true);
+  assert.deepEqual(values('trade-breakdown'), ['—', '—', '—']);
+  assert.equal(values('trade-position')[0], '25.00 USDT');
 });
 
 test('measurement uses two chart points, survives navigation and can be cleared and undone without base redraws', () => {
@@ -600,6 +812,34 @@ test('selecting a trade focuses its complete interval, displays exact receipts a
   assert.equal(JSON.stringify(w.evidence), before);
 });
 
+test('closing trade details restores the previous window in one action', () => {
+  const events = [{kind: 'open', side: 'long', trade_id: 'T1', bar: 600, price: 700},
+    {kind: 'close', side: 'long', trade_id: 'T1', bar: 680, price: 780}];
+  for (const dismiss of ['button', 'escape', 'backdrop', 'focused chart']) {
+    const w = workspace('unsupported', {count: 1000, events}); w.flush();
+    const previousWindow = w.get('charts').children[0].dataset.window;
+    w.get('trades').children[0].children[1].onclick(); w.flush();
+    assert.notEqual(w.get('charts').children[0].dataset.window, previousWindow);
+    if (dismiss === 'button') w.get('close-trade').click();
+    if (dismiss === 'escape') w.escape();
+    if (dismiss === 'backdrop') {
+      const dialog = w.get('trade-dialog');
+      dialog.onpointerdown({target: dialog});
+      dialog.onclick({target: dialog, clientX: -1, clientY: -1});
+    }
+    if (dismiss === 'focused chart') {
+      w.get('trade-focus-chart').click();
+      assert.equal(w.get('leave-trade').hidden, false);
+      w.escape();
+    }
+    w.flush();
+    assert.equal(w.get('trade-dialog').open, false, dismiss);
+    assert.equal(w.get('trade-focus').hidden, true, dismiss);
+    assert.equal(w.get('leave-trade').hidden, true, dismiss);
+    assert.equal(w.get('charts').children[0].dataset.window, previousWindow, dismiss);
+  }
+});
+
 test('trade focus supports legacy sequencing, open trades, missing values, navigation, hidden Price and Undo', () => {
   const events = [{kind:'open',side:'short',bar:600,price:700,result:{stop:710}},
     {kind:'close',side:'short',bar:620,price:695,result:{total_fee:0,profit:5}},
@@ -609,7 +849,7 @@ test('trade focus supports legacy sequencing, open trades, missing values, navig
   w.get('trades').children[0].children[1].onclick(); w.flush();
   assert.equal(w.get('charts').children[0].dataset.panel, 0); assert.equal(w.get('focus-fees').textContent, '0');
   assert.match(w.get('focus-notes').textContent, /event order/); assert.equal(w.get('focus-target').textContent, 'Not recorded');
-  w.get('close-trade').click(); w.get('focus-next').click(); w.flush();
+  w.get('trade-focus-chart').click(); w.get('focus-next').click(); w.flush();
   assert.match(w.get('focus-title').textContent, /Open/); assert.equal(w.get('focus-pnl').textContent, 'Not recorded');
   assert.equal(w.get('focus-exit-jump').disabled, true); assert.equal(w.get('focus-next').disabled, true);
   w.get('undo-view').click(); w.flush(); assert.equal(w.get('focus-pnl').textContent, '5');
@@ -621,7 +861,7 @@ test('trade focus supports legacy sequencing, open trades, missing values, navig
 
 test('incomplete exits do not fabricate an entry / risk and focus hover does not redraw base charts', () => {
   const w = workspace('unsupported', {count:1000, events:[{kind:'close',side:'long',bar:650,price:750,result:{profit:-3}}]}); w.flush();
-  w.get('trades').children[0].children[0].onclick(); w.flush(); w.get('close-trade').click();
+  w.get('trades').children[0].children[0].onclick(); w.flush(); w.get('trade-focus-chart').click();
   assert.equal(w.get('focus-entry').textContent, 'Not recorded'); assert.equal(w.get('focus-stop').textContent, 'Not recorded');
   assert.equal(w.get('focus-entry-jump').disabled, true); assert.match(w.get('focus-title').textContent, /Unmatched exit/);
   const plot = plotOf(w.get('charts').children[0]), cursor = plot.children[1], paints = plot.children[0].context.fills.length;

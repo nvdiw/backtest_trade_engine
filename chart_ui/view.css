@@ -15,3 +15,25 @@
 .timeline{flex-wrap:wrap;gap:8px}.time-tools{display:flex;gap:4px;align-items:center}.time-tools button{font-size:11px;padding:5px 8px;min-height:29px}.timeline label{font-size:11px;color:var(--muted)}.timeline input[type=number]{flex:none;min-width:0;width:69px;padding:5px}.timeline input[type=range]{min-width:110px}.setting>button{width:100%;margin-bottom:6px}
 @media(max-width:760px){.timeline input[type=range]{flex-basis:calc(100% - 115px)}}
 @media(min-width:761px) and (max-width:1250px){.inspector{max-height:none}}
+.signal-review{padding:10px 12px;margin-bottom:12px}
+#signal-comparison{overflow-x:auto}
+.scenario-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.scenario-table th,.scenario-table td{padding:6px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border)}
+.scenario-table th:first-child{text-align:left}
+.scenario-table thead th{color:var(--muted);font-weight:500}
+.scenario-table a{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.scenario-table tr[data-active=true]{background:var(--surface2)}
+.scenario-table a[aria-current=page]{color:var(--accent);font-weight:700}
+.signal-controls{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:8px;font-size:12px}
+.signal-controls label{display:flex;align-items:center;gap:4px}
+.signal-legend{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;padding:0;margin:9px 0;color:var(--muted);font-size:12px}
+.signal-legend li{display:flex;align-items:center;gap:5px}
+.signal-symbol{color:var(--text);font-size:15px;line-height:1}
+.signal-confirmed{color:var(--accent)}
+.signal-rejected{color:var(--muted)}
+.signal-guide{border-top:1px solid var(--border);padding-top:8px}
+.signal-guide summary{width:fit-content;cursor:pointer;color:var(--accent);font-weight:600}
+.signal-guide dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:8px;margin:9px 0}
+.signal-guide dl>div{background:var(--plot);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.signal-guide dt{font-weight:600}
+.signal-guide dd,.signal-guide p{margin:4px 0 0;color:var(--muted);font-size:12px}

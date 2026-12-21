@@ -1,4 +1,5 @@
 """Entry/exit isolation, inherited compatibility and causal MA preparation."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -56,6 +57,46 @@ class MAOpenCloseTests(unittest.TestCase):
             self.assertEqual(a[side+'_cross_events'],b[side+'_cross_events'])
         self.assertFalse(np.array_equal(a['exit_arrays']['long']['ema_16'],b['exit_arrays']['long']['ema_16']))
         np.testing.assert_array_equal(a['exit_arrays']['short']['ema_16'],b['exit_arrays']['short']['ema_16'])
+
+    def test_chart_entry_and_exit_scores_match_signal_receipts(self):
+        thresholds = {'long_entry_score': 4, 'short_entry_score': 5,
+                      'long_exit_score': 3, 'short_exit_score': 4}
+        tune = {**BASE, 'optimize': False, 'indicator_precision': 'full',
+                **{f'{name}_threshold': value for name, value in thresholds.items()}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'chart.png'
+            ma.ma_strategy(tune, 300, 2400, data_file=self.path, timeframe='15m',
+                           output_dir=directory, chart_file=path, show_chart=False,
+                           write_trades=False, write_excel=False, verbose=False)
+            chart = json.loads(path.with_suffix('.data.json').read_text(encoding='utf-8'))
+        panel = next(panel for panel in chart['panels'] if panel['title'] == 'Entry / Exit Scores')
+        self.assertTrue(panel['trade_scores'])
+        for score_key, threshold in thresholds.items():
+            scores = panel['series'][score_key]
+            self.assertEqual(len(scores), len(chart['times']))
+            self.assertTrue(any(score is not None and score < threshold for score in scores))
+            if score_key.endswith('entry_score'):
+                self.assertNotIn(None, scores)  # The fixture has warmed indicators.
+                self.assertNotIn(score_key, panel['series_styles'])  # Solid line.
+            else:
+                self.assertIsNone(scores[0])  # No position to evaluate on the first candle.
+                self.assertIsNone(scores[-1])  # No exit decision without a next open.
+                self.assertEqual(panel['series_styles'][score_key], 'points')
+            self.assertEqual(panel['series'][score_key + '_threshold'], [threshold] * len(scores))
+            self.assertEqual(panel['series_styles'][score_key + '_threshold'], 'dashed')
+        seen = set()
+        for event in chart['events']:
+            signal = event['signal_bar']
+            decision = event['decision']
+            if decision['kind'] not in ('ma_entry_score', 'ma_exit_score'):
+                continue
+            score_key = event['side'] + decision['kind'][2:]
+            seen.add(score_key)
+            self.assertEqual(event['bar'], signal + 1)
+            self.assertEqual(panel['series'][score_key][signal], decision['score'])
+            self.assertEqual(decision['threshold'], thresholds[score_key])
+            self.assertEqual(decision['score'], sum(rule['points'] for rule in decision['components']))
+        self.assertEqual(seen, set(thresholds))
 
     def test_exit_arrays_match_entry_calculation_with_same_periods(self):
         periods=dict(ema_16_period=14,ma_50_period=60,ma_100_period=120,ma_200_period=240)

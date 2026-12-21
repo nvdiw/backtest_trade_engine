@@ -76,7 +76,8 @@
         const p = saved.panels?.[i] && typeof saved.panels[i] === 'object' ? saved.panels[i] : {};
         const hidden = Array.isArray(p.hidden) ? p.hidden.filter(k => Object.hasOwn(panel.series, k) || (i === 0 && k === '__close__')) : [];
         const volumeOnly = i > 0 && Object.keys(panel.series).length === 1 && Object.hasOwn(panel.series, 'volume');
-        return {visible: p.visible == null ? !volumeOnly : p.visible !== false, height: Math.round(bounded(p.height, i === 0 ? 410 : 240, 180, 1200)),
+        const height = i === 0 ? 410 : panel.trade_scores ? 280 : 240;
+        return {visible: p.visible == null ? !volumeOnly : p.visible !== false, height: Math.round(bounded(p.height, height, 180, 1200)),
           span: [4, 6, 8, 12].includes(p.span) ? p.span : layout === 'grid' ? 6 : 12, manualWidth: p.manualWidth === true,
           ...axes(p), hidden};
       }),
@@ -107,7 +108,8 @@
     result.panels.forEach((state, i) => {
       const financial = Object.keys(panels[i].series).some(key => ['capital', 'equity'].includes(key));
       state.visible = mode === 'price' ? i === 0 : mode === 'performance' ? i === 0 || financial : true;
-      state.span = 12; state.manualWidth = false; state.height = i === 0 ? mode === 'price' ? 560 : 410 : financial ? 280 : 240;
+      state.span = 12; state.manualWidth = false;
+      state.height = i === 0 ? mode === 'price' ? 560 : 410 : financial || panels[i].trade_scores ? 280 : 240;
     });
     if (mode === 'compare') { result.compareScale = 'normalized'; result.compare.auto = true; result.compare.scale = 1; result.compare.shift = 0; result.compare.axis = null; result.compare.span = 12; result.compare.manualWidth = false; }
     return result;
@@ -127,7 +129,7 @@
   function pointerLocation(g, x, y) {
     const zone = x >= g.right ? 'value' : y >= g.bottom ? 'time' : 'plot';
     const bar = clamp(Math.floor(g.start + (x - g.left) / (g.right - g.left) * (g.end - g.start)), g.start, g.end - 1);
-    const value = g.range.hi - clamp((y - g.top) / (g.bottom - g.top), 0, 1) * (g.range.hi - g.range.lo);
+    const value = g.range.hi - clamp((y - g.top) / ((g.valueBottom ?? g.bottom) - g.top), 0, 1) * (g.range.hi - g.range.lo);
     return {zone, bar, value, x: clamp(x, g.left, g.right), y: clamp(y, g.top, g.bottom)};
   }
   function dragTimeWindow(count, window, deltaX, width, anchor, free = false) {
@@ -196,17 +198,34 @@
   function describeTrade(trade, times) {
     const first = (...values) => values.find(finite) ?? null;
     const entry = trade.entry, exit = trade.exit, latest = trade.entries.at(-1), position = exit?.position ?? latest?.position;
+    const settled = exit?.result, opened = latest?.result;
     const snapshotBar = position?.entry_index;
     const entryBar = entry ? entry.bar : Number.isInteger(snapshotBar) && snapshotBar >= 0 && snapshotBar < times.length && snapshotBar <= exit?.bar ? snapshotBar : null;
     const exitBar = exit?.bar ?? null, endBar = exitBar ?? times.length - 1;
-    const entryTime = entry?.execution_time ?? position?.open_time_value ?? (entryBar == null ? null : times[entryBar]);
-    const exitTime = exit?.execution_time ?? exit?.result?.close_time_value ?? (exitBar == null ? null : times[exitBar]);
+    const entryTime = entry?.execution_time ?? position?.open_time_value ?? settled?.open_time ?? (entryBar == null ? null : times[entryBar]);
+    const exitTime = exit?.execution_time ?? settled?.close_time_value ?? (exitBar == null ? null : times[exitBar]);
     const elapsed = entryTime && exitTime ? (utcTime(exitTime) - utcTime(entryTime)) / 60000 : null;
+    const entryPrice = first(position?.entry_price, settled?.entry_price, opened?.entry_price, trade.entries.length === 1 ? latest?.price : null);
+    const initialStop = first(entry?.stop, entry?.result?.stop);
+    const margin = first(settled?.margin, settled?.amount, position?.margin, opened?.margin, opened?.amount);
+    const leverage = first(settled?.leverage, position?.leverage, opened?.leverage);
+    const size = first(position?.position_size, settled?.position_size, opened?.position_size);
+    const notional = first(size !== null && entryPrice > 0 ? size * entryPrice : null, opened?.position_value,
+      margin !== null && leverage > 0 ? margin * leverage : null);
+    const quantity = first(size, notional !== null && entryPrice > 0 ? notional / entryPrice : null);
+    const stopDistance = entryPrice > 0 && initialStop > 0 && trade.entries.length === 1
+      ? trade.side === 'short' ? initialStop - entryPrice : entryPrice - initialStop : null;
+    const fees = first(settled?.total_fee, settled?.fee_paid), pnl = first(settled?.profit);
+    // Older journal rows store net and costs, while new receipts also store settled gross PnL.
+    const grossPnl = first(settled?.pnl, pnl !== null && fees !== null ? pnl + fees : null);
     return {entryBar, exitBar, endBar, entryTime, exitTime,
-      entryPrice: first(position?.entry_price, latest?.result?.entry_price, trade.entries.length === 1 ? latest?.price : null), exitPrice: first(exit?.price, exit?.result?.close_price),
-      initialStop: first(entry?.stop, entry?.result?.stop), exitStop: first(exit?.stop, exit?.result?.stop),
-      target: first(entry?.target, entry?.result?.target, exit?.target),
-      fees: first(exit?.result?.total_fee, exit?.result?.fee_paid), pnl: first(exit?.result?.profit),
+      entryPrice, exitPrice: first(exit?.price, settled?.close_price),
+      initialStop, exitStop: first(exit?.stop, settled?.stop), target: first(entry?.target, entry?.result?.target, exit?.target, settled?.target),
+      margin, leverage, notional, quantity, initialRisk: stopDistance > 0 && quantity > 0 ? stopDistance * quantity : null,
+      fees, pnl, grossPnl, netMarginReturn: pnl !== null && margin > 0 ? pnl / margin * 100 : null,
+      entryFee: first(settled?.entry_fee), exitFee: first(settled?.exit_fee), fundingFee: first(settled?.funding_fee),
+      liquidation: settled?.liquidated === true || settled?.close_price_role === 'trigger_not_fill' ||
+        settled?.metadata?.close_price_role === 'trigger_not_fill' || exit?.reason === 'liquidation_exit',
       bars: entryBar == null ? null : endBar - entryBar + 1, minutes: finite(elapsed) && elapsed >= 0 ? elapsed : null,
       status: exit ? entryBar == null ? 'Unmatched exit' : 'Closed' : trade.uncertain ? 'Unresolved position' : 'Open', pairing: trade.pairing};
   }

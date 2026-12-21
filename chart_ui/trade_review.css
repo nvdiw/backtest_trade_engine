@@ -117,7 +117,6 @@
 .review-pages button { padding:3px 8px; min-height:28px; font-size:11px; }
 .review-table .review-empty { text-align:center; padding:26px 12px; color:var(--muted); }
 
-.ma-trade-report .trade-dialog { width:min(1050px,96vw); }
 #trade-decision-detail,#focus-decision-review { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:12px 0; }
 .review-decision-card,#focus-decision-review>div {
   min-width:0; background:var(--plot); border:1px solid var(--border); border-radius:11px; padding:12px;
@@ -145,11 +144,6 @@
 .review-decisive { color:var(--accent); font-size:10px; }
 .review-weight { grid-column:2; grid-row:1 / span 2; font-weight:700; font-variant-numeric:tabular-nums; }
 .review-decision-card p { margin-top:8px; font-size:11px; color:var(--muted); }
-.review-trade-net {
-  grid-column:1 / -1; display:flex; justify-content:space-between; align-items:center; gap:8px;
-  padding:12px; border:1px solid var(--border); border-radius:9px; background:var(--surface2);
-}
-.review-trade-net bdi { font-size:18px; }
 #focus-decision-review .review-combination { margin-top:4px; }
 #review-trade-details { color:var(--accent); }
 .review-clean-price .chart-card[data-panel="0"] .legend { display:none; }

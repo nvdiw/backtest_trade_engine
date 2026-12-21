@@ -226,6 +226,9 @@ def prepare_ma_backtest(
         plot_penalties=plot_post_cross_penalty_markers,
         enabled=render_chart,
     )
+    entry_scores = {side: np.full(len(close_prices), np.nan) for side in ('long', 'short')
+                    if render_chart and getattr(cfg, side + '_enabled')}
+    exit_scores = {side: np.full_like(scores, np.nan) for side, scores in entry_scores.items()}
     chart_data = chart_state["chart_data"]
     long_open_points = chart_state["long_open_points"]
     long_close_points = chart_state["long_close_points"]
@@ -451,7 +454,8 @@ def prepare_ma_backtest(
             chart_payload={
                 'events': runner.strategy.events if render_chart else None,
                 'chart_spec': chart_spec(cfg, (('Long', long_cfg, long_arrays), ('Short', short_cfg, short_arrays)),
-                                         chart_overlays, volume_prices) if render_chart else None,
+                                         chart_overlays, volume_prices, entry_scores=entry_scores,
+                                         exit_scores=exit_scores) if render_chart else None,
                 'volume_prices': volume_prices,
                 'chart_data': chart_data,
                 'close_prices': close_prices,
@@ -510,6 +514,8 @@ def prepare_ma_backtest(
         'consecutive_losses_stop_until_month': consecutive_losses_stop_until_month,
         'cooldown_until_index': cooldown_until_index,
         'cooldowns': cooldowns,
+        'entry_scores': entry_scores,
+        'exit_scores': exit_scores,
         'high_prices': high_prices,
         'independent_directions': independent_directions,
         'long_adx': long_adx,

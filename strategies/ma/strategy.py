@@ -404,6 +404,10 @@ def _ready_price_indicators(*values):
 
 def _make_handlers(prepared):
     record_fill = prepared.get('record_fill')
+    entry_scores = prepared.get('entry_scores', {})
+    long_entry_scores, short_entry_scores = entry_scores.get('long'), entry_scores.get('short')
+    exit_scores = prepared.get('exit_scores', {})
+    long_exit_scores, short_exit_scores = exit_scores.get('long'), exit_scores.get('short')
     atr_ratio = prepared.get('atr_ratio')
     cfg = prepared.get('cfg')
     close_prices = prepared.get('close_prices')
@@ -479,10 +483,129 @@ def _make_handlers(prepared):
     long_exit_state, short_exit_state = _new_cross_state(), _new_cross_state()
     exit_events = prepared['exit_cross_events']
     position_tracking = {}
+
+    def long_entry_score_at(i):
+        entry_score = 0
+        entry_reasons = []
+        ma_distance = abs(long_ema_16[i] - long_ma_50[i]) / long_ma_50[i]
+        last_candle_move = abs(close_prices[i] - open_prices[i]) / open_prices[i] if i > 0 else 0
+        if long_state['last_cross_dir'] == 'bull' and long_state['last_cross_index'] is not None:
+            if i > long_state['last_cross_index']:
+                if close_prices[i] > long_ema_16[i]:
+                    entry_score += long_cfg.entry_score_cross
+                    entry_reasons.append(
+                        ('cross', long_cfg.entry_score_cross),
+                    )
+        if long_ema_16[i] > long_ma_50[i]:
+            entry_score += long_cfg.entry_score_ema_vs_ma50
+            entry_reasons.append(('ema_alignment', long_cfg.entry_score_ema_vs_ma50))
+        if long_ma_100[i] >= long_ma_200[i]:
+            entry_score += long_cfg.entry_score_ma_trend
+            entry_reasons.append(('ma_trend', long_cfg.entry_score_ma_trend))
+        if (
+            ma_distance > long_cfg.ma_distance_threshold
+            or last_candle_move > long_cfg.candle_move_threshold
+        ):
+            entry_score += long_cfg.entry_score_ma_distance_or_candle
+            entry_reasons.append(
+                ('momentum', long_cfg.entry_score_ma_distance_or_candle),
+            )
+        if long_cfg.adx_filter == True:
+            if long_adx[i] != None and long_adx[i] >= long_cfg.entry_adx_threshold:
+                entry_score += long_cfg.entry_score_adx
+                entry_reasons.append(('adx', long_cfg.entry_score_adx))
+        if long_cfg.volume_filter:
+            vol_now = volume_prices[i]
+            vol_avg15 = long_vol_avg_15_list[i]
+            if _positive_finite(vol_avg15) and vol_now >= long_cfg.volume_spike_multiplier * vol_avg15:
+                entry_score += long_cfg.entry_score_volume
+                entry_reasons.append(('volume', long_cfg.entry_score_volume))
+        if i >= long_cfg.impulse_lookback:
+            impulse_pct = (close_prices[i] / close_prices[i - long_cfg.impulse_lookback] - 1.0) * 100
+            if impulse_pct > long_cfg.impulse_move_threshold_pct:
+                if long_atr[i] is not None and long_atr[i] > 0:
+                    extension = (close_prices[i] - long_ema_16[i]) / long_atr[i]
+                    overextended = extension > long_cfg.late_entry_atr_mult
+                else:
+                    extension = (close_prices[i] - long_ema_16[i]) / long_ema_16[i]
+                    overextended = extension > long_cfg.late_entry_ema_pct
+                body_now = close_prices[i] - open_prices[i]
+                body_prev = close_prices[i - 1] - open_prices[i - 1]
+                cooling = (
+                    body_now <= 0
+                    or body_prev > 0 and body_now < body_prev * long_cfg.late_entry_body_ratio
+                )
+                if overextended and cooling:
+                    entry_score -= long_cfg.entry_late_penalty
+                    entry_reasons.append(
+                        ('late_entry', -long_cfg.entry_late_penalty),
+                    )
+        return entry_score, entry_reasons
+
+    def short_entry_score_at(i):
+        entry_score = 0
+        entry_reasons = []
+        ma_distance = abs(short_ema_16[i] - short_ma_50[i]) / short_ma_50[i]
+        last_candle_move = abs(close_prices[i] - open_prices[i]) / open_prices[i] if i > 0 else 0
+        if short_state['last_cross_dir'] == 'bear' and short_state['last_cross_index'] is not None:
+            if i > short_state['last_cross_index']:
+                if close_prices[i] < short_ema_16[i]:
+                    entry_score += short_cfg.entry_score_cross
+                    entry_reasons.append(
+                        ('cross', short_cfg.entry_score_cross),
+                    )
+        if short_ema_16[i] <= short_ma_50[i]:
+            entry_score += short_cfg.entry_score_ema_vs_ma50
+            entry_reasons.append(('ema_alignment', short_cfg.entry_score_ema_vs_ma50))
+        if short_ma_100[i] < short_ma_200[i]:
+            entry_score += short_cfg.entry_score_ma_trend
+            entry_reasons.append(('ma_trend', short_cfg.entry_score_ma_trend))
+        if (
+            ma_distance > short_cfg.ma_distance_threshold
+            or last_candle_move > short_cfg.candle_move_threshold
+        ):
+            entry_score += short_cfg.entry_score_ma_distance_or_candle
+            entry_reasons.append(
+                ('momentum', short_cfg.entry_score_ma_distance_or_candle),
+            )
+        if short_cfg.adx_filter == True:
+            if short_adx[i] != None and short_adx[i] >= short_cfg.entry_adx_threshold:
+                entry_score += short_cfg.entry_score_adx
+                entry_reasons.append(('adx', short_cfg.entry_score_adx))
+        if short_cfg.volume_filter:
+            vol_now = volume_prices[i]
+            vol_avg15 = short_vol_avg_15_list[i]
+            if _positive_finite(vol_avg15) and vol_now >= short_cfg.volume_spike_multiplier * vol_avg15:
+                entry_score += short_cfg.entry_score_volume
+                entry_reasons.append(('volume', short_cfg.entry_score_volume))
+        if i >= short_cfg.impulse_lookback:
+            impulse_pct = (close_prices[i - short_cfg.impulse_lookback] / close_prices[i] - 1.0) * 100
+            if impulse_pct > short_cfg.impulse_move_threshold_pct:
+                if short_atr[i] is not None and short_atr[i] > 0:
+                    extension = (short_ema_16[i] - close_prices[i]) / short_atr[i]
+                    overextended = extension > short_cfg.late_entry_atr_mult
+                else:
+                    extension = (short_ema_16[i] - close_prices[i]) / short_ema_16[i]
+                    overextended = extension > short_cfg.late_entry_ema_pct
+                body_now = close_prices[i] - open_prices[i]
+                body_prev = close_prices[i - 1] - open_prices[i - 1]
+                cooling = (
+                    body_now >= 0
+                    or (
+                        body_prev < 0
+                        and abs(body_now) < abs(body_prev) * short_cfg.late_entry_body_ratio
+                    )
+                )
+                if overextended and cooling:
+                    entry_score -= short_cfg.entry_late_penalty
+                    entry_reasons.append(
+                        ('late_entry', -short_cfg.entry_late_penalty),
+                    )
+        return entry_score, entry_reasons
+
     def before_candle(context):
         nonlocal long_ready, loss_streak_until_month_stop, short_ready, stop_trading_until_new_month_by_losses
         i = context.index
-        execution_i = i + 1
         long_ready = _ready_price_indicators(long_ema_16[i], long_ma_50[i], long_ma_100[i], long_ma_200[i])
         short_ready = _ready_price_indicators(short_ema_16[i], short_ma_50[i], short_ma_100[i], short_ma_200[i])
         if not long_ready and (not short_ready):
@@ -505,6 +628,11 @@ def _make_handlers(prepared):
             long_state.update(long_cross_events[i])
         if short_state is not long_state and i in short_cross_events:
             short_state.update(short_cross_events[i])
+        # Chart the setup even when a position, cooldown or filter blocks entry.
+        if long_entry_scores is not None and long_ready:
+            long_entry_scores[i], _ = long_entry_score_at(i)
+        if short_entry_scores is not None and short_ready:
+            short_entry_scores[i], _ = short_entry_score_at(i)
         if consecutive_losses_month_stop_filter and stop_trading_until_new_month_by_losses:
             if int(start + i) in lst_month_starts:
                 stop_trading_until_new_month_by_losses = False
@@ -690,12 +818,6 @@ def _make_handlers(prepared):
                     return False
         if i < min(cooldowns.values()) and len(context.positions) == 0:
             return False
-        long_ma_distance = abs(long_ema_16[i] - long_ma_50[i]) / long_ma_50[i] if long_ready and _positive_finite(long_ma_50[i]) else 0.0
-        short_ma_distance = abs(short_ema_16[i] - short_ma_50[i]) / short_ma_50[i] if short_ready and _positive_finite(short_ma_50[i]) else 0.0
-        if i > 0:
-            last_candle_move = abs(close_prices[i] - open_prices[i]) / open_prices[i]
-        else:
-            last_candle_move = 0
         for _long_pass in (None,):
             if not long_ready:
                 break
@@ -704,65 +826,13 @@ def _make_handlers(prepared):
                     long_state['cross_seen']
                     and long_state['last_trade_cross_index'] != long_state['last_cross_index']
                 ):
-                    entry_score = 0
-                    entry_reasons = []
                     if long_cfg.atr_filter == True:
                         if not _positive_finite(long_atr[i]) or not _positive_finite(long_atr_ma[i]):
                             continue
                         atr_ratio = long_atr[i] / long_atr_ma[i]
                         if atr_ratio < long_cfg.entry_atr_threshold:
                             continue
-                    if long_state['last_cross_dir'] == 'bull' and long_state['last_cross_index'] is not None:
-                        if i > long_state['last_cross_index']:
-                            if close_prices[i] > long_ema_16[i]:
-                                entry_score += long_cfg.entry_score_cross
-                                entry_reasons.append(
-                                    ('cross', long_cfg.entry_score_cross),
-                                )
-                    if long_ema_16[i] > long_ma_50[i]:
-                        entry_score += long_cfg.entry_score_ema_vs_ma50
-                        entry_reasons.append(('ema_alignment', long_cfg.entry_score_ema_vs_ma50))
-                    if long_ma_100[i] >= long_ma_200[i]:
-                        entry_score += long_cfg.entry_score_ma_trend
-                        entry_reasons.append(('ma_trend', long_cfg.entry_score_ma_trend))
-                    if (
-                        long_ma_distance > long_cfg.ma_distance_threshold
-                        or last_candle_move > long_cfg.candle_move_threshold
-                    ):
-                        entry_score += long_cfg.entry_score_ma_distance_or_candle
-                        entry_reasons.append(
-                            ('momentum', long_cfg.entry_score_ma_distance_or_candle),
-                        )
-                    if long_cfg.adx_filter == True:
-                        if long_adx[i] != None and long_adx[i] >= long_cfg.entry_adx_threshold:
-                            entry_score += long_cfg.entry_score_adx
-                            entry_reasons.append(('adx', long_cfg.entry_score_adx))
-                    if long_cfg.volume_filter:
-                        vol_now = volume_prices[i]
-                        vol_avg15 = long_vol_avg_15_list[i]
-                        if _positive_finite(vol_avg15) and vol_now >= long_cfg.volume_spike_multiplier * vol_avg15:
-                            entry_score += long_cfg.entry_score_volume
-                            entry_reasons.append(('volume', long_cfg.entry_score_volume))
-                    if i >= long_cfg.impulse_lookback:
-                        impulse_pct = (close_prices[i] / close_prices[i - long_cfg.impulse_lookback] - 1.0) * 100
-                        if impulse_pct > long_cfg.impulse_move_threshold_pct:
-                            if long_atr[i] is not None and long_atr[i] > 0:
-                                extension = (close_prices[i] - long_ema_16[i]) / long_atr[i]
-                                overextended = extension > long_cfg.late_entry_atr_mult
-                            else:
-                                extension = (close_prices[i] - long_ema_16[i]) / long_ema_16[i]
-                                overextended = extension > long_cfg.late_entry_ema_pct
-                            body_now = close_prices[i] - open_prices[i]
-                            body_prev = close_prices[i - 1] - open_prices[i - 1]
-                            cooling = (
-                                body_now <= 0
-                                or body_prev > 0 and body_now < body_prev * long_cfg.late_entry_body_ratio
-                            )
-                            if overextended and cooling:
-                                entry_score -= long_cfg.entry_late_penalty
-                                entry_reasons.append(
-                                    ('late_entry', -long_cfg.entry_late_penalty),
-                                )
+                    entry_score, entry_reasons = long_entry_score_at(i)
                     if entry_score >= long_cfg.entry_score_threshold:
                         if skip_logic and skip_trades_left > 0:
                             skip_trades_left -= 1
@@ -975,6 +1045,9 @@ def _make_handlers(prepared):
                             penalty_long_points.append((i, close_prices[i]))
                             if penalty_long_reasons is not None:
                                 penalty_long_reasons[i] = f'LONG penalty marker\n{penalty_reason_text}\nScore impact: -{long_cfg.post_cross_penalty_score}'
+                # The highest evaluated score is what approaches the group exit threshold.
+                if long_exit_scores is not None:
+                    long_exit_scores[i] = np.fmax(long_exit_scores[i], exit_score)
                 if exit_score >= long_cfg.exit_score_threshold:
                     if record_fill is not None:
                         long_exit_decision = score_decision(
@@ -1031,68 +1104,13 @@ def _make_handlers(prepared):
                     short_state['cross_seen']
                     and short_state['last_trade_cross_index'] != short_state['last_cross_index']
                 ):
-                    entry_score = 0
-                    entry_reasons = []
                     if short_cfg.atr_filter == True:
                         if not _positive_finite(short_atr[i]) or not _positive_finite(short_atr_ma[i]):
                             continue
                         atr_ratio = short_atr[i] / short_atr_ma[i]
                         if atr_ratio < short_cfg.entry_atr_threshold:
                             continue
-                    if short_state['last_cross_dir'] == 'bear' and short_state['last_cross_index'] is not None:
-                        if i > short_state['last_cross_index']:
-                            if close_prices[i] < short_ema_16[i]:
-                                entry_score += short_cfg.entry_score_cross
-                                entry_reasons.append(
-                                    ('cross', short_cfg.entry_score_cross),
-                                )
-                    if short_ema_16[i] <= short_ma_50[i]:
-                        entry_score += short_cfg.entry_score_ema_vs_ma50
-                        entry_reasons.append(('ema_alignment', short_cfg.entry_score_ema_vs_ma50))
-                    if short_ma_100[i] < short_ma_200[i]:
-                        entry_score += short_cfg.entry_score_ma_trend
-                        entry_reasons.append(('ma_trend', short_cfg.entry_score_ma_trend))
-                    if (
-                        short_ma_distance > short_cfg.ma_distance_threshold
-                        or last_candle_move > short_cfg.candle_move_threshold
-                    ):
-                        entry_score += short_cfg.entry_score_ma_distance_or_candle
-                        entry_reasons.append(
-                            ('momentum', short_cfg.entry_score_ma_distance_or_candle),
-                        )
-                    if short_cfg.adx_filter == True:
-                        if short_adx[i] != None and short_adx[i] >= short_cfg.entry_adx_threshold:
-                            entry_score += short_cfg.entry_score_adx
-                            entry_reasons.append(('adx', short_cfg.entry_score_adx))
-                    if short_cfg.volume_filter:
-                        vol_now = volume_prices[i]
-                        vol_avg15 = short_vol_avg_15_list[i]
-                        if _positive_finite(vol_avg15) and vol_now >= short_cfg.volume_spike_multiplier * vol_avg15:
-                            entry_score += short_cfg.entry_score_volume
-                            entry_reasons.append(('volume', short_cfg.entry_score_volume))
-                    if i >= short_cfg.impulse_lookback:
-                        impulse_pct = (close_prices[i - short_cfg.impulse_lookback] / close_prices[i] - 1.0) * 100
-                        if impulse_pct > short_cfg.impulse_move_threshold_pct:
-                            if short_atr[i] is not None and short_atr[i] > 0:
-                                extension = (short_ema_16[i] - close_prices[i]) / short_atr[i]
-                                overextended = extension > short_cfg.late_entry_atr_mult
-                            else:
-                                extension = (short_ema_16[i] - close_prices[i]) / short_ema_16[i]
-                                overextended = extension > short_cfg.late_entry_ema_pct
-                            body_now = close_prices[i] - open_prices[i]
-                            body_prev = close_prices[i - 1] - open_prices[i - 1]
-                            cooling = (
-                                body_now >= 0
-                                or (
-                                    body_prev < 0
-                                    and abs(body_now) < abs(body_prev) * short_cfg.late_entry_body_ratio
-                                )
-                            )
-                            if overextended and cooling:
-                                entry_score -= short_cfg.entry_late_penalty
-                                entry_reasons.append(
-                                    ('late_entry', -short_cfg.entry_late_penalty),
-                                )
+                    entry_score, entry_reasons = short_entry_score_at(i)
                     if entry_score >= short_cfg.entry_score_threshold:
                         if skip_logic and skip_trades_left > 0:
                             skip_trades_left -= 1
@@ -1305,6 +1323,8 @@ def _make_handlers(prepared):
                             penalty_short_points.append((i, close_prices[i]))
                             if penalty_short_reasons is not None:
                                 penalty_short_reasons[i] = f'SHORT penalty marker\n{penalty_reason_text}\nScore impact: -{short_cfg.post_cross_penalty_score}'
+                if short_exit_scores is not None:
+                    short_exit_scores[i] = np.fmax(short_exit_scores[i], exit_score)
                 if exit_score >= short_cfg.exit_score_threshold:
                     if record_fill is not None:
                         short_exit_decision = score_decision(

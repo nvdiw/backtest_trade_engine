@@ -79,12 +79,24 @@ def chart_payload(market, spec, chart, events, result, parameters):
     indicators = {}
     for panel in spec.panels:
         indicators.update(panel.series)
+    panel_payloads = []
     for panel in panels:
         for name, values in panel.series.items():
             if len(values) != count:
                 raise ValueError(f'Chart series {name!r} must match candle count')
         if panel.limits is not None and panel.limits[0] >= panel.limits[1]:
             raise ValueError(f'Invalid chart limits for {panel.title}')
+        panel_payload = {'title': panel.title, 'series': panel.series, 'limits': panel.limits}
+        if panel.series_styles:
+            for name, style in panel.series_styles.items():
+                if name not in panel.series or style not in ('points', 'dashed'):
+                    raise ValueError(f'Invalid chart style for {name!r} in {panel.title}')
+            panel_payload['series_styles'] = panel.series_styles
+        if panel.description:
+            panel_payload['description'] = panel.description
+        if panel.trade_scores:
+            panel_payload['trade_scores'] = True
+        panel_payloads.append(panel_payload)
     signals = {'long': np.zeros(count), 'short': np.zeros(count), **spec.signals}
     for event in events:
         if event.get('kind') == 'open' and event['side'] not in spec.signals:
@@ -100,10 +112,12 @@ def chart_payload(market, spec, chart, events, result, parameters):
         candles={key: market[key + '_prices'] for key in ('open', 'high', 'low', 'close', 'volume') if key + '_prices' in market},
         indicators=indicators, overlays=spec.overlays, equity=equity, events=chart_events(events),
         signals=signals, parameters=parameters, summary=result,
-        panels=[{'title': panel.title, 'series': panel.series, 'limits': panel.limits} for panel in panels],
+        panels=panel_payloads,
         execution_notes=spec.notes or 'Closed-candle signals; next-open fills. All times are UTC.')
     if getattr(spec, 'decision_report', False):
         payload['decision_report'] = True
+    if spec.signal_reviews or spec.comparison:
+        payload.update(signal_reviews=spec.signal_reviews, comparison=spec.comparison)
     return plain(payload)
 
 
@@ -329,10 +343,15 @@ def write_png(data, path, window):
     figure = Figure(figsize=(19, 13), facecolor='#0b1220')
     FigureCanvasAgg(figure)
     groups = [(p['title'], p['series']) for p in data['panels']]
-    axes = figure.subplots(len(groups), 1, sharex=True, gridspec_kw={'height_ratios': [4, 1.3] + [1] * (len(groups) - 2)})
+    heights = [4, 1.3] + [1.65 if panel.get('trade_scores') else 1 for panel in data['panels'][2:]]
+    axes = figure.subplots(len(groups), 1, sharex=True, gridspec_kw={'height_ratios': heights})
     start, end = max(0, len(data['times']) - window), len(data['times'])
     x = np.arange(start, end)
     colors = ['#59c9ff', '#ffb958', '#b6a5ff', '#58d4a1', '#ff7591', '#d0d870', '#e99aff']
+    score_colors = {'long_entry_score': '#58d4a1', 'short_entry_score': '#ff7591',
+                    'long_exit_score': '#59c9ff', 'short_exit_score': '#ffb958',
+                    'entry_score': '#a2b3c9', 'exit_score': '#b6a5ff'}
+    fills = [event for event in data['events'] if start <= event['bar'] < end]
     for panel, (label, series), definition in zip(axes, groups, data['panels']):
         panel.set_facecolor('#111c2e')
         panel.tick_params(colors='#bccbdd', labelsize=8)
@@ -340,7 +359,23 @@ def write_png(data, path, window):
         panel.grid(alpha=.15)
         for index, (name, values) in enumerate(series.items()):
             y = np.array([np.nan if v is None else v for v in values[start:end]])
-            panel.plot(x, y, label=name.replace('_', ' '), color=colors[index % len(colors)], lw=.85)
+            series_label, color = name.replace('_', ' '), colors[index % len(colors)]
+            if definition.get('trade_scores'):
+                color = score_colors.get(name.removesuffix('_threshold'), color)
+            style = definition.get('series_styles', {}).get(name)
+            if style == 'points':
+                panel.scatter(x, y, label=series_label, color=color, s=9, linewidths=0, zorder=3)
+            else:
+                panel.plot(x, y, label=series_label, color=color, lw=.85, linestyle='--' if style == 'dashed' else '-')
+        if definition.get('trade_scores'):
+            for kind, marker in (('open', '^'), ('close', 'x')):
+                for side, color in (('long', '#58d4a1'), ('short', '#ff7591')):
+                    points = [(event['bar'], event['decision']['score'])
+                              for event in fills if event['kind'] == kind and event['side'] == side
+                              and (event.get('decision') or {}).get('score') is not None]
+                    if points:
+                        bars, scores = zip(*points)
+                        panel.scatter(bars, scores, marker=marker, color=color, s=36, zorder=5)
         if definition['limits'] is not None:
             panel.set_ylim(*definition['limits'])
         if series:
@@ -351,11 +386,10 @@ def write_png(data, path, window):
         color = '#58d4a1' if c >= o else '#ff7591'
         price.vlines(i, l, h, color=color, lw=.65)
         price.vlines(i, o, c, color=color, lw=2.3 if window < 300 else .8)
-    for event in data['events']:
-        if start <= event['bar'] < end:
-            color = '#58d4a1' if event['side'] == 'long' else '#ff7591'
-            price.scatter(event['bar'], event['price'], marker='^' if event['kind'] == 'open' else 'x',
-                          color=color, s=42, zorder=10)
+    for event in fills:
+        color = '#58d4a1' if event['side'] == 'long' else '#ff7591'
+        price.scatter(event['bar'], event['price'], marker='^' if event['kind'] == 'open' else 'x',
+                      color=color, s=42, zorder=10)
     ticks = np.linspace(start, max(start, end - 1), min(7, window)).astype(int)
     labels = pd.to_datetime([data['times'][i] for i in ticks], utc=True).strftime('%Y-%m-%d %H:%M')
     axes[-1].set_xticks(ticks, labels, rotation=12, fontsize=8)
